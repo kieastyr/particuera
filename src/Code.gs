@@ -9,6 +9,8 @@ function sheetId_(k){
 const CFG={tab:'フォームの回答 1',name:'氏名（漢字）',kana:'氏名（ふりがな）',part:'希望パート',stamp:'タイムスタンプ',action:'',wish:''};
 const prop_=()=>PropertiesService.getScriptProperties();
 const songs_=[1,2,3].map((i,j)=>prop_().getProperty('SONG_'+i)||['序曲','組曲','交響曲'][j]);
+// 作曲者は表示専用。曲名を照合キーとする履歴・曲枠・団員列には影響しない
+const composers_=[1,2,3].map(i=>String(prop_().getProperty('COMPOSER_'+i)||'').trim().slice(0,60));
 function off_(m,i){return m.roles[i]==='降り番'||(!m.roles[i]&&m.roles.some(Boolean))}
 function allowed_(m,e,i,v){
  if(e.phase!=='確定'||!e.slots.some(t=>t[0]===songs_[i]))return false;
@@ -26,7 +28,21 @@ function append_(s,a){
  sh.getRange(n+1,1,a.length,a[0].length).setNumberFormat('@').setValues(a.map(r=>r.map(x=>String(x??'').replace(/^=/,"'="))));
 }
 function locked_(f){const l=LockService.getScriptLock();l.waitLock(15000);try{return f()}finally{try{SpreadsheetApp.flush()}finally{l.releaseLock()}}}
-function onOpen(){SpreadsheetApp.getUi().createMenu('PartiCuera').addItem('初回移行','init_').addItem('フォーム差分確認','sync_').addItem('新規承認を反映','approve_').addItem('空の管理表で開始','empty_').addItem('Notion同期','syncNotion_').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('PartiCuera').addItem('初回移行','init_').addItem('フォーム差分確認','sync_').addItem('新規承認を反映','approve_').addItem('空の管理表で開始','empty_').addItem('Notion同期','syncNotion_').addSeparator().addItem('曲順検討（運営用）','planner_').addToUi()}
+// 運営用サイドバー。管理表のメニューからのみ開け、団員向けWebアプリからは呼び出せない（関数名末尾 _）
+// データは開いた時点の写しを埋め込み、google.script.run 用の公開関数は追加しない
+function plannerData_(){
+ // 集計に使う列だけを渡す（氏名・かな・メモは含めない）
+ const people=rows_('団員').map(([id,n,k,p,a,b,c,start,end])=>({id,p,roles:[a,b,c],start,end}));
+ const events=rows_('練習').map(([id,d,title,time,place,teacher,group,perc,detail,url,limit,phase])=>({id,d,title,time,group,perc,phase})).filter(e=>e.phase==='募集').sort((a,b)=>a.d.localeCompare(b.d));
+ const answers={};
+ for(const [m,e,s,a,b] of rows_('履歴'))answers[m+'/'+e]={s,a,b};
+ return {today:today_(),people,events,answers,songs:songs_,composers:composers_,label:prop_().getProperty('TITLE')||''};
+}
+function planner_(){
+ const data=JSON.stringify(plannerData_()).replace(/</g,'\\u003c');
+ SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutputFromFile('Admin').append('<script>boot('+data+')</script>').setTitle('曲順検討'));
+}
 function init_(){setup_(false)}
 function empty_(){setup_(true)}
 function setup_(empty){locked_(()=>{
@@ -130,7 +146,7 @@ function state_(key){
  if(!m||!e){delete answers[k];continue}
  for(const s of Object.keys(x.c)){const i=songs_.indexOf(s);if(i<0||!allowed_(m,e,i,x.c[s]))delete x.c[s]}
  }
- return {today,my,people,events,answers,songs:songs_,label:prop_().getProperty('TITLE')||'練習出欠'};
+ return {today,my,people,events,answers,songs:songs_,composers:composers_,label:prop_().getProperty('TITLE')||'練習出欠'};
 }
 function loadData(key){return state_(key)}
 function eligible_(m,e,x){

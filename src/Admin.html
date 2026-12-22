@@ -1,0 +1,65 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PartiCuera｜曲順検討</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#153446;font:14px/1.6 system-ui,sans-serif}header{background:#10374a;color:white;padding:12px 14px;border-top:4px solid #63cfb4}header small{color:#a6e4da;letter-spacing:1px}h1{font-size:19px;margin:0}h2{font-size:15px;margin:14px 0 4px}main{max-width:720px;margin:auto;padding:12px 14px}label{display:block;margin:6px 0}select{font:inherit;font-size:16px;width:100%;min-height:40px;border:1px solid #d2dfe2;border-radius:8px;background:white;color:#174458;padding:6px}.row{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}.bar{background:#dde7e9;border-radius:6px;height:6px;margin:3px 0 9px}.bar div{height:100%;background:#119780;border-radius:6px}.tag{display:inline-block;color:#08685f;background:#e2f5ed;border-radius:6px;font-size:12px;padding:2px 7px;margin:2px 4px 2px 0}.muted,small{font-size:12px;color:#526d78}.box{background:white;border:1px solid #dce6e8;border-radius:12px;padding:10px 12px;margin:10px 0}
+</style></head><body>
+<header><small id="brand">PartiCuera ・ 運営用</small><h1>曲順検討</h1></header>
+<main id="app">読み込み中…</main>
+<script>
+const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),join=a=>a.join('');
+const groups=['木管','金管','打楽器','ヴァイオリン','中低弦'];
+let D,selected='',layer='',song='';
+// 判定は団員画面 Index.html と同じ規則。共通化は 0.6.0 のモジュール分割で行う
+const label=s=>s==='途中参加'?'遅刻かつ早退':s;
+const work=s=>{const c=(D.composers||[])[D.songs.indexOf(s)];return c?c+'：'+s:s};
+const role=(m,s)=>m.roles[D.songs.indexOf(s)]||'',takes=(m,s)=>role(m,s)&&role(m,s)!=='降り番';
+const ans=(m,e)=>D.answers[m.id+'/'+e.id]||{s:'',a:'',b:''};
+const day=e=>e.d.slice(5).replace('-','/')+'（'+'日月火水木金土'[new Date(e.d+'T12:00:00').getDay()]+'）';
+const options=(list,val)=>list.map(([v,t])=>'<option value="'+esc(v)+'" '+(val===v?'selected':'')+'>'+esc(t)+'</option>').join('');
+function sectionOf(p){const i=parseInt(p,10);return groups[i<=4?0:i<=8?1:i===9||i===14?2:i===10?3:4]}
+function eligible_(m,e,x){
+ const i=parseInt(m.p,10),g=i<=4?'木管':i<=8?'金管':i===9||i===14?'打楽器':'弦';
+ return e.group.includes(g)&&!(i===9&&e.perc==='無')&&x?.s!=='打楽器無し'&&(!m.start||m.start<=e.d)&&(!m.end||m.end>e.d);
+}
+function result(x,slot){
+ if(!slot||!['遅刻','早退','途中参加'].includes(x.s))return x.s||'未回答';
+ const [,start,end]=slot;
+ if(x.a&&x.a>=end||x.b&&x.b<=start)return '欠席';
+ if(x.s!=='早退'&&!x.a||x.s!=='遅刻'&&!x.b)return '時刻未定';
+ return x.a&&x.a>start||x.b&&x.b<end?'一部参加':'出席'
+}
+function boot(d){
+ D=d;$('brand').textContent='PartiCuera ・ 運営用'+(d.label?' ｜ '+d.label:'')+(d.demo?' ・ 体験版（架空データ）':'');
+ selected=(D.events.find(e=>e.d>=D.today)||D.events.at(-1)||{}).id||'';render()
+}
+function planning(e,list){
+ const t=e.time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/);
+ if(!t)return '<p>練習の「時間」に開始・終了時刻（例 13:00-17:00）が入ると、時間帯別に表示します。</p>';
+ const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ let out='';
+ for(let i=+t[1]*60+ +t[2],end=+t[3]*60+ +t[4];i<end&&end<=1440;i+=30){
+ const a=fmt(i),b=fmt(Math.min(end,i+30)),n=list.filter(m=>result(ans(m,e),['',a,b])==='出席').length;
+ out+='<div class="row"><span>'+a+' – '+b+'</span><b>'+n+' / '+list.length+' 人</b></div><div class="bar"><div style="width:'+100*n/(list.length||1)+'%"></div></div>'
+ }
+ return out
+}
+function render(){
+ const e=D.events.find(t=>t.id===selected);
+ if(!e){$('app').innerHTML='<p>出欠募集中の練習はありません。練習タブのLを「募集」にすると表示します。</p>';return}
+ const list=D.people.filter(m=>(!layer||sectionOf(m.p)===layer)&&eligible_(m,e,ans(m,e))&&(!song||takes(m,song)));
+ const all=list.map(m=>result(ans(m,e),null));
+ $('app').innerHTML='<label>練習<select onchange="selected=this.value;render()">'+options(D.events.map(t=>[t.id,day(t)+' '+t.title]),selected)+'</select></label>'+
+ '<label>セクション<select onchange="layer=this.value;render()">'+options([['','全体'],...groups.map(g=>[g,g])],layer)+'</select></label>'+
+ '<label>曲（乗り番のある人だけで集計）<select onchange="song=this.value;render()">'+options([['','全曲・全員'],...D.songs.map(s=>[s,work(s)])],song)+'</select></label>'+
+ '<div class="box"><b>'+esc(day(e)+' '+e.title)+'</b>　<span class="muted">'+esc(e.time||'時間未定')+'</span><div>対象 '+list.length+'人　'+join([...new Set(all)].map(s=>'<span class="tag">'+esc(label(s))+' '+all.filter(t=>t===s).length+'</span>'))+'</div></div>'+
+ '<h2>30分ごとの参加見込み</h2><small>各枠の全時間に参加できる人数です。時刻未定・未定・未回答は含みません。</small><div class="box">'+planning(e,list)+'</div>'+
+ (D.demo?'':'<small>PartiCuera メニューから開いた時点の保存済みデータです。最新にするには開き直してください。</small>')
+}
+// 単体で開いたときは架空データで動かす。GASでは開くときに boot(...) が追記される
+window.addEventListener('load',()=>{if(!D)boot(demo())});
+function demo(){
+ const people=['青山 澪','西野 悠','波多野 凪','星野 葵','森川 奏','浜田 春','北原 陸','花井 桃'].map((n,i)=>({n,id:'p'+i,p:['13_コントラバス','13_コントラバス','01_フルート','01_フルート','05_ホルン','09_打楽器','11_ヴィオラ','10_ヴァイオリン'][i],roles:i===0?['○','降り番','○']:i===2?['1st','','Picc']:i===3?['2nd','1st','']:i===4?['1st','1st','2nd']:['○','○','○']}));
+ const events=[['e1','2027-01-11','合奏 B'],['e5','2027-02-11','合奏 D']].map(([id,d,title])=>({id,d,title,group:'木管, 金管, 弦, 打楽器',time:'13:00〜17:00',perc:'',phase:'募集'}));
+ const answers={};events.forEach(e=>people.forEach((m,i)=>answers[m.id+'/'+e.id]={s:['','出席','遅刻','欠席','出席','未定','出席','出席'][i],a:i===2?'14:00':'',b:''}));
+ return {people,events,answers,songs:['序曲','組曲','交響曲'],composers:['ゼッテルティーニ','ウェッツェル','リューヴィット'],today:'2026-12-23',demo:true}
+}
+</script>

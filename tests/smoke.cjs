@@ -8,14 +8,15 @@ for(const [i,tab] of ['木管','金管','打楽器・鍵盤','ヴァイオリン
 const tables={},db={getId:()=>1,getSheets:()=>[{getLastRow:()=>0}],insertSheet:n=>{tables[n]=[];return sheet(tables[n])},getSheetByName:n=>sheet(tables[n])};
 function sheet(a){return {getDataRange(){return this},getDisplayValues:()=>a,getRichTextValues:()=>a.map(r=>r.map(()=>null)),getFormulas:()=>a.map(r=>r.map(()=>'')),setFrozenRows(){},getNotes:()=>a.map(r=>r.map(()=>'')),getLastRow:()=>a.length,getMaxRows:()=>5000,getLastColumn:()=>a[0].length,getRange(i,j,h,w){return {getDisplayValues:()=>a.slice(i-1,i-1+h).map(r=>r.slice(j-1,j-1+w)),setValues(v){v.forEach((r,k)=>{a[i+k-1]??=[];r.forEach((x,h)=>a[i+k-1][j+h-1]=x)});return this},setValue(x){this.setValues([[x]])},setBackground(){return this},setFontColor(){},setNumberFormat(){return this}}}}}
 const form=[['氏名（漢字）','氏名（ふりがな）','希望パート','タイムスタンプ','希望'],['追加','ついか','ホルン','1'],['追 加','ついか','ホルン','2']];
-let dbID;
-const ctx={assert,console,tables,form,PropertiesService:{getScriptProperties:()=>({getProperty:k=>({GROUP_PASSWORD:'test',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit',FORM_SHEET:'abcdefghijklmnop',SONG_1:'序曲',SONG_2:'組曲',SONG_3:'交響曲'})[k]||dbID,setProperty:(k,v)=>dbID=v})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{getActiveSpreadsheet:()=>db,openById:id=>id===1?db:{getSheetByName:n=>sheet(sample[n]||form),getSheets:()=>[sheet(form)]},flush(){}},Utilities:{getUuid:crypto.randomUUID,formatDate:()=>'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>s,DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'})}};
+let dbID;const shown={};
+const ctx={assert,console,tables,form,shown,HtmlService:{createHtmlOutputFromFile:f=>({file:f,content:'',append(s){this.content+=s;return this},setTitle(t){this.title=t;return this}})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>({GROUP_PASSWORD:'test',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit',FORM_SHEET:'abcdefghijklmnop',SONG_1:'序曲',SONG_2:'組曲',SONG_3:'交響曲',COMPOSER_2:' ウェッツェル '})[k]||dbID,setProperty:(k,v)=>dbID=v})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{getUi:()=>({showSidebar:h=>shown.sidebar=h}),getActiveSpreadsheet:()=>db,openById:id=>id===1?db:{getSheetByName:n=>sheet(sample[n]||form),getSheets:()=>[sheet(form)]},flush(){}},Utilities:{getUuid:crypto.randomUUID,formatDate:()=>'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>s,DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'})}};
 vm.runInNewContext(fs.readFileSync('src/Code.gs','utf8')+`
 init_();sync_();sync_();
 assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.受付.length,3);assert.equal(tables.受付[2][7],'重複確認');
 tables.受付[1][7]='新規承認';approve_();approve_();assert.equal(tables.団員.length,7);
 tables.団員.at(-1)[8]='2026-12-22';form.push(['追加','ついか','ホルン','3']);sync_();assert.equal(tables.受付.at(-1)[7],'重複確認');assert.equal(tables.団員.length,7);
 const key={id:tables.団員[1][0],pass:'test'},d=loadData(key),id=d.events[0].id;
+assert.deepEqual(Array.from(d.composers),['','ウェッツェル','']);assert.deepEqual(Array.from(d.songs),['序曲','組曲','交響曲']);
 assert.throws(()=>loadData('bad'));
 const e=d.events[0],batch=[{id,revision:JSON.stringify([e.d,e.time,e.phase,e.slots,d.people[0].roles]),s:'出席',n:'private',c:{},v:d.answers[d.my+'/'+id]?.v||''}];
 saveData(key,batch);assert.throws(()=>saveData(key,batch));assert(!JSON.stringify(loadData({...key,id:tables.団員[2][0]})).includes('private'));
@@ -25,10 +26,35 @@ assert.throws(()=>saveData(key,[{...req,c:{'序曲':'代奏'}}]));
 assert.equal(saveData(key,[req]).answers[d.my+'/'+id].c['組曲'],'代奏');
 const item={id:'notion1',title:'合奏-1',d:'2027-04-10',time:'昼',place:'a',teacher:'b',url:'',perc:'無'};
 merge_([item]);assert.equal(tables.練習.length,3);tables.練習.at(-1)[11]='募集';merge_([{...item,place:'c'}]);assert.equal(tables.練習.at(-1)[4],'c');assert.equal(tables.練習.at(-1)[11],'募集');merge_([{...item,time:'13:00-15:00'}]);assert.equal(tables.練習.at(-1)[11],'保留');assert.equal(tables.練習.length,3);
+tables.練習[1][11]='募集';const name=tables.団員[1][1];tables.団員[1][1]='</script><b>x';
+const pd=plannerData_();assert.equal(pd.events.length,1);assert.equal(pd.answers[d.my+'/'+id].s,'出席');assert(!('c' in pd.answers[d.my+'/'+id]));assert(!JSON.stringify(pd).includes('private'));assert(!JSON.stringify(pd).includes('<b>x'));
+planner_();assert.equal(shown.sidebar.file,'Admin');assert(shown.sidebar.content.startsWith('<script>boot('));assert.equal(shown.sidebar.content.split('</script>').length,2);
+tables.団員[1][1]=name;tables.練習[1][11]='確定';assert.equal(plannerData_().events.length,0);
 tables.団員[1][8]='2026-12-22';assert.throws(()=>loadData(key));console.log('migration, access, conflict, review OK',tables.履歴.length);
 `,ctx);
+// google.script.run から呼べる関数（末尾 _ なし）が意図せず増えていないか
+const gs=fs.readFileSync('src/Code.gs','utf8');
+assert.deepEqual([...gs.matchAll(/^function ([A-Za-z0-9]+)\(/gm)].map(m=>m[1]).sort(),['doGet','loadData','onOpen','roster','saveData']);
+const html=fs.readFileSync('src/Index.html','utf8'),nav=html.match(/<nav[^]*?<\/nav>/)[0];
+assert.deepEqual([...nav.matchAll(/>([^<>]+)<\/button>/g)].map(m=>m[1]),['練習予定','全体の出欠','自分の出欠']);
 const elements={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={},querySelectorAll:()=>[]}};
-vm.runInNewContext(fs.readFileSync('src/Index.html','utf8').split('<script>')[1].split('</script>')[0]+`
-$('pw').value='cue';enter();$('member').value='p0';start();assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,3);
-change(1,'遅刻');edit(1).a='14:00';save();switchTo(1);assert(overview().includes('30分'));layer='木管';assert(!overview().includes('青山'));switchTo(2);assert(calendar().includes('木管分奏'));switchTo(0);bulk();save();assert(personal().includes('未回答 0'));assert.equal(result(mine(D.events[1]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(4,1,'代奏');save();selected='e4';layer='';song='組曲';switchTo(1);assert(overview().includes('代奏 1人'));assert.equal(result(ans(me,D.events[4]),song,null),'代奏');switchTo(0);override(4,1,'降り番');save();assert(!ans(me,D.events[4]).c[song]);assert(allOff(me,{phase:'確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));console.log('UI logic OK')
+vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
+$('pw').value='cue';enter();$('member').value='p0';start();
+const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,6);assert(!/class="plan" open/.test(plan));assert(plan.includes('2027年1月'));assert(plan.includes('ゼッテルティーニ：序曲'));
+switchTo('mine');assert(!$('foot').hidden);assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,3);
+change(1,'途中参加');assert($('edit1').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit1').innerHTML.includes('>途中参加<'));dirty.clear();
+const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('リューヴィット：交響曲'));
+change(1,'遅刻');edit(1).a='14:00';save();switchTo('all');selected='e1';assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert(personal().includes('未回答 0'));assert.equal(result(mine(D.events[1]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(4,0,'欠席');assert.equal(edit(4).c['序曲'],'欠席');override(4,0,'');assert(!edit(4).c['序曲']);
+override(4,1,'代奏');save();selected='e4';layer='';song='組曲';switchTo('all');assert(overview().includes('代奏 1人'));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[4]),song,null),'代奏');switchTo('mine');override(4,1,'降り番');save();assert(!ans(me,D.events[4]).c[song]);assert(allOff(me,{phase:'確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));console.log('UI logic OK')
 `,ui)
+// 運営用サイドバー（単体表示の体験版）
+const adminEls={},load=[],admin={assert,console,document:{getElementById:id=>adminEls[id]??={}},window:{addEventListener:(t,f)=>load.push(f)}};
+const adminHtml=fs.readFileSync('src/Admin.html','utf8');
+vm.runInNewContext(adminHtml.split('<script>')[1].split('</script>')[0]+`
+load.forEach(f=>f());let out=$('app').innerHTML;
+assert(D.demo);assert.equal(selected,'e1');assert(out.includes('13:00 – 13:30</span><b>4 / 8 人'));assert(out.includes('14:00 – 14:30</span><b>5 / 8 人'));assert(out.includes('遅刻 1'));assert(out.includes('>ウェッツェル：組曲<'));
+song='組曲';render();assert($('app').innerHTML.includes('13:00 – 13:30</span><b>4 / 6 人'));
+song='';layer='木管';render();assert($('app').innerHTML.includes('14:00 – 14:30</span><b>1 / 2 人'));
+D.answers['p2/e1'].s='途中参加';render();assert($('app').innerHTML.includes('遅刻かつ早退 1'));
+boot({...demo(),demo:false,events:[]});assert($('app').innerHTML.includes('出欠募集中の練習はありません'));console.log('admin planner OK')
+`,{...admin,load});

@@ -1,14 +1,17 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PartiCuera｜練習出欠</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#153446;font:15px/1.65 system-ui,sans-serif}header{background:#10374a;color:white;border-top:5px solid transparent;border-image:linear-gradient(90deg,#f48466,#f4ca78,#63cfb4,#779fe4,#bb92db) 1}main,section,footer div{max-width:780px;margin:auto;padding:16px}section{padding-top:23px}h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:18px}small,.muted{font-size:13px;color:#526d78}header small{color:#a6e4da;letter-spacing:2px}nav,.row,.opts{display:flex;align-items:center;gap:7px}.row{justify-content:space-between;flex-wrap:wrap}nav{margin-top:18px}button,select,input{font:inherit;border:1px solid #d2dfe2;border-radius:10px;background:white;color:#174458;min-height:44px;padding:8px;min-width:0;max-width:100%}select,input{font-size:16px;width:100%}button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}nav button{flex:1;background:#245166;color:white;border:0}nav .on{background:white;color:#123d51}article{background:white;border:1px solid #dce6e8;border-radius:16px;padding:17px;margin:12px 0;box-shadow:0 3px 8px #15354706;overflow-wrap:anywhere}.date{color:#097969;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums}.opts{display:grid;grid-template-columns:repeat(6,1fr);margin:14px 0;gap:5px}.opts button{padding:5px 0;font-size:14px}.active,#save{background:#05776c;color:white;border-color:transparent}.active[data-s="欠席"]{background:#b44b40}.active:is([data-s="早退"],[data-s="遅刻"],[data-s="途中参加"]){background:#986019}.tag{color:#08685f;background:#e2f5ed;border-radius:6px;font-size:13px;padding:3px 8px}.warn{color:#a9442c;font-weight:bold}summary,a{color:#136c79;cursor:pointer}summary{padding:8px 0}details{border-top:1px solid #e5edef;margin-top:8px}label{display:block;margin:7px 0;flex:1}footer{position:sticky;bottom:0;background:#fffffffa;border-top:1px solid #d2dfe2}footer div{padding:10px 16px}#save{padding:10px 23px}pre{font:inherit;white-space:pre-wrap}.stats{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.person{padding:9px 0;border-top:1px solid #e3ebee}.bar{background:#dde7e9;border-radius:6px;height:6px;margin:10px 0}.bar div{height:100%;background:#119780;border-radius:6px}input[type=checkbox]{width:auto;min-height:auto}#msg{max-width:60%;font-size:14px}main{min-height:60vh}@media(max-width:540px){.opts{grid-template-columns:repeat(3,1fr)}article{padding:13px}main{padding:12px}.row>label{min-width:110px}}
-[hidden]{display:none!important}.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0}.layers button{padding:3px;font-size:14px}nav button{padding:4px}button{min-height:48px}#who{margin-top:10px}#app{font-size:16px}#app form button{width:100%}#app article>small{display:block}
+[hidden]{display:none!important}.plan{background:white;border:1px solid #dce6e8;border-radius:12px;padding:2px 14px;margin:6px 0}.plan summary{padding:9px 0}.plan summary .date{font-size:16px;margin-right:6px}.plan summary b{margin-right:6px}.plan summary .muted{display:block;padding-left:1.1em}.plan>div{padding:4px 0 12px}.month{font-size:15px;color:#526d78;margin:18px 0 4px}.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0}.layers button{padding:3px;font-size:14px}nav button{padding:4px}button{min-height:48px}#who{margin-top:10px}#app{font-size:16px}#app form button{width:100%}#app article>small{display:block}
 </style></head><body>
-<header><section><small id="brand">PartiCuera</small><h1>練習出欠</h1><div id="who"></div><nav id="tabs" hidden><button onclick="switchTo(0)">出欠入力</button><button onclick="switchTo(1)">全体の出欠</button><button onclick="switchTo(2)">練習予定</button></nav></section></header>
+<header><section><small id="brand">PartiCuera</small><h1>練習出欠</h1><div id="who"></div><nav id="tabs" hidden><button data-v="plan" onclick="switchTo('plan')">練習予定</button><button data-v="all" onclick="switchTo('all')">全体の出欠</button><button data-v="mine" onclick="switchTo('mine')">自分の出欠</button></nav></section></header>
 <main id="app">読み込み中…</main><footer hidden id="foot"><div class="row"><span id="msg" role="status"></span><button id="save" disabled onclick="save()">変更を保存</button></div></footer>
 <script>
 const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const songs=['序曲','組曲','交響曲'],states=['出席','遅刻','早退','途中参加','欠席','未定'];
-let D,key,me,view=0,selected,part='',song='',filter='',past=false,only=false,dirty=new Map(),busy=false;
+const songs=['序曲','組曲','交響曲'],composers=[],states=['出席','遅刻','早退','途中参加','欠席','未定'];
+// 保存値「途中参加」は旧データとの互換のため変えず、表示だけを言い換える
+const label=s=>s==='途中参加'?'遅刻かつ早退':s;
+const work=s=>{const c=composers[songs.indexOf(s)];return c?c+'：'+s:s};
+let D,key,me,view='plan',selected,part='',song='',filter='',past=false,only=false,dirty=new Map(),busy=false;
 const blank=()=>({s:'',a:'',b:'',n:'',c:{},v:''});
 const ans=(m,e)=>D.answers[m.id+'/'+e.id]||blank(),mine=e=>dirty.get(e.id)||ans(me,e);
 const role=(m,s)=>m.roles[songs.indexOf(s)]||'';
@@ -23,20 +26,26 @@ function eligible_(m,e,x){
 }
 
 function ready(d){
- $('tabs').hidden=false;$('foot').hidden=false;
+ $('tabs').hidden=false;$('foot').hidden=view!=='mine';
  if(d.songs)songs.splice(0,songs.length,...d.songs);
+ composers.splice(0,composers.length,...(d.composers||[]));
  $('brand').textContent=d.label?'PartiCuera ｜ '+d.label:'PartiCuera　/　DEMO';
  D=d;me=D.people.find(m=>m.id===D.my);selected=selected||D.events.find(e=>e.d>=D.today)?.id||D.events.at(-1)?.id;
  $('who').textContent=nameP(me.p)+'　'+me.n+(typeof google==='undefined'?'　｜ 体験版・架空データ':'');$('who').innerHTML+=' <button onclick="location.reload()">終了・交代</button>';render()
 }
-function switchTo(v){if(!D||busy)return;view=v;$('foot').hidden=view!==0;render();window.scrollTo(0,0)}
+function switchTo(v){if(!D||busy)return;view=v;$('foot').hidden=view!=='mine';render();window.scrollTo(0,0)}
 function status(t){$('msg').textContent=t|| (dirty.size?dirty.size+'件の変更あり':'変更なし');$('save').disabled=!dirty.size||busy}
 function render(){
- document.querySelectorAll('nav button').forEach((b,i)=>b.className=i===view?'on':'');
- $('app').innerHTML=view===2?calendar():view?overview():personal();status()
+ document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===view?'on':'');
+ $('app').innerHTML=view==='plan'?calendar():view==='all'?overview():personal();status()
+}
+const phaseTag=e=>'<span class="tag">'+(e.phase==='確定'?'詳細確定':'出欠募集中 ・ 曲順未定')+'</span>';
+const access=e=>/^https:\/\//.test(e.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">アクセス ↗</a>':'';
+function info(e,flat){
+ return '<p class="muted">'+esc(e.teacher)+'　'+esc(e.group)+(e.perc==='無'?' ・打楽器なし':'')+'</p>'+(e.limit?'<small class="'+(e.limit<D.today?'warn':'')+'">回答期限 '+esc(e.limit)+'</small>':'')+join(e.slots.map(([s,a,b])=>'<div>'+esc(a+' – '+b+'　'+work(s))+'</div>'))+(e.detail?(flat?'<b>進行予定</b><pre>'+esc(e.detail)+'</pre>':'<details><summary>進行予定</summary><pre>'+esc(e.detail)+'</pre></details>'):'')
 }
 function heading(e){
- return '<span class="tag">'+(e.phase==='確定'?'詳細確定':'出欠募集中 ・ 曲順未定')+'</span><div class="row"><span class="date">'+day(e)+'</span><b>'+esc(e.title)+'</b></div><h2>'+esc(e.time||'時間未定')+'</h2><p>'+esc(e.place||'会場未定')+' '+(/^https:\/\//.test(e.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">アクセス ↗</a>':'')+'</p><p class="muted">'+esc(e.teacher)+'　'+esc(e.group)+(e.perc==='無'?' ・打楽器なし':'')+'</p>'+(e.limit?'<small class="'+(e.limit<D.today?'warn':'')+'">回答期限 '+esc(e.limit)+'</small>':'')+join(e.slots.map(([s,a,b])=>'<div>'+esc(a+' – '+b+'　'+s)+'</div>'))+(e.detail?'<details><summary>進行予定</summary><pre>'+esc(e.detail)+'</pre></details>':'')
+ return phaseTag(e)+'<div class="row"><span class="date">'+day(e)+'</span><b>'+esc(e.title)+'</b></div><h2>'+esc(e.time||'時間未定')+'</h2><p>'+esc(e.place||'会場未定')+' '+access(e)+'</p>'+info(e,false)
 }
 function relevant(e){return eligible_(me,e,ans(me,e))}
 function off(m,s){return role(m,s)==='降り番'||(!role(m,s)&&m.roles.some(Boolean))}
@@ -47,10 +56,11 @@ function course(m,e,s,x){
  return takes(m,s)?result(x,s,null):'未設定'
 }
 function choice(i,s,j,x){
- const label=esc(s),down=off(me,s);
- if(!down&&!takes(me,s))return '<p>'+label+' ・ 乗り番未設定</p>';
- const values=down?['降り番','代奏']:['全体に従う','出席','欠席','未定'];
- return '<label>'+label+'　'+(down?'本来は降り番':esc(me.roles[j]))+'<select onchange="override('+i+','+j+',this.value)">'+options(values,x.c[s])+'</select></label>'
+ const name=esc(work(s)),down=off(me,s);
+ if(!down&&!takes(me,s))return '<p>'+name+' ・ 乗り番未設定</p>';
+ // 空の値は曲別指定なし。上で選んだ練習全体の回答をそのまま使う
+ const values=down?options(['降り番','代奏'],x.c[s]):'<option value="">練習全体と同じ（'+esc(label(x.s||'未回答'))+'）</option>'+options(['出席','欠席','未定'],x.c[s]);
+ return '<label>'+name+'　'+(down?'本来は降り番':esc(me.roles[j]))+'<select onchange="override('+i+','+j+',this.value)">'+values+'</select></label>'
 }
 function personal(){
  const list=D.events.filter(relevant),up=list.filter(e=>e.d>=D.today),left=up.filter(e=>!allOff(me,e,mine(e))&&!mine(e).s);
@@ -64,14 +74,14 @@ function card(e){
 }
 function controls(i){
  const e=D.events[i],x=mine(e);
- return '<div class="opts">'+join(states.map(s=>'<button data-s="'+s+'" class="'+(x.s===s?'active':'')+'" aria-pressed="'+(x.s===s)+'" onclick="change('+i+',this.dataset.s)">'+s+'</button>'))+'</div>'+
+ return '<div class="opts">'+join(states.map(s=>'<button data-s="'+s+'" class="'+(x.s===s?'active':'')+'" aria-pressed="'+(x.s===s)+'" onclick="change('+i+',this.dataset.s)">'+label(s)+'</button>'))+'</div>'+
  (allOff(me,e,x)?'<p class="tag">全曲降り番 ・ 回答不要</p>':!x.s?'<small>未回答</small>':'')+(x.late?'<small class="warn"> 期限後変更</small>':'')+
  '<div class="row">'+join(['到着','退出'].map((l,j)=>[j?'早退':'遅刻','途中参加'].includes(x.s)?'<label>'+l+'予定<input type="time" value="'+esc(j?x.b:x.a)+'" oninput="edit('+i+').'+(j?'b':'a')+'=this.value"></label>':''))+'</div>'+
  (e.phase==='確定'?'<details open><summary>乗り番・曲別出欠</summary><small>代奏はその曲への参加を示します。全体の出欠も選んでください。</small>'+
  join(songs.map((s,j)=>e.slots.some(r=>r[0]===s)?choice(i,s,j,x):''))+'</details>':'<small>今は参加できる時間をお知らせください。</small>')
 }
 function edit(i){const e=D.events[i];if(!dirty.has(e.id))dirty.set(e.id,JSON.parse(JSON.stringify(ans(me,e))));status();return dirty.get(e.id)}
-function override(i,j,v){const c=edit(i).c;if(v==='全体に従う'||v==='降り番')delete c[songs[j]];else c[songs[j]]=v;
+function override(i,j,v){const c=edit(i).c;if(!v||v==='降り番')delete c[songs[j]];else c[songs[j]]=v;
 
  const e=D.events[i];if(!edit(i).s&&!Object.keys(edit(i).c).length&&!ans(me,e).s){dirty.delete(e.id);status()}
  $('edit'+i).innerHTML=controls(i)}
@@ -92,17 +102,17 @@ function overview(){
  const inactive=chosen.filter(m=>song?off(m,song)&&!sub(m,e,song):allOff(m,e,ans(m,e)));
  const list=chosen.filter(m=>song?takes(m,song)||sub(m,e,song):!inactive.includes(m)),stats=slot=>{
  const a=list.map(m=>result(ans(m,e),e.phase==='募集'?'':song,slot));
- return '<div class="stats">'+join([...new Set(a)].map(s=>'<span class="tag">'+esc(s)+' '+a.filter(t=>s===t).length+'</span>'))+'</div>'
+ return '<div class="stats">'+join([...new Set(a)].map(s=>'<span class="tag">'+esc(label(s))+' '+a.filter(t=>s===t).length+'</span>'))+'</div>'
  };
- return '<label>練習日<select onchange="selected=this.value;part=song=filter=\'\';render()">'+join(D.events.map(t=>'<option value="'+esc(t.id)+'" '+(selected===t.id?'selected':'')+'>'+day(t)+' '+esc(t.title)+'</option>'))+'</select></label><article>'+heading(e)+'</article>'+layers(false)+'<div class="row"><label>パート<select onchange="part=this.value;render()"><option value="">全パート</option>'+options(parts,part)+'</select></label><label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>'+options(e.phase==='募集'?songs:[...new Set(e.slots.map(r=>r[0]))],song)+'</select></label></div>'+
- '<article><h2>対象 '+list.length+'人</h2>'+(inactive.length?'<details><summary>降り番 '+inactive.length+'人（集計外）</summary>'+join(inactive.map(m=>'<p>'+esc(nameP(m.p)+'　'+m.n)+'</p>'))+'</details>':'')+stats(null)+(e.phase==='募集'?planning(e,list):'')+(song?'<small>乗り番未設定 '+chosen.filter(m=>!role(m,song)&&!off(m,song)).length+'人を除外。曲別指定を優先。</small>'+join(slots.map(r=>'<b style="display:block">'+esc(r[1])+' – '+esc(r[2])+'</b>'+stats(r))):'')+
+ return '<label>練習日<select onchange="selected=this.value;part=song=filter=\'\';render()">'+join(D.events.map(t=>'<option value="'+esc(t.id)+'" '+(selected===t.id?'selected':'')+'>'+day(t)+' '+esc(t.title)+'</option>'))+'</select></label><article>'+heading(e)+'</article>'+layers(false)+'<div class="row"><label>パート<select onchange="part=this.value;render()"><option value="">全パート</option>'+options(parts,part)+'</select></label><label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>'+join((e.phase==='募集'?songs:[...new Set(e.slots.map(r=>r[0]))]).map(s=>'<option value="'+esc(s)+'" '+(song===s?'selected':'')+'>'+esc(work(s))+'</option>'))+'</select></label></div>'+
+ '<article><h2>対象 '+list.length+'人</h2>'+(inactive.length?'<details><summary>降り番 '+inactive.length+'人（集計外）</summary>'+join(inactive.map(m=>'<p>'+esc(nameP(m.p)+'　'+m.n)+'</p>'))+'</details>':'')+stats(null)+(song?'<small>乗り番未設定 '+chosen.filter(m=>!role(m,song)&&!off(m,song)).length+'人を除外。曲別指定を優先。</small>'+join(slots.map(r=>'<b style="display:block">'+esc(r[1])+' – '+esc(r[2])+'</b>'+stats(r))):'')+
  '<select aria-label="絞り込み" onchange="filter=this.value;render()"><option value="">全員を表示</option>'+options(['未回答','欠席','期限後','代奏','代奏確認'],filter)+'</select></article>'+
  (!song&&filter==='代奏確認'?'<p>曲目を選ぶと、乗り番のある欠席・一部参加・時刻未定の人を抽出します。</p>':'')+
  join(parts.map(p=>{
  const group=list.filter(m=>m.p===p),rows=group.map(m=>{
  const x=ans(m,e),s=result(x,song,null),times=slots.map(r=>result(x,song,r)),need=song&&(times.length?times:[s]).some(t=>['欠席','一部参加','時刻未定','遅刻','早退','途中参加'].includes(t));
  if(filter&&!(filter==='代奏'?(song?s==='代奏':Object.values(x.c).includes('代奏')):filter==='代奏確認'?need:filter==='期限後'?x.late:s===filter))return '';
- return '<div class="person"><div class="row"><b>'+esc(m.n)+'</b><span class="tag">'+esc(s)+' '+esc(x.a||'')+(x.b?' → '+esc(x.b):'')+'</span></div><small>'+esc(song?(sub(m,e,song)?'代奏':role(m,song)):songs.map((t,j)=>e.slots.some(r=>r[0]===t)?t+' '+course(m,e,t,x):m.roles[j]?t+' '+m.roles[j]:'').filter(Boolean).join(' ／ '))+'</small> '+(x.late?'<small class="warn">期限後</small>':'')+join(times.map((t,j)=>'<div>'+esc(slots[j][1])+'　'+t+'</div>'))+'</div>'
+ return '<div class="person"><div class="row"><b>'+esc(m.n)+'</b><span class="tag">'+esc(label(s))+' '+esc(x.a||'')+(x.b?' → '+esc(x.b):'')+'</span></div><small>'+esc(song?(sub(m,e,song)?'代奏':role(m,song)):songs.map((t,j)=>e.slots.some(r=>r[0]===t)?t+' '+course(m,e,t,x):m.roles[j]?t+' '+m.roles[j]:'').filter(Boolean).join(' ／ '))+'</small> '+(x.late?'<small class="warn">期限後</small>':'')+join(times.map((t,j)=>'<div>'+esc(slots[j][1])+'　'+t+'</div>'))+'</div>'
  });
  return rows.some(Boolean)?'<article><h2>'+esc(nameP(p))+'　'+group.filter(m=>result(ans(m,e),song,null)==='出席').length+' / '+group.length+'人 出席'+(song?' ・ 代奏 '+group.filter(m=>sub(m,e,song)).length+'人':'')+'</h2>'+join(rows)+'</article>':''
  }))
@@ -124,7 +134,7 @@ const trial=typeof google==='undefined',groups=['木管','金管','打楽器','�
 let layer='',planLayer='',names=[],sampleData;
 function sectionOf(p){const i=parseInt(p,10);return groups[i<=4?0:i<=8?1:i===9||i===14?2:i===10?3:4]}
 function login(){
- $('app').innerHTML='<article><h2>団員ログイン</h2><p class="muted">すべての奏者に、出番の合図を。</p><form onsubmit="enter();return false"><label>共通パスワード<input type="password" autocomplete="current-password" required id="pw"></label><button class="active">氏名選択へ</button></form>'+(trial?'<p>体験版のパスワードは <b>cue</b> です。<br>架空データを使い、再読み込みで初期化します。</p>':'')+'<p id="err" role="alert" class="warn"></p></article>';
+ $('app').innerHTML='<article><h2>団員ログイン</h2><p class="muted">すべての奏者に出番の合図を。</p><form onsubmit="enter();return false"><label>共通パスワード<input type="password" autocomplete="current-password" required id="pw"></label><button class="active">氏名選択へ</button></form>'+(trial?'<p>体験版のパスワードは <b>cue</b> です。<br>架空データを使い、再読み込みで初期化します。</p>':'')+'<p id="err" role="alert" class="warn"></p></article>';
 }
 function enter(){
  key={pass:$('pw').value};
@@ -145,19 +155,10 @@ function layers(plan){
 }
 function calendar(){
  const a=D.events.filter(e=>!planLayer||e.group.includes(['中低弦','ヴァイオリン'].includes(planLayer)?'弦':planLayer));
- const cards=list=>join(list.map(e=>'<article>'+heading(e)+'</article>'))||'<p>該当する練習はありません</p>';
+ // 1件1行の一覧。詳細は各行を開いたときだけ表示する
+ const row=e=>'<details class="plan"><summary><span class="date">'+day(e)+'</span><b>'+esc(e.title)+'</b>'+phaseTag(e)+'<span class="muted">'+esc(e.time||'時間未定')+'　'+esc(e.place||'会場未定')+'</span></summary><div>'+(access(e)?'<p>'+access(e)+'</p>':'')+info(e,true)+'</div></details>';
+ const cards=list=>{let m='';return join(list.map(e=>{const h=e.d.slice(0,7)!==m?'<h3 class="month">'+(m=e.d.slice(0,7)).replace('-','年').replace(/年0?/,'年')+'月</h3>':'';return h+row(e)}))||'<p>該当する練習はありません</p>'};
  return '<h2>練習予定</h2>'+layers(true)+cards(a.filter(e=>e.d>=D.today))+'<details><summary>過去の練習</summary>'+cards(a.filter(e=>e.d<D.today).reverse())+'</details>'
-}
-function planning(e,list){
- const t=e.time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/);
- if(!t)return '<p>開始・終了時刻が決まると時間帯別に表示します。</p>';
- const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
- let out='<h2>曲順検討用の参加見込み</h2><small>各枠の全時間に参加できる人数。時刻未定・未回答は含みません。</small>';
- for(let i=+t[1]*60+ +t[2],end=+t[3]*60+ +t[4];i<end&&end<=1440;i+=30){
- const a=fmt(i),b=fmt(Math.min(end,i+30)),n=list.filter(m=>result(ans(m,e),'',['',a,b])==='出席').length;
- out+='<div class="row"><span>'+a+' – '+b+'</span><b>'+n+' / '+list.length+' 人</b></div><div class="bar"><div style="width:'+100*n/(list.length||1)+'%"></div></div>'
- }
- return '<details open><summary>30分ごとの集計</summary>'+out+'</details>'
 }
 login();
 function demo(){
@@ -165,6 +166,6 @@ function demo(){
  const events=['2026-12-19','2027-01-11','2027-01-17','2027-01-17','2027-01-24','2027-02-11'].map((d,i)=>({id:'e'+i,d,title:['合奏 A','合奏 B','木管分奏','金管分奏','合奏 C','合奏 D'][i],group:i===2?'木管':i===3?'金管':'木管, 金管, 弦, 打楽器',place:'市民文化センター　大ホール',teacher:'団指揮',time:'13:00〜17:00',detail:'13:15　交響曲\n14:45　組曲\n16:00　序曲',slots:[['交響曲','13:15','14:30'],['組曲','14:45','15:45'],['序曲','16:00','16:45']],limit:'2027-01-05'}));
  const answers={};events.forEach(e=>people.forEach((m,i)=>answers[m.id+'/'+e.id]={...blank(),s:['','出席','遅刻','欠席','出席','未定','出席','出席'][i],a:i===2?'14:00':''}));
  events.forEach((e,i)=>{e.phase=i===1||i===5?'募集':'確定';e.detail='';if(e.phase==='募集')e.slots=[]});
- return {people,events,answers,today:'2026-12-23',my:'p0'}
+ return {people,events,answers,composers:['ゼッテルティーニ','ウェッツェル','リューヴィット'],today:'2026-12-23',my:'p0'}
 }
 </script></body></html>
