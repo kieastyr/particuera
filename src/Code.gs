@@ -1,0 +1,234 @@
+// 新しい非公開スプレッドシートにバインドして使用
+function sheetId_(k){
+ const raw=(prop_().getProperty(k)||'').trim();
+ if(!raw)return '';
+ const m=raw.match(/^(?:https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/)?([a-zA-Z0-9_-]{15,})(?:[/?#].*)?$/);
+ if(!m)throw Error(k+' にスプレッドシートのURLまたはIDを指定してください');
+ return m[1];
+}
+const CFG={tab:'フォームの回答 1',name:'氏名（漢字）',kana:'氏名（ふりがな）',part:'希望パート',stamp:'タイムスタンプ',action:'',wish:''};
+const prop_=()=>PropertiesService.getScriptProperties();
+const songs_=[1,2,3].map((i,j)=>prop_().getProperty('SONG_'+i)||['序曲','組曲','交響曲'][j]);
+function off_(m,i){return m.roles[i]==='降り番'||(!m.roles[i]&&m.roles.some(Boolean))}
+function allowed_(m,e,i,v){
+ if(e.phase!=='確定'||!e.slots.some(t=>t[0]===songs_[i]))return false;
+ return off_(m,i)?v==='代奏':!!m.roles[i]&&['出席','欠席','未定'].includes(v)
+}
+const book_=()=>SpreadsheetApp.openById(prop_().getProperty('db'));
+const rows_=s=>book_().getSheetByName(s).getDataRange().getDisplayValues().slice(1).filter(r=>r[0]);
+const uuid_=()=>Utilities.getUuid();
+const today_=()=>Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd');
+function date_(s){const m=s.match(/^(\d{4})[\/-](\d+)[\/-](\d+)/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''}
+function append_(s,a){
+ if(!a.length)return;
+ const sh=book_().getSheetByName(s), n=sh.getLastRow();
+ if(n+a.length>sh.getMaxRows())sh.insertRowsAfter(sh.getMaxRows(),a.length);
+ sh.getRange(n+1,1,a.length,a[0].length).setNumberFormat('@').setValues(a.map(r=>r.map(x=>String(x??'').replace(/^=/,"'="))));
+}
+function locked_(f){const l=LockService.getScriptLock();l.waitLock(15000);try{return f()}finally{try{SpreadsheetApp.flush()}finally{l.releaseLock()}}}
+function onOpen(){SpreadsheetApp.getUi().createMenu('PartiCuera').addItem('初回移行','init_').addItem('フォーム差分確認','sync_').addItem('新規承認を反映','approve_').addItem('空の管理表で開始','empty_').addItem('Notion同期','syncNotion_').addToUi()}
+function init_(){setup_(false)}
+function empty_(){setup_(true)}
+function setup_(empty){locked_(()=>{
+ const db=SpreadsheetApp.getActiveSpreadsheet(),SRC=sheetId_('SOURCE_SHEET'),FORM=sheetId_('FORM_SHEET');
+ if(!empty&&!SRC)throw Error('SOURCE_SHEET を設定してください');
+ if(new Set(songs_).size!==3||songs_.some(s=>!s.trim()||s in Object.prototype))throw Error('異なる3曲の名前を指定してください');
+ if(prop_().getProperty('db')||[SRC,FORM].includes(db.getId())||db.getSheets().length!==1||db.getSheets()[0].getLastRow())throw Error('新規の空の表で一度だけ実行してください');
+ const events=[],members=[],log=[],map=new Map();
+ if(!empty){
+ const src=SpreadsheetApp.openById(SRC), range=src.getSheetByName('練習予定').getDataRange(), plan=range.getDisplayValues(), rich=range.getRichTextValues(), formulas=range.getFormulas();
+ plan.forEach((r,i)=>{
+ if(!i||!date_(r[1])||!r[9])return;
+ if(!r[6]||map.has(r[6]))throw Error('練習のJOINED重複・空白');
+ const id=uuid_();map.set(r[6],id);
+ const url=rich[i][7]?.getLinkUrl()||formulas[i][7].match(/HYPERLINK\("([^"]+)"/i)?.[1]||'';
+ events.push([id,date_(r[1]),r[0],r[3],r[4],r[5],r[9],r[8],r[10],url,'']);
+ });
+ for(const tab of ['木管','金管','打楽器・鍵盤','ヴァイオリン','中低弦']){
+ const g=src.getSheetByName(tab).getDataRange(), v=g.getDisplayValues(), notes=g.getNotes();
+ if(v[1].slice(3,6).join()!=songs_.join())throw Error(tab+' 曲名を確認');
+ const keys=v[0].slice(6).map(h=>map.get(h));
+ if(keys.some((k,i)=>!k&&v[0][i+6]))throw Error(tab+' 日程見出し不一致');
+ v.forEach((r,i)=>{
+ if(!/^\d+_/.test(r[0])||!r[1])return;
+ const id=uuid_();members.push([id,r[1],r[2],r[0],...r.slice(3,6),'','','','']);
+ keys.forEach((k,j)=>{const s=r[j+6];if(k&&(s||notes[i][j+6]))log.push([id,k,s,'','',notes[i][j+6],'{}','移行',uuid_(),''])});
+ });
+ }
+ if(!events.length||!members.length)throw Error('移行対象なし');
+ }
+ prop_().setProperty('db',db.getId());
+ for(const [name,head,data] of [
+ ['団員',['ID','氏名','かな','パート',...songs_,'参加開始日','辞退日(当日から除外)','予備1','予備2'],members],
+ ['練習',['ID','日付','名称','時間','会場','指導','対象','打楽器','詳細','アクセス','締切日','段階','Notion ID','同期状態'],events.map(r=>[...r,'募集','',''])],
+ ['履歴',['団員ID','練習ID','回答','到着','退出','運営保管欄','曲別JSON','更新日時','版','期限後'],log],
+ ['受付',['受付ID','元行','氏名','かな','パート','申請内容','候補ID','処理','新規用ID','回答日時','乗り番・持ち替え希望'],[]],
+ ['曲枠',['練習ID','曲名','開始','終了'],events.flatMap(e=>String(e[8]||'').split('\n').flatMap(line=>{
+ const t=line.match(/^\s*(\d{1,2}:\d{2})\s*[-~〜～–]\s*(\d{1,2}:\d{2})/), names=songs_.filter(s=>line.includes(s));
+ return t&&names.length===1?[[e[0],names[0],t[1].padStart(5,'0'),t[2].padStart(5,'0')]]:[];
+ }))]]){
+ const sh=db.insertSheet(name);sh.setFrozenRows(1);sh.getRange(1,1,1,head.length).setValues([head]).setBackground('#14475a').setFontColor('white');
+ sh.getRange(2,1,sh.getMaxRows()-1,head.length).setNumberFormat('@');append_(name,data);
+ }
+})}
+const norm_=s=>String(s||'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
+function sync_(){locked_(()=>{
+ const FORM=sheetId_('FORM_SHEET');if(!FORM||FORM===prop_().getProperty('db'))throw Error('FORM_SHEET を確認してください');
+ const src=SpreadsheetApp.openById(FORM),sheet=CFG.tab?src.getSheetByName(CFG.tab):src.getSheets()[0];
+ if(!sheet)throw Error('タブ名を確認');
+ const h=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(x=>x.trim());
+ const ix=['name','kana','part','stamp','action','wish'].map(k=>CFG[k]?h.indexOf(CFG[k]):-1);
+ if(ix.some((x,i)=>x<0&&(i<4||i===4&&CFG.action||i===5&&CFG.wish)))throw Error('CFGの見出しを確認');
+ if(sheet.getLastRow()<2)return;
+ const cols=ix.map(x=>x<0?[]:sheet.getRange(2,x+1,sheet.getLastRow()-1,1).getDisplayValues());
+ const q=rows_('受付'),seen=new Set(q.map(r=>r[0])),people=rows_('団員'),out=[];
+ cols[0].forEach((_,i)=>{
+ const [n,k,p,t,a,w]=cols.map(col=>col[i]?.[0]||'');if(!n)return;
+ const id=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([t,n,k,p,a,w]),Utilities.Charset.UTF_8));
+ if(seen.has(id))return;seen.add(id);
+ const hits=people.filter(m=>norm_(m[1])===norm_(n)||k&&norm_(m[2])===norm_(k)).map(m=>m[0]);
+ const repeat=q.concat(out).some(m=>norm_(m[2])===norm_(n)||k&&norm_(m[3])===norm_(k));
+ out.push([id,i+2,n,k,p,a,hits.join(','),hits.length||repeat?'重複確認':'保留',uuid_(),t,w]);
+ });append_('受付',out);
+})}
+function approve_(){locked_(()=>{
+ const people=rows_('団員'),q=book_().getSheetByName('受付');
+ q.getDataRange().getDisplayValues().forEach((r,i)=>{
+ if(!i||r[7]!=='新規承認'||!r[8])return;
+ const part=[...new Set(people.map(m=>m[3]).concat('フルート オーボエ クラリネット ファゴット ホルン トランペット トロンボーン チューバ 打楽器 ヴァイオリン ヴィオラ チェロ コントラバス 鍵盤'.split(' ').map((x,i)=>String(i+1).padStart(2,'0')+'_'+x)))].find(p=>norm_(p.replace(/^\d+_/,''))===norm_(r[4].replace(/^\d+_/,'')));
+ if(!part)throw Error('受付 '+(i+1)+' 行目のパートを団員表の表記に修正してください');
+ if(!people.some(m=>m[0]===r[8])){
+ if(people.some(m=>norm_(m[1])===norm_(r[2])||r[3]&&norm_(m[2])===norm_(r[3])))throw Error('同名・同かな候補あり。別人なら団員表へ新規用IDで手動追加してください');
+ const m=[r[8],r[2],r[3],part,'','','',today_(),'','',''];append_('団員',[m]);people.push(m);
+ }
+ q.getRange(i+1,8).setValue('登録済');
+ });
+})}
+function check_(pass){
+ const expected=prop_().getProperty('GROUP_PASSWORD');
+ if(!expected||typeof pass!=='string'||pass!==expected)throw Error('共通パスワードを確認してください');
+}
+function roster(pass){
+ check_(pass);
+ return rows_('団員').filter(r=>!r[8]||r[8]>today_()).map(([id,n,k,p])=>({id,n,p}));
+}
+function doGet(){return HtmlService.createHtmlOutputFromFile('Index').setTitle('PartiCuera｜練習出欠').addMetaTag('viewport','width=device-width, initial-scale=1')}
+function state_(key){
+ check_(key?.pass);
+ const today=today_(),people=rows_('団員').map(([id,n,k,p,a,b,c,start,end,token])=>({id,n,p,roles:[a,b,c],start,end,token}));
+ const me=people.filter(m=>m.id===key.id&&(!m.end||m.end>today));
+ if(me.length!==1)throw Error('氏名を選択し直してください');
+ const my=me[0].id;people.forEach(m=>delete m.token);
+ const slots=rows_('曲枠');
+ if(slots.some(([id,s,a,b])=>!songs_.includes(s)||![a,b].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||a>=b))throw Error('曲枠の曲名・時刻を確認してください');
+ const events=rows_('練習').map(([id,d,title,time,place,teacher,group,perc,detail,url,limit,phase])=>({phase,id,d,title,time,place,teacher,group,perc,detail:phase==="確定"?detail:"",url,limit,slots:phase==="確定"?slots.filter(r=>r[0]===id).map(r=>r.slice(1)):[]})).filter(e=>['募集','確定'].includes(e.phase)).sort((a,b)=>a.d.localeCompare(b.d));
+ const answers={};
+ for(const [m,e,s,a,b,n,c,ts,v,late] of rows_('履歴'))answers[m+'/'+e]={s,a,b,n:'',c:events.find(t=>t.id===e)?.phase==='確定'?JSON.parse(c):{},v,late};
+ const byM=new Map(people.map(m=>[m.id,m])),byE=new Map(events.map(e=>[e.id,e]));
+ for(const [k,x] of Object.entries(answers)){
+ const [mid,eid]=k.split('/'),m=byM.get(mid),e=byE.get(eid);
+ if(!m||!e){delete answers[k];continue}
+ for(const s of Object.keys(x.c)){const i=songs_.indexOf(s);if(i<0||!allowed_(m,e,i,x.c[s]))delete x.c[s]}
+ }
+ return {today,my,people,events,answers,songs:songs_,label:prop_().getProperty('TITLE')||'練習出欠'};
+}
+function loadData(key){return state_(key)}
+function eligible_(m,e,x){
+ const i=parseInt(m.p,10),g=i<=4?'木管':i<=8?'金管':i===9||i===14?'打楽器':'弦';
+ return e.group.includes(g)&&!(i===9&&e.perc==='無')&&x?.s!=='打楽器無し'&&(!m.start||m.start<=e.d)&&(!m.end||m.end>e.d);
+}
+function saveData(key,batch){return locked_(()=>{
+ const D=state_(key),m=D.people.find(p=>p.id===D.my),seen=new Set();
+ if(!Array.isArray(batch)||!batch.length||batch.length>D.events.length)throw Error('件数エラー');
+ const out=batch.map(({id,s,a,b,n,c,v,revision})=>{
+ const e=D.events.find(x=>x.id===id),old=D.answers[m.id+'/'+id];
+ if(!e||revision!==JSON.stringify([e.d,e.time,e.phase,e.slots,m.roles])||seen.has(id)||!eligible_(m,e,old)||(old?.v||'')!==v)throw Error('更新が競合したか、対象外です。再読み込みしてください');
+ seen.add(id);
+ if(!['出席','欠席','早退','遅刻','未定','途中参加'].includes(s)||typeof n!=='string'||n.length>200)throw Error('出欠・メモを確認');
+ const valid=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+ if(!['遅刻','途中参加'].includes(s))a='';
+ if(!['早退','途中参加'].includes(s))b='';
+ if(a&&!valid(a)||b&&!valid(b)||a&&b&&a>=b)throw Error('時刻を確認');
+ const clean={};
+ for(const song of Object.keys(c)){
+ const i=songs_.indexOf(song);
+ if(i<0||!allowed_(m,e,i,c[song]))throw Error('乗り番または曲枠を確認し、再読み込みしてください');
+ clean[song]=c[song];
+ }
+ return [m.id,id,s,a,b,"",JSON.stringify(clean),new Date().toISOString(),uuid_(),e.limit&&D.today>e.limit?'期限後':''];
+ });
+ append_('履歴',out);SpreadsheetApp.flush();return state_(key);
+})}
+
+// 任意の読み取り専用同期。Notion の合奏予定DB
+const NC_={title:'Name',date:'日付',time:'時間',place:'会場名',url:'アクセス',teacher:'指揮者',perc:'打楽器'};
+function notion_(path,body){
+ const token=prop_().getProperty('NOTION_TOKEN');
+ if(!token)throw Error('NOTION_TOKEN 未設定');
+ const opt={headers:{Authorization:'Bearer '+token,'Notion-Version':'2025-09-03'},followRedirects:false,muteHttpExceptions:true};
+ if(body)Object.assign(opt,{method:'post',contentType:'application/json',payload:JSON.stringify(body)});
+ const response=UrlFetchApp.fetch('https://api.notion.com/v1/'+path,opt);
+ if(response.getResponseCode()!==200)throw Error('Notion取得失敗 '+response.getResponseCode()+' 接続権限とIDを確認');
+ return JSON.parse(response.getContentText());
+}
+function field_(p){
+ if(!p)throw Error('Notion列名とNC_設定を確認');
+ const x=p[p.type];
+ switch(p.type){
+ case 'title':case 'rich_text':return x.map(i=>i.plain_text).join('');
+ case 'select':case 'status':return x?.name||'';
+ case 'multi_select':return x.map(i=>i.name).join(', ');
+ case 'formula':return field_(x);
+ case 'date':return x?.start?.slice(0,10)||'';
+ case 'checkbox':return x?'有':'無';
+ case 'url':case 'number':case 'string':return String(x??'');
+ default:throw Error('未対応のプロパティ型 '+p.type);
+ }
+}
+function syncNotion_(){
+ const props=prop_();
+ if(props.getProperty('NOTION_ENABLED')!=='YES')throw Error('Notion同期は無効です');
+ let source=props.getProperty('NOTION_SOURCE_ID');
+ if(!source){
+ const id=props.getProperty('NOTION_DATABASE_ID')||'';
+ if(!/^[a-f0-9-]{32,36}$/i.test(id))throw Error('NOTION_DATABASE_ID または NOTION_SOURCE_ID を設定してください');
+ const db=notion_('databases/'+id);
+ if(db.data_sources?.length!==1)throw Error('NOTION_SOURCE_ID を指定してください');
+ source=db.data_sources[0].id;
+ }
+ if(!/^[a-f0-9-]{32,36}$/i.test(source))throw Error('データソースIDを確認');
+ const pages=[];let cursor;
+ do{
+ const data=notion_('data_sources/'+source+'/query',{page_size:100,...(cursor?{start_cursor:cursor}:{})});
+ pages.push(...data.results);cursor=data.next_cursor;
+ if(cursor)Utilities.sleep(400);
+ }while(cursor);
+ const items=pages.map(page=>{
+ const read=k=>field_(page.properties[NC_[k]]),link=page.properties[NC_.url];
+ const url=link?.rich_text?.find(x=>x.href)?.href||read('url');
+ const d=date_(read('date')),title=read('title');
+ if(!d||!title||!page.id)throw Error('日付・名称のない行があります。同期を中止しました');
+ return {id:page.id,d,title,time:read('time'),place:read('place'),url,teacher:read('teacher'),perc:read('perc')};
+ });
+ return locked_(()=>merge_(items));
+}
+function merge_(items){
+ const sh=book_().getSheetByName('練習'),rows=sh.getDataRange().getDisplayValues().slice(1);
+ if(new Set(items.map(x=>x.id)).size!==items.length)throw Error('Notion ID重複');
+ const ids=rows.map(r=>r[12]).filter(Boolean);
+ if(new Set(ids).size!==ids.length)throw Error('練習タブのNotion ID重複');
+ const actions=[],fresh=[];
+ for(const item of items){
+ const {id,d,title,time,place,url,teacher,perc}=item;
+ const idx=rows.findIndex(r=>r[12]===id);
+ if(idx<0){
+ fresh.push([uuid_(),d,title,time,place,teacher,/分奏/.test(title)?'':'木管, 金管, 弦, 打楽器',perc,'',url,'','保留',id,'新規・対象確認']);
+ continue;
+ }
+ const r=rows[idx],changed=r[1]!==d||r[3]!==time;
+ actions.push([idx,[r[0],d,title,time,place,teacher,r[6],perc,r[8],url,r[10],changed?'保留':r[11],id,changed?'日時変更・要確認':r[11]==='保留'?r[13]:'同期済']]);
+ }
+ rows.forEach((r,i)=>{if(r[12]&&!items.some(t=>t.id===r[12]))actions.push([i,[...r.slice(0,11),'保留',r[12],'取得外・要確認']])});
+ actions.forEach(([i,r])=>sh.getRange(i+2,1,1,14).setNumberFormat('@').setValues([r.map(v=>String(v??'').replace(/^=/,"'="))]));
+ append_('練習',fresh);
+}

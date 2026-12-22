@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if [ -n "$(git status --porcelain)" ]; then
+  echo "未コミットの変更があります。配布するコミットを確認してください。" >&2
+  exit 1
+fi
+node tests/smoke.cjs
+mkdir -p dist
+out="dist/PartiCuera-$(git rev-parse --short HEAD).zip"
+git archive --format=zip --output="$out" HEAD README.md src/Code.gs src/Index.html docs/01_START_HERE.md docs/02_OPERATIONS.md docs/DEVELOPMENT.md
+echo "$out"
