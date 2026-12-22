@@ -33,9 +33,13 @@ function parts_() {
 const partOf_ = (list, s) => list.find(p => partKey_(p.name) === partKey_(s));
 // 団員に所属セクションと打楽器除外の有無を付ける（判定はすべてパートタブによる）
 function withPart_(list, m) { const p = partOf_(list, m.p); return { ...m, section: p?.section || '', percOff: !!p?.percOff } }
+// 練習の段階。旧版の値（保留・募集・確定）も同じ意味として読む
+const PHASES_ = ['開催未定', '詳細未定', '詳細確定', '中止'];
+const OLD_PHASES_ = { 保留: '開催未定', 募集: '詳細未定', 確定: '詳細確定' };
+const phase_ = v => { const t = String(v || '').trim(); return OLD_PHASES_[t] || t };
 function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
 function allowed_(m, e, i, v) {
-    if (e.phase !== '確定' || !e.slots.some(t => t[0] === songs_[i])) return false;
+    if (e.phase !== '詳細確定' || !e.slots.some(t => t[0] === songs_[i])) return false;
     return off_(m, i) ? v === '代奏' : !!m.roles[i] && ['出席', '欠席', '未定'].includes(v)
 }
 function book_() {
@@ -70,7 +74,7 @@ function onOpen() {
 function plannerData_() {
     // 集計に使う列だけを渡す（氏名・かな・メモは含めない）
     const parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, p, roles: [a, b, c], start, end }));
-    const events = rows_('練習').map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, phase]) => ({ id, d, title, time, group, perc, phase })).filter(e => e.phase === '募集').sort((a, b) => a.d.localeCompare(b.d));
+    const events = rows_('練習').map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, phase]) => ({ id, d, title, time, group, perc, phase: phase_(phase) })).filter(e => e.phase === '詳細未定').sort((a, b) => a.d.localeCompare(b.d));
     const answers = {};
     for (const [m, e, s, a, b] of rows_('履歴')) answers[m + '/' + e] = { s, a, b };
     return { today: today_(), people, events, answers, songs: songs_, composers: composers_, label: prop_().getProperty('TITLE') || '' };
@@ -131,7 +135,7 @@ function setup_(empty) {
             for (const [name, head, data] of [
                 ['団員', ['ID', '氏名', 'かな', 'パート', ...songs_, '参加開始日', '辞退日(当日から除外)', '予備1', '予備2'], members],
                 ['パート', ['パート名', 'セクション', '打楽器なしの練習で除外'], PART_DEFAULTS_],
-                ['練習', ['ID', '日付', '名称', '時間', '会場', '指導', '対象', '打楽器', '詳細', 'アクセス', '締切日', '段階', 'Notion ID', '同期状態'], events.map(r => [...r, '募集', '', ''])],
+                ['練習', ['ID', '日付', '名称', '時間', '会場', '指導', '対象', '打楽器', '詳細', 'アクセス', '締切日', '段階', 'Notion ID', '同期状態'], events.map(r => [...r, '詳細未定', '', ''])],
                 ['履歴', ['団員ID', '練習ID', '回答', '到着', '退出', '運営保管欄', '曲別JSON', '更新日時', '版', '期限後'], log],
                 ['受付', ['受付ID', '元行', '氏名', 'かな', 'パート', '申請内容', '候補ID', '処理', '新規用ID', '回答日時', '乗り番・持ち替え希望'], []],
                 ['曲枠', ['練習ID', '曲名', '開始', '終了'], events.flatMap(e => String(e[8] || '').split('\n').flatMap(line => {
@@ -150,7 +154,7 @@ function setup_(empty) {
 }
 // 段階・処理の列を、決まった値だけを選べるプルダウンにする（初期化時に実行）
 const DROPDOWNS_ = [
-    ['練習', 12, ['保留', '募集', '確定', '中止'], '保留・中止: 団員に表示しない／募集: 出欠を集める／確定: 曲枠と曲ごとの出欠を表示'],
+    ['練習', 12, PHASES_, '開催未定・中止: 団員に表示しない／詳細未定: 表示して出欠を集める／詳細確定: 曲枠と曲ごとの出欠も表示'],
     ['受付', 8, ['保留', '重複確認', '新規承認', '確認済', '登録済'], '登録する人を「新規承認」にして、メニューの「新規承認を反映」を実行'],
     ['パート', 2, SECTIONS_, '団員画面の絞り込みと、練習タブG列（対象）の判定に使うセクション'],
     ['パート', 3, ['○'], '練習タブH列が「無」の練習で対象外にするパートに○']
@@ -223,9 +227,9 @@ function state_(key) {
     if (badSong) throw Error('曲枠の曲名「' + badSong[1] + '」（練習ID ' + badSong[0] + '）が設定と一致しません。曲名は ' + songs_.map(s => '「' + s + '」').join('') + ' のいずれかと完全に同じにしてください（スクリプト プロパティ SONG_1〜3）');
     const badTime = slots.find(([id, s, a, b]) => ![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b);
     if (badTime) throw Error('曲枠の時刻（練習ID ' + badTime[0] + '、' + badTime[1] + '、' + badTime[2] + '〜' + badTime[3] + '）を確認してください。HH:mm 形式で、開始は終了より前にします');
-    const events = rows_('練習').map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, phase]) => ({ phase, id, d, title, time, place, teacher, group, perc, detail: phase === "確定" ? detail : "", url, limit, slots: phase === "確定" ? slots.filter(r => r[0] === id).map(r => r.slice(1)) : [] })).filter(e => ['募集', '確定'].includes(e.phase)).sort((a, b) => a.d.localeCompare(b.d));
+    const events = rows_('練習').map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, raw]) => ({ phase: phase_(raw), id, d, title, time, place, teacher, group, perc, detail: phase_(raw) === "詳細確定" ? detail : "", url, limit, slots: phase_(raw) === "詳細確定" ? slots.filter(r => r[0] === id).map(r => r.slice(1)) : [] })).filter(e => ['詳細未定', '詳細確定'].includes(e.phase)).sort((a, b) => a.d.localeCompare(b.d));
     const answers = {};
-    for (const [m, e, s, a, b, n, c, ts, v, late] of rows_('履歴')) answers[m + '/' + e] = { s, a, b, n: '', c: events.find(t => t.id === e)?.phase === '確定' ? JSON.parse(c) : {}, v, late };
+    for (const [m, e, s, a, b, n, c, ts, v, late] of rows_('履歴')) answers[m + '/' + e] = { s, a, b, n: '', c: events.find(t => t.id === e)?.phase === '詳細確定' ? JSON.parse(c) : {}, v, late };
     const byM = new Map(people.map(m => [m.id, m])), byE = new Map(events.map(e => [e.id, e]));
     for (const [k, x] of Object.entries(answers)) {
         const [mid, eid] = k.split('/'), m = byM.get(mid), e = byE.get(eid);
@@ -272,20 +276,21 @@ function saveData(key, batch) {
 const CAL_TAG_ = 'particuera', CAL_HASH_ = 'particuera-hash';
 function calendarItems_() {
     const slots = rows_('曲枠'), work = s => { const c = composers_[songs_.indexOf(s)]; return c ? c + '：' + s : s }, skipped = [];
-    const items = rows_('練習').filter(r => ['募集', '確定'].includes(r[11])).map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, phase]) => {
+    const items = rows_('練習').filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[11]))).map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, raw]) => {
+        const phase = phase_(raw);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { skipped.push(id); return null }
         const t = time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), at = (h, m) => new Date(d + 'T' + h.padStart(2, '0') + ':' + m + ':00+09:00');
         const start = t && at(t[1], t[2]), end = t && at(t[3], t[4]), timed = !!t && !isNaN(start) && !isNaN(end) && start < end;
-        const lines = [phase === '確定' ? '詳細確定' : '出欠募集中・曲順未定'];
+        const lines = [phase === '詳細確定' ? '詳細確定' : '詳細未定・出欠受付中'];
         if (time) lines.push('時間 ' + time);
         if (teacher) lines.push('指導 ' + teacher);
         if (group) lines.push('対象 ' + group + (perc === '無' ? '（打楽器なし）' : ''));
         if (limit) lines.push('回答期限 ' + limit);
         if (/^https:\/\//.test(url)) lines.push('アクセス ' + url);
         // 曲枠と進行予定はアプリと同じく確定後だけ載せる
-        if (phase === '確定') { const own = slots.filter(r => r[0] === id); if (own.length) lines.push('', ...own.map(([, s, a, b]) => a + '–' + b + '　' + work(s))); if (detail) lines.push('', detail) }
+        if (phase === '詳細確定') { const own = slots.filter(r => r[0] === id); if (own.length) lines.push('', ...own.map(([, s, a, b]) => a + '–' + b + '　' + work(s))); if (detail) lines.push('', detail) }
         lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次の同期で上書きされます。');
-        return { id, title: title + (phase === '募集' ? '（出欠募集中）' : ''), d, timed, start: timed ? start : null, end: timed ? end : null, location: place, description: lines.join('\n') };
+        return { id, title: title + (phase === '詳細未定' ? '（詳細未定）' : ''), d, timed, start: timed ? start : null, end: timed ? end : null, location: place, description: lines.join('\n') };
     }).filter(Boolean);
     return { items, skipped };
 }
@@ -306,7 +311,7 @@ function calendarSync_() {
             // 日付形式の誤りで読めなかった練習は、既存の予定をそのまま残す
             if (skipped.includes(key) && !seen.has(key)) { seen.add(key); n.keep++; continue }
             const x = want.get(key);
-            // 対象外（保留・削除済み）、重複、終日と時刻指定の切替は作り直す
+            // 対象外（開催未定・中止・削除済み）、重複、終日と時刻指定の切替は作り直す
             if (!x || seen.has(key) || ev.isAllDayEvent() === x.timed) { ev.deleteEvent(); n.remove++; Utilities.sleep(100); continue }
             seen.add(key);
             const h = calendarHash_(x);
@@ -395,8 +400,24 @@ function syncNotion_() {
     try { SpreadsheetApp.getActiveSpreadsheet()?.toast(msg, 'PartiCuera', 15) } catch (e) { }
     return { result, emptyRollup };
 }
+// 旧版のプルダウン（保留・募集・確定）が付いた練習タブを、新しい段階の一覧に切り替える
+// 一覧外の値は書き込めないため、段階を書き込む前に呼ぶ。先に入力規則を替えてから、旧い値を新しい値に書き換える
+function upgradePhases_(sh) {
+    const list = sh.getRange(2, 12).getDataValidation()?.getCriteriaValues()?.[0];
+    if (!list || Array.from(list).join() === PHASES_.join()) return false;
+    const [, , , help] = DROPDOWNS_[0];
+    sh.getRange(2, 12, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(PHASES_, true).setAllowInvalid(false).setHelpText(help).build());
+    const n = sh.getLastRow();
+    if (n > 1) {
+        const cells = sh.getRange(2, 12, n - 1, 1), old = cells.getDisplayValues();
+        if (old.some(([v]) => phase_(v) !== v)) cells.setValues(old.map(([v]) => [phase_(v)]));
+    }
+    return true;
+}
 function merge_(items) {
-    const sh = book_().getSheetByName('練習'), rows = sh.getDataRange().getDisplayValues().slice(1);
+    const sh = book_().getSheetByName('練習');
+    upgradePhases_(sh);
+    const rows = sh.getDataRange().getDisplayValues().slice(1);
     if (new Set(items.map(x => x.id)).size !== items.length) throw Error('Notion ID重複');
     const ids = rows.map(r => r[12]).filter(Boolean);
     if (new Set(ids).size !== ids.length) throw Error('練習タブのNotion ID重複');
@@ -405,13 +426,13 @@ function merge_(items) {
         const { id, d, title, time, place, url, teacher, perc } = item;
         const idx = rows.findIndex(r => r[12] === id);
         if (idx < 0) {
-            fresh.push([uuid_(), d, title, time, place, teacher, /分奏/.test(title) ? '' : '木管, 金管, 弦, 打楽器', perc, '', url, '', '保留', id, '新規・対象確認']);
+            fresh.push([uuid_(), d, title, time, place, teacher, /分奏/.test(title) ? '' : '木管, 金管, 弦, 打楽器', perc, '', url, '', '開催未定', id, '新規・対象確認']);
             continue;
         }
         const r = rows[idx], changed = r[1] !== d || r[3] !== time;
-        actions.push([idx, [r[0], d, title, time, place, teacher, r[6], perc, r[8], url, r[10], changed ? '保留' : r[11], id, changed ? '日時変更・要確認' : r[11] === '保留' ? r[13] : '同期済']]);
+        actions.push([idx, [r[0], d, title, time, place, teacher, r[6], perc, r[8], url, r[10], changed ? '開催未定' : r[11], id, changed ? '日時変更・要確認' : phase_(r[11]) === '開催未定' ? r[13] : '同期済']]);
     }
-    rows.forEach((r, i) => { if (r[12] && !items.some(t => t.id === r[12])) actions.push([i, [...r.slice(0, 11), '保留', r[12], '取得外・要確認']]) });
+    rows.forEach((r, i) => { if (r[12] && !items.some(t => t.id === r[12])) actions.push([i, [...r.slice(0, 11), '開催未定', r[12], '取得外・要確認']]) });
     actions.forEach(([i, r]) => sh.getRange(i + 2, 1, 1, 14).setNumberFormat('@').setValues([r.map(v => String(v ?? '').replace(/^=/, "'="))]));
     append_('練習', fresh);
     // 練習タブを日付の昇順（同じ日は時間順）に並べる。行は練習IDで参照するので、並べ替えても記録には影響しない
