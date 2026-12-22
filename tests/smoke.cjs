@@ -8,8 +8,11 @@ for(const [i,tab] of ['木管','金管','打楽器・鍵盤','ヴァイオリン
 const tables={},db={getId:()=>1,getSheets:()=>[{getLastRow:()=>0}],insertSheet:n=>{tables[n]=[];return sheet(tables[n])},getSheetByName:n=>sheet(tables[n])};
 function sheet(a){return {getDataRange(){return this},getDisplayValues:()=>a,getRichTextValues:()=>a.map(r=>r.map(()=>null)),getFormulas:()=>a.map(r=>r.map(()=>'')),setFrozenRows(){},getNotes:()=>a.map(r=>r.map(()=>'')),getLastRow:()=>a.length,getMaxRows:()=>5000,getLastColumn:()=>a[0].length,getRange(i,j,h,w){return {getDisplayValues:()=>a.slice(i-1,i-1+h).map(r=>r.slice(j-1,j-1+w)),setValues(v){v.forEach((r,k)=>{a[i+k-1]??=[];r.forEach((x,h)=>a[i+k-1][j+h-1]=x)});return this},setValue(x){this.setValues([[x]])},setBackground(){return this},setFontColor(){},setNumberFormat(){return this}}}}}
 const form=[['氏名（漢字）','氏名（ふりがな）','希望パート','タイムスタンプ','希望'],['追加','ついか','ホルン','1'],['追 加','ついか','ホルン','2']];
-let dbID;const shown={};
-const ctx={assert,console,tables,form,shown,HtmlService:{createHtmlOutputFromFile:f=>({file:f,content:'',append(s){this.content+=s;return this},setTitle(t){this.title=t;return this}})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>({GROUP_PASSWORD:'test',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit',FORM_SHEET:'abcdefghijklmnop',SONG_1:'序曲',SONG_2:'組曲',SONG_3:'交響曲',COMPOSER_2:' ウェッツェル '})[k]||dbID,setProperty:(k,v)=>dbID=v})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{getUi:()=>({showSidebar:h=>shown.sidebar=h}),getActiveSpreadsheet:()=>db,openById:id=>id===1?db:{getSheetByName:n=>sheet(sample[n]||form),getSheets:()=>[sheet(form)]},flush(){}},Utilities:{getUuid:crypto.randomUUID,formatDate:()=>'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>s,DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'})}};
+let dbID;const shown={},calEvents=[];
+const props={GROUP_PASSWORD:'test',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit',FORM_SHEET:'abcdefghijklmnop',SONG_1:'序曲',SONG_2:'組曲',SONG_3:'交響曲',COMPOSER_2:' ウェッツェル ',CALENDAR_ID:'demo@group.calendar.google.com',CALENDAR_LINK:'https://calendar.google.com/calendar/u/0?cid=ZGVtbw'};
+// 架空のカレンダー。タグ・終日・削除だけを模擬する
+function calEvent(title,start,end,o,allDay){const tags={},ev={title,start,end,allDay,location:o?.location,description:o?.description,getTag:k=>tags[k]??null,setTag(k,v){tags[k]=v;return ev},isAllDayEvent:()=>allDay,setTitle(t){ev.title=t},setLocation(t){ev.location=t},setDescription(t){ev.description=t},setTime(a,b){ev.start=a;ev.end=b},setAllDayDate(d){ev.start=d},deleteEvent(){calEvents.splice(calEvents.indexOf(ev),1)}};calEvents.push(ev);return ev}
+const ctx={assert,console,tables,form,shown,props,calEvents,calEvent,CalendarApp:{getCalendarById:id=>id==='demo@group.calendar.google.com'?{getEvents:()=>calEvents.slice(),createEvent:(t,a,b,o)=>calEvent(t,a,b,o,false),createAllDayEvent:(t,d,o)=>calEvent(t,d,null,o,true)}:null},HtmlService:{createHtmlOutputFromFile:f=>({file:f,content:'',append(s){this.content+=s;return this},setTitle(t){this.title=t;return this}})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||dbID,setProperty:(k,v)=>dbID=v})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{getUi:()=>({showSidebar:h=>shown.sidebar=h}),getActiveSpreadsheet:()=>db,openById:id=>id===1?db:{getSheetByName:n=>sheet(sample[n]||form),getSheets:()=>[sheet(form)]},flush(){}},Utilities:{sleep(){},getUuid:crypto.randomUUID,formatDate:()=>'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>s,DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'})}};
 vm.runInNewContext(fs.readFileSync('src/Code.gs','utf8')+`
 init_();sync_();sync_();
 assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.受付.length,3);assert.equal(tables.受付[2][7],'重複確認');
@@ -30,6 +33,23 @@ tables.練習[1][11]='募集';const name=tables.団員[1][1];tables.団員[1][1]
 const pd=plannerData_();assert.equal(pd.events.length,1);assert.equal(pd.answers[d.my+'/'+id].s,'出席');assert(!('c' in pd.answers[d.my+'/'+id]));assert(!JSON.stringify(pd).includes('private'));assert(!JSON.stringify(pd).includes('<b>x'));
 planner_();assert.equal(shown.sidebar.file,'Admin');assert(shown.sidebar.content.startsWith('<script>boot('));assert.equal(shown.sidebar.content.split('</script>').length,2);
 tables.団員[1][1]=name;tables.練習[1][11]='確定';assert.equal(plannerData_().events.length,0);
+// Googleカレンダー同期（差分更新）
+assert.equal(loadData(key).calendar,props.CALENDAR_LINK);props.CALENDAR_LINK='javascript:alert(1)';assert.equal(loadData(key).calendar,'');
+calEvent('手動の予定',new Date(),new Date(),{},false);
+const A=tables.練習[1][0],B=tables.練習[2][0],find=k=>calEvents.filter(x=>x.getTag('particuera')===k);
+let r=calendarSync_();assert.equal(r.add,1);assert.equal(find(B).length,0);
+const ev=find(A)[0];assert(!ev.allDay);assert.equal(ev.start.toISOString(),'2027-01-10T04:00:00.000Z');assert.equal(ev.end.toISOString(),'2027-01-10T08:00:00.000Z');
+assert(ev.description.includes('13:00–14:00　序曲'));assert(ev.description.includes('14:15–15:00　ウェッツェル：組曲'));assert(!ev.description.includes('private'));
+r=calendarSync_();assert.deepEqual([r.add,r.update,r.remove,r.keep],[0,0,0,1]);
+tables.練習[1][4]='別ホール';r=calendarSync_();assert.equal(r.update,1);assert.equal(ev.location,'別ホール');assert.equal(find(A).length,1);
+tables.練習[1][11]='募集';r=calendarSync_();assert.equal(r.update,1);assert(ev.title.endsWith('（出欠募集中）'));assert(!ev.description.includes('序曲'));tables.練習[1][11]='確定';calendarSync_();
+tables.練習[2][11]='募集';tables.練習[2][3]='昼';r=calendarSync_();assert.equal(r.add,1);assert(find(B)[0].allDay);
+tables.練習[2][3]='10:00-12:00';r=calendarSync_();assert.deepEqual([r.add,r.remove],[1,1]);assert(!find(B)[0].allDay);
+tables.練習[2][11]='保留';r=calendarSync_();assert.equal(r.remove,1);assert.equal(find(B).length,0);
+calEvent('重複',new Date(),new Date(),{},false).setTag('particuera',A);r=calendarSync_();assert.equal(r.remove,1);assert.equal(find(A).length,1);
+const day0=tables.練習[1][1];tables.練習[1][1]='2027/1/10';r=calendarSync_();assert.deepEqual(Array.from(r.skipped),[A]);assert.equal(find(A).length,1);tables.練習[1][1]=day0;
+assert(calEvents.some(x=>x.title==='手動の予定'));
+props.CALENDAR_ID='';assert.throws(()=>calendarSync_());props.CALENDAR_ID='other@group.calendar.google.com';assert.throws(()=>calendarSync_());
 tables.団員[1][8]='2026-12-22';assert.throws(()=>loadData(key));console.log('migration, access, conflict, review OK',tables.履歴.length);
 `,ctx);
 // google.script.run から呼べる関数（末尾 _ なし）が意図せず増えていないか
@@ -40,7 +60,8 @@ assert.deepEqual([...nav.matchAll(/>([^<>]+)<\/button>/g)].map(m=>m[1]),['練習
 const elements={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={},querySelectorAll:()=>[]}};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
 $('pw').value='cue';enter();$('member').value='p0';start();
-const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,6);assert(!/class="plan" open/.test(plan));assert(plan.includes('2027年1月'));assert(plan.includes('ゼッテルティーニ：序曲'));
+const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,6);assert(!/class="plan" open/.test(plan));assert(plan.includes('2027年1月'));assert(plan.includes('ゼッテルティーニ：序曲'));assert(plan.includes('体験版では無効'));
+D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().includes('href="https://calendar.google.com/calendar/u/0?cid=x"'));D.calendar='';
 switchTo('mine');assert(!$('foot').hidden);assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,3);
 change(1,'途中参加');assert($('edit1').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit1').innerHTML.includes('>途中参加<'));dirty.clear();
 const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('リューヴィット：交響曲'));

@@ -24,6 +24,8 @@ PCで設定します。団員はスマートフォンのブラウザで利用で
 | SONG_1、SONG_2、SONG_3 | 任意、各キーを別々に設定 | 省略時は順に「序曲」「組曲」「交響曲」。旧表移行では旧パートタブのD2〜F2と同じ文字を同じ順に設定 |
 | COMPOSER_1、COMPOSER_2、COMPOSER_3 | 任意 | SONG_1〜3 と同じ順の作曲者名。画面に「作曲者：曲名」と表示します。表示専用で、空欄なら曲名だけを表示します。運用中に追加・修正しても履歴や曲枠は変わりません |
 | NOTION_TOKEN、NOTION_ENABLED、NOTION_DATABASE_ID または NOTION_SOURCE_ID | Notionを使うときのみ | 02_OPERATIONS.md を参照 |
+| CALENDAR_ID | Googleカレンダーに書き出すときのみ | 同期先カレンダーのID（例 xxxx@group.calendar.google.com）。02_OPERATIONS.md の「6　Googleカレンダー連携」を参照 |
+| CALENDAR_LINK | 団員に登録ボタンを出すときのみ | 同期先カレンダーの共有リンク（https://calendar.google.com/ で始まるもの）。未設定ならボタンを表示しません |
 
 URL例は https://docs.google.com/spreadsheets/d/スプレッドシートID/edit です。db はプログラムが自動で書き込みます。手動で登録・変更しないでください。曲名は3つ別々にし、運用開始後は固定します。既存の履歴は曲名を使っているため、途中での改名には変換が必要です。
 

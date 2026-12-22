@@ -27,7 +27,7 @@ PartiCuera は、オーケストラの練習予定、出欠、乗り番を管理
 
 ## 団体で導入する
 
-Google Apps Script と管理用のGoogleスプレッドシートを使います。公演ごとに管理表を用意してください。Googleフォームの回答から名簿を作成でき、Notionからの練習予定の取り込みも選べます。
+Google Apps Script と管理用のGoogleスプレッドシートを使います。公演ごとに管理表を用意してください。Googleフォームの回答から名簿を作成でき、Notionからの練習予定の取り込みと、団体の共有Googleカレンダーへの書き出しも選べます。
 
 - [初期設定・デプロイ・動作確認](docs/01_START_HERE.md)
 - [名簿・練習・曲枠・代奏の運営手順](docs/02_OPERATIONS.md)

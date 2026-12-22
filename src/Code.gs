@@ -28,7 +28,7 @@ function append_(s,a){
  sh.getRange(n+1,1,a.length,a[0].length).setNumberFormat('@').setValues(a.map(r=>r.map(x=>String(x??'').replace(/^=/,"'="))));
 }
 function locked_(f){const l=LockService.getScriptLock();l.waitLock(15000);try{return f()}finally{try{SpreadsheetApp.flush()}finally{l.releaseLock()}}}
-function onOpen(){SpreadsheetApp.getUi().createMenu('PartiCuera').addItem('初回移行','init_').addItem('フォーム差分確認','sync_').addItem('新規承認を反映','approve_').addItem('空の管理表で開始','empty_').addItem('Notion同期','syncNotion_').addSeparator().addItem('曲順検討（運営用）','planner_').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('PartiCuera').addItem('初回移行','init_').addItem('フォーム差分確認','sync_').addItem('新規承認を反映','approve_').addItem('空の管理表で開始','empty_').addItem('Notion同期','syncNotion_').addItem('Googleカレンダー同期','calendarSync_').addSeparator().addItem('曲順検討（運営用）','planner_').addToUi()}
 // 運営用サイドバー。管理表のメニューからのみ開け、団員向けWebアプリからは呼び出せない（関数名末尾 _）
 // データは開いた時点の写しを埋め込み、google.script.run 用の公開関数は追加しない
 function plannerData_(){
@@ -146,7 +146,9 @@ function state_(key){
  if(!m||!e){delete answers[k];continue}
  for(const s of Object.keys(x.c)){const i=songs_.indexOf(s);if(i<0||!allowed_(m,e,i,x.c[s]))delete x.c[s]}
  }
- return {today,my,people,events,answers,songs:songs_,composers:composers_,label:prop_().getProperty('TITLE')||'練習出欠'};
+ // 団員が共有カレンダーを追加するためのリンク。Googleカレンダーの共有リンク以外は渡さない
+ const link=(prop_().getProperty('CALENDAR_LINK')||'').trim(),calendar=/^https:\/\/calendar\.google\.com\/[^\s"'<>]*$/.test(link)?link:'';
+ return {today,my,people,events,answers,songs:songs_,composers:composers_,calendar,label:prop_().getProperty('TITLE')||'練習出欠'};
 }
 function loadData(key){return state_(key)}
 function eligible_(m,e,x){
@@ -174,6 +176,63 @@ function saveData(key,batch){return locked_(()=>{
  return [m.id,id,s,a,b,"",JSON.stringify(clean),new Date().toISOString(),uuid_(),e.limit&&D.today>e.limit?'期限後':''];
  });
  append_('履歴',out);SpreadsheetApp.flush();return state_(key);
+})}
+
+// 任意。運営アカウントの共有Googleカレンダーへ練習予定を書き出す（外部データの更新）
+// 各予定に練習IDのタグを付けて照合し、変わった予定だけを更新する。タグのない予定には触れない
+const CAL_TAG_='particuera',CAL_HASH_='particuera-hash';
+function calendarItems_(){
+ const slots=rows_('曲枠'),work=s=>{const c=composers_[songs_.indexOf(s)];return c?c+'：'+s:s},skipped=[];
+ const items=rows_('練習').filter(r=>['募集','確定'].includes(r[11])).map(([id,d,title,time,place,teacher,group,perc,detail,url,limit,phase])=>{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){skipped.push(id);return null}
+ const t=time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/),at=(h,m)=>new Date(d+'T'+h.padStart(2,'0')+':'+m+':00+09:00');
+ const start=t&&at(t[1],t[2]),end=t&&at(t[3],t[4]),timed=!!t&&!isNaN(start)&&!isNaN(end)&&start<end;
+ const lines=[phase==='確定'?'詳細確定':'出欠募集中・曲順未定'];
+ if(time)lines.push('時間 '+time);
+ if(teacher)lines.push('指導 '+teacher);
+ if(group)lines.push('対象 '+group+(perc==='無'?'（打楽器なし）':''));
+ if(limit)lines.push('回答期限 '+limit);
+ if(/^https:\/\//.test(url))lines.push('アクセス '+url);
+ // 曲枠と進行予定はアプリと同じく確定後だけ載せる
+ if(phase==='確定'){const own=slots.filter(r=>r[0]===id);if(own.length)lines.push('',...own.map(([,s,a,b])=>a+'–'+b+'　'+work(s)));if(detail)lines.push('',detail)}
+ lines.push('','PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次の同期で上書きされます。');
+ return {id,title:title+(phase==='募集'?'（出欠募集中）':''),d,timed,start:timed?start:null,end:timed?end:null,location:place,description:lines.join('\n')};
+ }).filter(Boolean);
+ return {items,skipped};
+}
+function calendarHash_(x){return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(x),Utilities.Charset.UTF_8))}
+// 終日予定の日付。スクリプトのタイムゾーンが日本時間でなくても日付がずれにくいよう正午を使う
+const calendarDay_=d=>new Date(d+'T12:00:00+09:00');
+function calendarSync_(){return locked_(()=>{
+ const id=(prop_().getProperty('CALENDAR_ID')||'').trim();
+ if(!/^[\w.+-]+@[\w.-]+$/.test(id))throw Error('CALENDAR_ID にカレンダーIDを設定してください（カレンダーの設定 →「カレンダーの統合」）');
+ const cal=CalendarApp.getCalendarById(id);
+ if(!cal)throw Error('カレンダーが見つかりません。CALENDAR_ID と、このアカウントの編集権限を確認してください');
+ const {items,skipped}=calendarItems_(),want=new Map(items.map(x=>[x.id,x])),seen=new Set(),n={add:0,update:0,remove:0,keep:0};
+ const opts=x=>({location:x.location,description:x.description});
+ for(const ev of cal.getEvents(new Date('2000-01-01T00:00:00Z'),new Date('2100-01-01T00:00:00Z'))){
+ const key=ev.getTag(CAL_TAG_);
+ if(!key)continue;
+ // 日付形式の誤りで読めなかった練習は、既存の予定をそのまま残す
+ if(skipped.includes(key)&&!seen.has(key)){seen.add(key);n.keep++;continue}
+ const x=want.get(key);
+ // 対象外（保留・削除済み）、重複、終日と時刻指定の切替は作り直す
+ if(!x||seen.has(key)||ev.isAllDayEvent()===x.timed){ev.deleteEvent();n.remove++;Utilities.sleep(100);continue}
+ seen.add(key);
+ const h=calendarHash_(x);
+ if(ev.getTag(CAL_HASH_)===h){n.keep++;continue}
+ ev.setTitle(x.title);ev.setLocation(x.location);ev.setDescription(x.description);
+ if(x.timed)ev.setTime(x.start,x.end);else ev.setAllDayDate(calendarDay_(x.d));
+ ev.setTag(CAL_HASH_,h);n.update++;Utilities.sleep(100);
+ }
+ for(const x of items){
+ if(seen.has(x.id))continue;
+ const ev=x.timed?cal.createEvent(x.title,x.start,x.end,opts(x)):cal.createAllDayEvent(x.title,calendarDay_(x.d),opts(x));
+ ev.setTag(CAL_TAG_,x.id);ev.setTag(CAL_HASH_,calendarHash_(x));n.add++;Utilities.sleep(100);
+ }
+ const msg='カレンダー同期: 追加 '+n.add+'、更新 '+n.update+'、削除 '+n.remove+'、変更なし '+n.keep+(skipped.length?'。日付形式の誤りで '+skipped.length+' 件を飛ばしました（練習ID '+skipped.join(', ')+'）':'');
+ try{SpreadsheetApp.getActiveSpreadsheet()?.toast(msg,'PartiCuera',10)}catch(e){}
+ return {...n,skipped};
 })}
 
 // 任意の読み取り専用同期。Notion の合奏予定DB
