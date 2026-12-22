@@ -16,7 +16,11 @@ function allowed_(m,e,i,v){
  if(e.phase!=='確定'||!e.slots.some(t=>t[0]===songs_[i]))return false;
  return off_(m,i)?v==='代奏':!!m.roles[i]&&['出席','欠席','未定'].includes(v)
 }
-const book_=()=>SpreadsheetApp.openById(prop_().getProperty('db'));
+function book_(){
+ const id=prop_().getProperty('db');
+ if(!id)throw Error('管理表が初期化されていません（スクリプト プロパティ db がありません）。PartiCuera メニューの「空の管理表で開始」または「初回移行」を先に実行してください。初期化済みの管理表で db を消した場合は、この管理表のIDを db に登録し直します');
+ return SpreadsheetApp.openById(id);
+}
 const rows_=s=>book_().getSheetByName(s).getDataRange().getDisplayValues().slice(1).filter(r=>r[0]);
 const uuid_=()=>Utilities.getUuid();
 const today_=()=>Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd');
@@ -86,8 +90,21 @@ function setup_(empty){locked_(()=>{
  const sh=db.insertSheet(name);sh.setFrozenRows(1);sh.getRange(1,1,1,head.length).setValues([head]).setBackground('#14475a').setFontColor('white');
  sh.getRange(2,1,sh.getMaxRows()-1,head.length).setNumberFormat('@');append_(name,data);
  }
+ dropdowns_();
 })}
-const norm_=s=>String(s||'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
+// 段階・処理の列を、決まった値だけを選べるプルダウンにする（初期化時に実行）
+const DROPDOWNS_=[
+ ['練習',12,['保留','募集','確定','中止'],'保留・中止: 団員に表示しない／募集: 出欠を集める／確定: 曲枠と曲ごとの出欠を表示'],
+ ['受付',8,['保留','重複確認','新規承認','確認済','登録済'],'登録する人を「新規承認」にして、メニューの「新規承認を反映」を実行']
+];
+function dropdowns_(){
+ const b=book_();
+ for(const [tab,col,list,help] of DROPDOWNS_){
+ const sh=b.getSheetByName(tab);
+ if(!sh)throw Error(tab+' タブがありません');
+ sh.getRange(2,col,sh.getMaxRows()-1,1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list,true).setAllowInvalid(false).setHelpText(help).build());
+ }
+}const norm_=s=>String(s||'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
 function sync_(){locked_(()=>{
  const FORM=sheetId_('FORM_SHEET');if(!FORM||FORM===prop_().getProperty('db'))throw Error('FORM_SHEET を確認してください');
  const src=SpreadsheetApp.openById(FORM),sheet=CFG.tab?src.getSheetByName(CFG.tab):src.getSheets()[0];
@@ -136,7 +153,10 @@ function state_(key){
  if(me.length!==1)throw Error('氏名を選択し直してください');
  const my=me[0].id;people.forEach(m=>delete m.token);
  const slots=rows_('曲枠');
- if(slots.some(([id,s,a,b])=>!songs_.includes(s)||![a,b].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||a>=b))throw Error('曲枠の曲名・時刻を確認してください');
+ const badSong=slots.find(([id,s])=>!songs_.includes(s));
+ if(badSong)throw Error('曲枠の曲名「'+badSong[1]+'」（練習ID '+badSong[0]+'）が設定と一致しません。曲名は '+songs_.map(s=>'「'+s+'」').join('')+' のいずれかと完全に同じにしてください（スクリプト プロパティ SONG_1〜3）');
+ const badTime=slots.find(([id,s,a,b])=>![a,b].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||a>=b);
+ if(badTime)throw Error('曲枠の時刻（練習ID '+badTime[0]+'、'+badTime[1]+'、'+badTime[2]+'〜'+badTime[3]+'）を確認してください。HH:mm 形式で、開始は終了より前にします');
  const events=rows_('練習').map(([id,d,title,time,place,teacher,group,perc,detail,url,limit,phase])=>({phase,id,d,title,time,place,teacher,group,perc,detail:phase==="確定"?detail:"",url,limit,slots:phase==="確定"?slots.filter(r=>r[0]===id).map(r=>r.slice(1)):[]})).filter(e=>['募集','確定'].includes(e.phase)).sort((a,b)=>a.d.localeCompare(b.d));
  const answers={};
  for(const [m,e,s,a,b,n,c,ts,v,late] of rows_('履歴'))answers[m+'/'+e]={s,a,b,n:'',c:events.find(t=>t.id===e)?.phase==='確定'?JSON.parse(c):{},v,late};
@@ -254,9 +274,15 @@ function field_(p){
  case 'select':case 'status':return x?.name||'';
  case 'multi_select':return x.map(i=>i.name).join(', ');
  case 'formula':return field_(x);
+ // ロールアップはリレーション先の値。配列なら各値を文字にして「, 」でつなぐ
+ case 'rollup':
+ if(x.type==='array')return x.array.map(field_).filter(Boolean).join(', ');
+ if(['number','date'].includes(x.type))return field_(x);
+ throw Error('ロールアップの集計結果（'+x.type+'）を読めません。Notionでロールアップの計算を「元の値を表示」などにしてください');
  case 'date':return x?.start?.slice(0,10)||'';
- case 'checkbox':return x?'有':'無';
- case 'url':case 'number':case 'string':return String(x??'');
+ case 'checkbox':case 'boolean':return x?'有':'無';
+ case 'people':return x.map(u=>u.name||'').filter(Boolean).join(', ');
+ case 'url':case 'number':case 'string':case 'email':case 'phone_number':return String(x??'');
  default:throw Error('未対応のプロパティ型 '+p.type);
  }
 }
@@ -278,14 +304,25 @@ function syncNotion_(){
  pages.push(...data.results);cursor=data.next_cursor;
  if(cursor)Utilities.sleep(400);
  }while(cursor);
+ // ロールアップが空の件数。リレーション先DBに接続がないと、エラーにならず空で返る
+ const emptyRollup={};
  const items=pages.map(page=>{
- const read=k=>field_(page.properties[NC_[k]]),link=page.properties[NC_.url];
+ const read=k=>{
+ const p=page.properties[NC_[k]];let v;
+ try{v=field_(p)}catch(e){throw Error('Notionの「'+NC_[k]+'」列: '+e.message)}
+ if(p.type==='rollup'&&!v)emptyRollup[NC_[k]]=(emptyRollup[NC_[k]]||0)+1;
+ return v;
+ },link=page.properties[NC_.url];
  const url=link?.rich_text?.find(x=>x.href)?.href||read('url');
  const d=date_(read('date')),title=read('title');
  if(!d||!title||!page.id)throw Error('日付・名称のない行があります。同期を中止しました');
  return {id:page.id,d,title,time:read('time'),place:read('place'),url,teacher:read('teacher'),perc:read('perc')};
  });
- return locked_(()=>merge_(items));
+ const result=locked_(()=>merge_(items));
+ const empty=Object.entries(emptyRollup);
+ const msg='Notion同期: '+items.length+'件を取得'+(empty.length?'。ロールアップが空: '+empty.map(([k,n])=>'「'+k+'」'+n+'件').join('、')+'。リレーション先のデータベースにも Notion の接続を追加しているか確認してください':'');
+ try{SpreadsheetApp.getActiveSpreadsheet()?.toast(msg,'PartiCuera',15)}catch(e){}
+ return {result,emptyRollup};
 }
 function merge_(items){
  const sh=book_().getSheetByName('練習'),rows=sh.getDataRange().getDisplayValues().slice(1);
