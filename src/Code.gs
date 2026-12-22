@@ -32,7 +32,16 @@ function append_(s,a){
  sh.getRange(n+1,1,a.length,a[0].length).setNumberFormat('@').setValues(a.map(r=>r.map(x=>String(x??'').replace(/^=/,"'="))));
 }
 function locked_(f){const l=LockService.getScriptLock();l.waitLock(15000);try{return f()}finally{try{SpreadsheetApp.flush()}finally{l.releaseLock()}}}
-function onOpen(){SpreadsheetApp.getUi().createMenu('PartiCuera').addItem('初回移行','init_').addItem('フォーム差分確認','sync_').addItem('新規承認を反映','approve_').addItem('空の管理表で開始','empty_').addItem('Notion同期','syncNotion_').addItem('Googleカレンダー同期','calendarSync_').addSeparator().addItem('曲順検討（運営用）','planner_').addToUi()}
+// メニューは作業の流れの順に並べる。初期化は済むまでの間だけ表示する
+function onOpen(){
+ const ui=SpreadsheetApp.getUi(),menu=ui.createMenu('PartiCuera');
+ let ready=false;
+ try{ready=!!prop_().getProperty('db')}catch(e){}
+ if(!ready)menu.addSubMenu(ui.createMenu('初期化（最初に1回だけ）').addItem('空の管理表で開始','empty_').addItem('初回移行','init_')).addSeparator();
+ menu.addItem('フォーム差分確認','sync_').addItem('新規承認を反映','approve_').addSeparator()
+ .addItem('Notion同期','syncNotion_').addItem('Googleカレンダー同期','calendarSync_').addSeparator()
+ .addItem('曲順検討（運営用）','planner_').addToUi();
+}
 // 運営用サイドバー。管理表のメニューからのみ開け、団員向けWebアプリからは呼び出せない（関数名末尾 _）
 // データは開いた時点の写しを埋め込み、google.script.run 用の公開関数は追加しない
 function plannerData_(){
