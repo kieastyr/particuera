@@ -57,6 +57,15 @@ const gs=fs.readFileSync('src/Code.gs','utf8');
 assert.deepEqual([...gs.matchAll(/^function ([A-Za-z0-9]+)\(/gm)].map(m=>m[1]).sort(),['doGet','loadData','onOpen','roster','saveData']);
 const html=fs.readFileSync('src/Index.html','utf8'),nav=html.match(/<nav[^]*?<\/nav>/)[0];
 assert.deepEqual([...nav.matchAll(/>([^<>]+)<\/button>/g)].map(m=>m[1]),['練習予定','全体の出欠','自分の出欠']);
+// ロゴはヘッダーに埋め込み、外部ファイルや外部URLを参照しない（node scripts/embed-logo.cjs で生成）
+for(const page of [html,fs.readFileSync('src/Admin.html','utf8')]){
+ assert(/<header>[^]*?<img id="logo" alt="PartiCuera" src="data:image\/png;base64,[A-Za-z0-9+/=]{1000,}"/.test(page));
+ assert(/<link rel="icon" href="data:image\/png;base64,/.test(page));assert(!page.includes('__LOGO')&&!page.includes('__ICON'));
+ // 読み込む外部ファイル（画像・スクリプト・スタイル）はない。リンクはフッターのリポジトリだけ
+ assert(![...page.matchAll(/\ssrc="([^"]*)"|<link[^>]*\shref="([^"]*)"/g)].some(m=>/^(?:https?:)?\/\//.test(m[1]||m[2])));
+ assert.deepEqual([...page.matchAll(/\shref="(https?:[^"]*)"/g)].map(m=>m[1]),['https://github.com/kieastyr/particuera']);
+ assert(/<footer[^>]*>[^]*Powered by <a href="https:\/\/github\.com\/kieastyr\/particuera" target="_blank" rel="noopener noreferrer">PartiCuera<\/a>[^]*オーケストラの予定を一枚の総譜に。[^]*© 2026 Kai Kudo/.test(page));
+}
 const elements={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={},querySelectorAll:()=>[]}};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
 $('pw').value='cue';enter();$('member').value='p0';start();

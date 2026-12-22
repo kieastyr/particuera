@@ -17,6 +17,14 @@ git status --short
 
 変更ファイルを選んでコミットし、作業ブランチをプッシュしてプルリクエストで確認します。GitHubへのプッシュだけではGASは更新されません。管理者がテスト用GASに反映し、確認後に既存デプロイのバージョンを更新します。
 
+## ロゴ
+
+素材は assets/logo にあります。使い分けは同じフォルダの README.txt を参照してください。
+
+src/Index.html と src/Admin.html の白いヘッダーには、基本形（明るい背景用）のロゴを data URI として埋め込んでいます。Apps Script の画面と体験版はどちらも1ファイルで動くため、画像を別ファイルとして参照しません。ロゴを差し替えたら assets/logo/web/particuera_logo_color_480.png を更新し、リポジトリ直下で `node scripts/embed-logo.cjs` を実行します。
+
+ファビコンは体験版でだけ表示されます。Apps Script のウェブアプリでは HTML 内のファビコン指定やホーム画面用アイコンが反映されないためです。
+
 ## 版の付け方
 
 | バージョン | 目標 |
