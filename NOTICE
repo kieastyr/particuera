@@ -1,0 +1,17 @@
+PartiCuera
+Copyright 2026 Kai Kudo
+
+名称とロゴについて
+「PartiCuera」「ぱーてぃきゅら」の名称とロゴ（assets/logo の画像、および
+src/Index.html と src/Admin.html に埋め込んだロゴ画像）は、Apache License 2.0 の
+対象外です。改変していない PartiCuera をそのまま利用・配布するときは、含まれて
+いる名称とロゴを表示できます。改変したものを配布するときは、名称とロゴを別の
+ものに替えてください。PartiCuera を元にしていることを文章で示すのは構いません。
+
+Name and logo
+The names "PartiCuera" and "ぱーてぃきゅら" and the logos (the images in
+assets/logo and those embedded in src/Index.html and src/Admin.html) are not
+licensed under the Apache License 2.0. You may display them as included when you
+use or distribute unmodified copies of PartiCuera. If you distribute a modified
+version, replace the name and logos with your own. You may state in text that
+your version is based on PartiCuera.

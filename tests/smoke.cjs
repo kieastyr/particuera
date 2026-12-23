@@ -298,6 +298,35 @@ const deny=()=>{throw Error('denied')};globalThis.localStorage={getItem:deny,set
 delete globalThis.localStorage;delete globalThis.google;}
 console.log('UI logic OK')
 `,ui)
+// 曲数: 名前のある SONG_n だけを使い、団員タブは E〜G の位置で読む。3つとも空なら既定の3曲
+{const code=fs.readFileSync('src/Code.gs','utf8');
+for(const [set,want,head] of [[{},['序曲','組曲','交響曲'],['序曲','組曲','交響曲']],[{SONG_1:'第九'},['第九'],['第九','曲2（未使用）','曲3（未使用）']],[{SONG_1:'甲',SONG_2:'乙',SONG_3:'  '},['甲','乙'],['甲','乙','曲3（未使用）']],[{SONG_1:'甲',SONG_3:'丙',COMPOSER_2:'使わない',COMPOSER_3:'作者'},['甲','丙'],['甲','曲2（未使用）','丙']]]){
+ for(const k of Object.keys(props))if(/^(SONG|COMPOSER)_/.test(k))delete props[k];
+ Object.assign(props,{GROUP_PASSWORD:'test',FORM_SHEET:''},set);dbID=undefined;db.id=1;for(const k of Object.keys(tables))delete tables[k];
+ vm.runInNewContext(code+`
+empty_();assert.deepEqual(Array.from(songs_),want);assert.deepEqual(tables.団員[0].slice(4,7),head);assert.equal(composers_.length,songs_.length);if(want[1]==='丙')assert.equal(composers_[1],'作者');
+// 使わない列に文字が残っていても、乗り番の判定に影響しない
+const cols=slots_.map(x=>x.j),cell=(...v)=>[0,1,2].map(j=>cols.includes(j)?v[cols.indexOf(j)]??'':'残った文字');
+tables.団員.push(['a','奏者A','','フルート',...cell('1st'),'','','',''],['b','奏者B','','フルート',...cell(),'','','','']);
+tables.練習.push(['x','2027-01-10','合奏','13:00-17:00','','','木管','','','','','詳細確定','','']);songs_.forEach((s,i)=>tables.曲枠.push(['x',s,'1'+(3+i)+':00','1'+(3+i)+':50']));
+const k={pass:'test',id:'a'},D=loadData(k),e=D.events[0];assert.deepEqual(Array.from(D.songs),want);assert.equal(e.slots.length,want.length);assert.deepEqual(Array.from(D.people[0].roles),want.map((s,i)=>i?'':'1st'));assert(D.people[1].roles.every(r=>r===''));assert(!off_(D.people[1],0));
+const send=(c,v='')=>saveData(k,[{id:'x',s:'出席',a:'',b:'',n:'',c,v,revision:JSON.stringify([e.d,e.time,e.phase,e.slots,D.people[0].roles])}]);
+const last=want.at(-1),c=want.length>1?{[last]:'代奏'}:{[last]:'欠席'},r=send(c);assert.deepEqual(JSON.parse(JSON.stringify(r.answers['a/x'].c)),c);assert.throws(()=>send({'使っていない曲':'代奏'},r.answers['a/x'].v),/乗り番または曲枠/);
+tables.練習[1][11]='詳細未定';assert.equal(plannerData_().people[0].roles.length,want.length);tables.練習[1][11]='詳細確定';
+tables.曲枠.push(['x','使っていない曲','17:00','17:30']);assert.throws(()=>loadData(k),/設定と一致しません/);
+`,{...ctx,want,head});
+}
+Object.assign(props,{SONG_1:'同じ',SONG_2:'同じ'});delete props.SONG_3;dbID=undefined;for(const k of Object.keys(tables))delete tables[k];
+vm.runInNewContext(code+`;assert.throws(()=>empty_(),/それぞれ別の名前/);assert.equal(Object.keys(tables).length,0)`,{...ctx});
+// 旧出欠表からの移行: 使わない曲の列は空欄であること。曲名が残っていれば止める
+Object.assign(props,{SONG_1:'序曲',SONG_2:'組曲',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit'});
+vm.runInNewContext(code+`;assert.throws(()=>init_(),/曲名を確認/)`,{...ctx});
+const tabs=['木管','金管','打楽器・鍵盤','ヴァイオリン','中低弦'];tabs.forEach(t=>sample[t][1][5]='');
+vm.runInNewContext(code+`;init_();assert.equal(tables.団員.length,6);assert.equal(tables.団員[0][6],'曲3（未使用）');assert.deepEqual(Array.from(loadData({pass:'test',id:tables.団員[1][0]}).songs),['序曲','組曲'])`,{...ctx});
+tabs.forEach(t=>sample[t][1][5]='交響曲');console.log('song count OK')}
+// 配布物とソースにライセンスの表示がある
+assert(fs.readFileSync('LICENSE','utf8').includes('Apache License'));assert(fs.readFileSync('NOTICE','utf8').includes('Copyright 2026 Kai Kudo'));assert(/対象外/.test(fs.readFileSync('NOTICE','utf8'))&&/名称とロゴは、このライセンスの対象外/.test(fs.readFileSync('README.md','utf8')));assert(/HEAD LICENSE NOTICE /.test(fs.readFileSync('scripts/package.sh','utf8')));
+for(const p of ['Code.gs','Index.html','Admin.html'])assert(fs.readFileSync('src/'+p,'utf8').slice(0,200).includes('SPDX-License-Identifier: Apache-2.0'),p);
 // 運営用サイドバー（単体表示の体験版）
 const adminEls={},load=[],admin={assert,console,document:{getElementById:id=>adminEls[id]??={}},window:{addEventListener:(t,f)=>load.push(f)}};
 const adminHtml=fs.readFileSync('src/Admin.html','utf8');
