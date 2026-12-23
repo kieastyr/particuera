@@ -1,170 +1,679 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PartiCuera｜練習出欠</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#153446;font:15px/1.65 system-ui,sans-serif}header{background:#10374a;color:white;border-top:5px solid transparent;border-image:linear-gradient(90deg,#f48466,#f4ca78,#63cfb4,#779fe4,#bb92db) 1}main,section,footer div{max-width:780px;margin:auto;padding:16px}section{padding-top:23px}h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:18px}small,.muted{font-size:13px;color:#526d78}header small{color:#a6e4da;letter-spacing:2px}nav,.row,.opts{display:flex;align-items:center;gap:7px}.row{justify-content:space-between;flex-wrap:wrap}nav{margin-top:18px}button,select,input{font:inherit;border:1px solid #d2dfe2;border-radius:10px;background:white;color:#174458;min-height:44px;padding:8px;min-width:0;max-width:100%}select,input{font-size:16px;width:100%}button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}nav button{flex:1;background:#245166;color:white;border:0}nav .on{background:white;color:#123d51}article{background:white;border:1px solid #dce6e8;border-radius:16px;padding:17px;margin:12px 0;box-shadow:0 3px 8px #15354706;overflow-wrap:anywhere}.date{color:#097969;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums}.opts{display:grid;grid-template-columns:repeat(6,1fr);margin:14px 0;gap:5px}.opts button{padding:5px 0;font-size:14px}.active,#save{background:#05776c;color:white;border-color:transparent}.active[data-s="欠席"]{background:#b44b40}.active:is([data-s="早退"],[data-s="遅刻"],[data-s="途中参加"]){background:#986019}.tag{color:#08685f;background:#e2f5ed;border-radius:6px;font-size:13px;padding:3px 8px}.warn{color:#a9442c;font-weight:bold}summary,a{color:#136c79;cursor:pointer}summary{padding:8px 0}details{border-top:1px solid #e5edef;margin-top:8px}label{display:block;margin:7px 0;flex:1}footer{position:sticky;bottom:0;background:#fffffffa;border-top:1px solid #d2dfe2}footer div{padding:10px 16px}#save{padding:10px 23px}pre{font:inherit;white-space:pre-wrap}.stats{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.person{padding:9px 0;border-top:1px solid #e3ebee}.bar{background:#dde7e9;border-radius:6px;height:6px;margin:10px 0}.bar div{height:100%;background:#119780;border-radius:6px}input[type=checkbox]{width:auto;min-height:auto}#msg{max-width:60%;font-size:14px}main{min-height:60vh}@media(max-width:540px){.opts{grid-template-columns:repeat(3,1fr)}article{padding:13px}main{padding:12px}.row>label{min-width:110px}}
-[hidden]{display:none!important}.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0}.layers button{padding:3px;font-size:14px}nav button{padding:4px}button{min-height:48px}#who{margin-top:10px}#app{font-size:16px}#app form button{width:100%}#app article>small{display:block}
-</style></head><body>
-<header><section><small id="brand">PartiCuera</small><h1>練習出欠</h1><div id="who"></div><nav id="tabs" hidden><button onclick="switchTo(0)">出欠入力</button><button onclick="switchTo(1)">全体の出欠</button><button onclick="switchTo(2)">練習予定</button></nav></section></header>
-<main id="app">読み込み中…</main><footer hidden id="foot"><div class="row"><span id="msg" role="status"></span><button id="save" disabled onclick="save()">変更を保存</button></div></footer>
-<script>
-const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const songs=['序曲','組曲','交響曲'],states=['出席','遅刻','早退','途中参加','欠席','未定'];
-let D,key,me,view=0,selected,part='',song='',filter='',past=false,only=false,dirty=new Map(),busy=false;
-const blank=()=>({s:'',a:'',b:'',n:'',c:{},v:''});
-const ans=(m,e)=>D.answers[m.id+'/'+e.id]||blank(),mine=e=>dirty.get(e.id)||ans(me,e);
-const role=(m,s)=>m.roles[songs.indexOf(s)]||'';
-const takes=(m,s)=>role(m,s)&&role(m,s)!=='降り番';
-const options=(list,val)=>list.map(x=>'<option '+(val===x?'selected':'')+'>'+esc(x)+'</option>').join('');
-const day=e=>e.d.slice(5).replace('-','/')+'（'+'日月火水木金土'[new Date(e.d+'T12:00:00').getDay()]+'）';
-const nameP=p=>p.replace(/^\d+_/,'');
-const join=a=>a.join('');
-function eligible_(m,e,x){
- const i=parseInt(m.p,10),g=i<=4?'木管':i<=8?'金管':i===9||i===14?'打楽器':'弦';
- return e.group.includes(g)&&!(i===9&&e.perc==='無')&&x?.s!=='打楽器無し'&&(!m.start||m.start<=e.d)&&(!m.end||m.end>e.d);
-}
+<!doctype html>
+<html lang="ja">
 
-function ready(d){
- $('tabs').hidden=false;$('foot').hidden=false;
- if(d.songs)songs.splice(0,songs.length,...d.songs);
- $('brand').textContent=d.label?'PartiCuera ｜ '+d.label:'PartiCuera　/　DEMO';
- D=d;me=D.people.find(m=>m.id===D.my);selected=selected||D.events.find(e=>e.d>=D.today)?.id||D.events.at(-1)?.id;
- $('who').textContent=nameP(me.p)+'　'+me.n+(typeof google==='undefined'?'　｜ 体験版・架空データ':'');$('who').innerHTML+=' <button onclick="location.reload()">終了・交代</button>';render()
-}
-function switchTo(v){if(!D||busy)return;view=v;$('foot').hidden=view!==0;render();window.scrollTo(0,0)}
-function status(t){$('msg').textContent=t|| (dirty.size?dirty.size+'件の変更あり':'変更なし');$('save').disabled=!dirty.size||busy}
-function render(){
- document.querySelectorAll('nav button').forEach((b,i)=>b.className=i===view?'on':'');
- $('app').innerHTML=view===2?calendar():view?overview():personal();status()
-}
-function heading(e){
- return '<span class="tag">'+(e.phase==='確定'?'詳細確定':'出欠募集中 ・ 曲順未定')+'</span><div class="row"><span class="date">'+day(e)+'</span><b>'+esc(e.title)+'</b></div><h2>'+esc(e.time||'時間未定')+'</h2><p>'+esc(e.place||'会場未定')+' '+(/^https:\/\//.test(e.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">アクセス ↗</a>':'')+'</p><p class="muted">'+esc(e.teacher)+'　'+esc(e.group)+(e.perc==='無'?' ・打楽器なし':'')+'</p>'+(e.limit?'<small class="'+(e.limit<D.today?'warn':'')+'">回答期限 '+esc(e.limit)+'</small>':'')+join(e.slots.map(([s,a,b])=>'<div>'+esc(a+' – '+b+'　'+s)+'</div>'))+(e.detail?'<details><summary>進行予定</summary><pre>'+esc(e.detail)+'</pre></details>':'')
-}
-function relevant(e){return eligible_(me,e,ans(me,e))}
-function off(m,s){return role(m,s)==='降り番'||(!role(m,s)&&m.roles.some(Boolean))}
-function sub(m,e,s){return e.phase==='確定'&&off(m,s)&&ans(m,e).c[s]==='代奏'}
-function allOff(m,e,x){return e.phase==='確定'&&e.slots.length&&e.slots.every(([s])=>off(m,s)&&x.c[s]!=='代奏')}
-function course(m,e,s,x){
- if(off(m,s))return x.c[s]==='代奏'?'代奏':'降り番';
- return takes(m,s)?result(x,s,null):'未設定'
-}
-function choice(i,s,j,x){
- const label=esc(s),down=off(me,s);
- if(!down&&!takes(me,s))return '<p>'+label+' ・ 乗り番未設定</p>';
- const values=down?['降り番','代奏']:['全体に従う','出席','欠席','未定'];
- return '<label>'+label+'　'+(down?'本来は降り番':esc(me.roles[j]))+'<select onchange="override('+i+','+j+',this.value)">'+options(values,x.c[s])+'</select></label>'
-}
-function personal(){
- const list=D.events.filter(relevant),up=list.filter(e=>e.d>=D.today),left=up.filter(e=>!allOff(me,e,mine(e))&&!mine(e).s);
- return '<div class="row"><h2>今後の予定</h2><b>未回答 '+left.length+' / '+up.length+'件</b></div><div class="bar"><div style="width:'+100*(1-left.length/(up.length||1))+'%"></div></div><div class="row"><label><input type="checkbox" '+(only?'checked':'')+' onchange="only=this.checked;render()"> 未回答のみ</label><button onclick="bulk()">未回答を一括で出席</button></div>'+
- join(up.filter(e=>!only||left.includes(e)||dirty.has(e.id)).map(card))+
- '<button onclick="past=!past;render()">'+(past?'閉じる':'過去の予定を表示')+' ・ '+(list.length-up.length)+'件</button>'+(past?join(list.filter(e=>e.d<D.today).reverse().map(card)):'')
-}
-function card(e){
- const x=mine(e),i=D.events.indexOf(e);
- return '<article id="card'+i+'">'+heading(e)+'<div id="edit'+i+'">'+controls(i)+'</div></article>'
-}
-function controls(i){
- const e=D.events[i],x=mine(e);
- return '<div class="opts">'+join(states.map(s=>'<button data-s="'+s+'" class="'+(x.s===s?'active':'')+'" aria-pressed="'+(x.s===s)+'" onclick="change('+i+',this.dataset.s)">'+s+'</button>'))+'</div>'+
- (allOff(me,e,x)?'<p class="tag">全曲降り番 ・ 回答不要</p>':!x.s?'<small>未回答</small>':'')+(x.late?'<small class="warn"> 期限後変更</small>':'')+
- '<div class="row">'+join(['到着','退出'].map((l,j)=>[j?'早退':'遅刻','途中参加'].includes(x.s)?'<label>'+l+'予定<input type="time" value="'+esc(j?x.b:x.a)+'" oninput="edit('+i+').'+(j?'b':'a')+'=this.value"></label>':''))+'</div>'+
- (e.phase==='確定'?'<details open><summary>乗り番・曲別出欠</summary><small>代奏はその曲への参加を示します。全体の出欠も選んでください。</small>'+
- join(songs.map((s,j)=>e.slots.some(r=>r[0]===s)?choice(i,s,j,x):''))+'</details>':'<small>今は参加できる時間をお知らせください。</small>')
-}
-function edit(i){const e=D.events[i];if(!dirty.has(e.id))dirty.set(e.id,JSON.parse(JSON.stringify(ans(me,e))));status();return dirty.get(e.id)}
-function override(i,j,v){const c=edit(i).c;if(v==='全体に従う'||v==='降り番')delete c[songs[j]];else c[songs[j]]=v;
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PartiCuera｜練習出欠</title>
+    <link rel="icon"
+        href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEIElEQVR4nO2WT2hcRRzHPzPz9t97u2+zTUtC0LQNpo1atWBptUis0laPRcSDp148eLEIIhUvgngSL0IPxaJQsHiQIlItSIuVELV/kKY9pLWxJcYS+yfNZnff23373pvxsNvQ7SZpAko8ZI4z85v5/Ob3+31/I+z+HYZlHHI5L18BWAH4XwBY8y1IIUAs7TBjwJilVfW8AH6tho4NsNgDBUpJksnE/DtEu0dtAAIIY82Bj95l08Y+YIHXaLJpowEYPnuRDz75jIydQWt9783EUdQ6NxeAEAKtNbZts3NwGwcPf825kVHs5oFSSowxGGNQSjU9MlRmKux68Vle2rGdA4e/xc3niJuX3d17+/YtSjMzKKVawtQCYIxBSklxepqbN28xdOYCp0/9jOjIN4xqASQTCKUwpQrEMRRcuF3ELbhseWKAid8vkyq4xPG93hosy0JK1ZYjbSEwxpDOZEin0+SyNsqx6e/r5f239rJpYx9/jF+nUq3Rv+4hPv/qGF8ePU5YyOPYaVKpFLnVa8h15MBohDA0OCTVWpV6ELTlQUsZCiEwxpBMJrEsiyiK0IkEl65c49iJYTY/voFrE3+z7+0PWZV3OfTxe2zf8hRxuQIGLMsi67rkclmM5eKbDlKZHG7eJZFIYIxpA2gLgVKKUrGI53kopWbXwmYSVXyfmYkxzo6MMvDIWtb19kA9xLIsPM9jcuwyk9kCLzxa45m+GoeGcowXDelMAmUlHhyCOI5xXJdMpjWTpZRIKdmwvpc397/D63t2c25klOMnhyHnEIYRjp2hs6ePjesUR/ZeoLsQ8uRai33fPIauT+N5PkLIhQHmGkIIlGwYOnaaml/llTf2c+qX36iHIViN5DIAAmIN9ajx1EG4sJq1ASilqJRKVKvVRryEwIQh0zNljDEMnTnPF58eRPauJ5VMkEwmqJUNUkl8v8rU9atMzRR47WAnT6+tceR0hmL56uJCIIQgjmPcQgHHcRqb6yHdPd3sefl5hBDsHtzK+Vf3cHpkFJq6QNPOyWbp6R/AzTv8VYWxS4JCd0zXw4o7U1OUy+UH64AQgiAICKMIpSRSQCqd4oeffuXo8R/JpFIE2qC1xlIKKQVKCpRSRGFIqTiNJgKtSQrwyuAJQb1en62yBUMghCCoVglqAaWyT1zxGL/6J+MXL4GUoA0oCXYGjA+WhOkSFc8nCAIqd6aITNQqRMagLAsp25vvnFLc0VGgq2sNO5/bwqp8FsexW4zuyjE0qsMrVRjctpnVnZ30bhggl8+2ACgpubVoKRYC3/f47sQQuwa3smtw68Kt2YBuAn1/cogbNyYple9rRgi0jmd7SYvT833L/WqtUU9LaMfCUqRTyblX52jFsIAOZO979sUNg9b/0odkrt79X4xl/xOuAKwALDvAP/j74aC0IrUiAAAAAElFTkSuQmCC">
+    <style>
+        * {
+            box-sizing: border-box
+        }
 
- const e=D.events[i];if(!edit(i).s&&!Object.keys(edit(i).c).length&&!ans(me,e).s){dirty.delete(e.id);status()}
- $('edit'+i).innerHTML=controls(i)}
-function change(i,s){const x=edit(i);x.s=s;if(!['遅刻','途中参加'].includes(s))x.a='';if(!['早退','途中参加'].includes(s))x.b='';$('edit'+i).innerHTML=controls(i)}
-function bulk(){D.events.forEach((e,i)=>{if(relevant(e)&&e.d>=D.today&&!allOff(me,e,mine(e))&&!mine(e).s)edit(i).s='出席'});render()}
-function result(x,s,slot){
- if(s&&x.c[s])return x.c[s];
- if(!slot||!['遅刻','早退','途中参加'].includes(x.s))return x.s||'未回答';
- const [,start,end]=slot;
- if(x.a&&x.a>=end||x.b&&x.b<=start)return '欠席';
- if(x.s!=='早退'&&!x.a||x.s!=='遅刻'&&!x.b)return '時刻未定';
- return x.a&&x.a>start||x.b&&x.b<end?'一部参加':'出席'
-}
-function overview(){
- const e=D.events.find(e=>e.id===selected);if(!e)return '予定なし';
- const all=D.people.filter(m=>(!layer||sectionOf(m.p)===layer)&&eligible_(m,e,ans(m,e))),parts=[...new Set(all.map(m=>m.p))].sort();
- const chosen=all.filter(m=>!part||m.p===part),slots=e.slots.filter(r=>r[0]===song);
- const inactive=chosen.filter(m=>song?off(m,song)&&!sub(m,e,song):allOff(m,e,ans(m,e)));
- const list=chosen.filter(m=>song?takes(m,song)||sub(m,e,song):!inactive.includes(m)),stats=slot=>{
- const a=list.map(m=>result(ans(m,e),e.phase==='募集'?'':song,slot));
- return '<div class="stats">'+join([...new Set(a)].map(s=>'<span class="tag">'+esc(s)+' '+a.filter(t=>s===t).length+'</span>'))+'</div>'
- };
- return '<label>練習日<select onchange="selected=this.value;part=song=filter=\'\';render()">'+join(D.events.map(t=>'<option value="'+esc(t.id)+'" '+(selected===t.id?'selected':'')+'>'+day(t)+' '+esc(t.title)+'</option>'))+'</select></label><article>'+heading(e)+'</article>'+layers(false)+'<div class="row"><label>パート<select onchange="part=this.value;render()"><option value="">全パート</option>'+options(parts,part)+'</select></label><label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>'+options(e.phase==='募集'?songs:[...new Set(e.slots.map(r=>r[0]))],song)+'</select></label></div>'+
- '<article><h2>対象 '+list.length+'人</h2>'+(inactive.length?'<details><summary>降り番 '+inactive.length+'人（集計外）</summary>'+join(inactive.map(m=>'<p>'+esc(nameP(m.p)+'　'+m.n)+'</p>'))+'</details>':'')+stats(null)+(e.phase==='募集'?planning(e,list):'')+(song?'<small>乗り番未設定 '+chosen.filter(m=>!role(m,song)&&!off(m,song)).length+'人を除外。曲別指定を優先。</small>'+join(slots.map(r=>'<b style="display:block">'+esc(r[1])+' – '+esc(r[2])+'</b>'+stats(r))):'')+
- '<select aria-label="絞り込み" onchange="filter=this.value;render()"><option value="">全員を表示</option>'+options(['未回答','欠席','期限後','代奏','代奏確認'],filter)+'</select></article>'+
- (!song&&filter==='代奏確認'?'<p>曲目を選ぶと、乗り番のある欠席・一部参加・時刻未定の人を抽出します。</p>':'')+
- join(parts.map(p=>{
- const group=list.filter(m=>m.p===p),rows=group.map(m=>{
- const x=ans(m,e),s=result(x,song,null),times=slots.map(r=>result(x,song,r)),need=song&&(times.length?times:[s]).some(t=>['欠席','一部参加','時刻未定','遅刻','早退','途中参加'].includes(t));
- if(filter&&!(filter==='代奏'?(song?s==='代奏':Object.values(x.c).includes('代奏')):filter==='代奏確認'?need:filter==='期限後'?x.late:s===filter))return '';
- return '<div class="person"><div class="row"><b>'+esc(m.n)+'</b><span class="tag">'+esc(s)+' '+esc(x.a||'')+(x.b?' → '+esc(x.b):'')+'</span></div><small>'+esc(song?(sub(m,e,song)?'代奏':role(m,song)):songs.map((t,j)=>e.slots.some(r=>r[0]===t)?t+' '+course(m,e,t,x):m.roles[j]?t+' '+m.roles[j]:'').filter(Boolean).join(' ／ '))+'</small> '+(x.late?'<small class="warn">期限後</small>':'')+join(times.map((t,j)=>'<div>'+esc(slots[j][1])+'　'+t+'</div>'))+'</div>'
- });
- return rows.some(Boolean)?'<article><h2>'+esc(nameP(p))+'　'+group.filter(m=>result(ans(m,e),song,null)==='出席').length+' / '+group.length+'人 出席'+(song?' ・ 代奏 '+group.filter(m=>sub(m,e,song)).length+'人':'')+'</h2>'+join(rows)+'</article>':''
- }))
-}
-function fail(err){busy=false;$('app').inert=false;if(!D)$('app').textContent='接続を確認してください。';status(err.message||String(err))}
-function save(){
- if(busy)return;
- if(Array.from(dirty.values()).some(x=>!x.s))return status('練習全体の出欠も選んでください');
- if(!confirm(nameP(me.p)+'　'+me.n+' さんの出欠を '+dirty.size+' 件保存しますか？'))return;
- const batch=Array.from(dirty,([id,x])=>{const e=D.events.find(t=>t.id===id);return {...x,id,revision:JSON.stringify([e.d,e.time,e.phase,e.slots,me.roles])}});
- if(batch.some(x=>!x.s||x.a&&x.b&&x.a>=x.b))return status('出欠と到着・退出時刻を確認してください');
- busy=true;$('app').inert=true;status('保存中…');
- const done=d=>{busy=false;$('app').inert=false;dirty.clear();ready(d);status('保存しました')};
- if(typeof google==='undefined'){batch.forEach(x=>D.answers[D.my+'/'+x.id]=x);done(D)}
- else google.script.run.withSuccessHandler(done).withFailureHandler(fail).saveData(key,batch)
-}
-window.onbeforeunload=e=>{if(dirty.size){e.preventDefault();e.returnValue=''}};
-const trial=typeof google==='undefined',groups=['木管','金管','打楽器','ヴァイオリン','中低弦'];
-let layer='',planLayer='',names=[],sampleData;
-function sectionOf(p){const i=parseInt(p,10);return groups[i<=4?0:i<=8?1:i===9||i===14?2:i===10?3:4]}
-function login(){
- $('app').innerHTML='<article><h2>団員ログイン</h2><p class="muted">すべての奏者に、出番の合図を。</p><form onsubmit="enter();return false"><label>共通パスワード<input type="password" autocomplete="current-password" required id="pw"></label><button class="active">氏名選択へ</button></form>'+(trial?'<p>体験版のパスワードは <b>cue</b> です。<br>架空データを使い、再読み込みで初期化します。</p>':'')+'<p id="err" role="alert" class="warn"></p></article>';
-}
-function enter(){
- key={pass:$('pw').value};
- const next=a=>{names=a;pick('')};
- if(trial){if(key.pass!=='cue')$('err').textContent='パスワードが違います';else{sampleData=demo();next(sampleData.people)}}
- else google.script.run.withSuccessHandler(next).withFailureHandler(()=>{$('err').textContent='共通パスワードまたは接続を確認してください'}).roster(key.pass)
-}
-function pick(group){
- $('app').innerHTML='<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>'+options(groups,group)+'</select></label><label>氏名<select id="member"><option value="">選択してください</option>'+join(names.filter(m=>!group||sectionOf(m.p)===group).map(m=>'<option value="'+esc(m.id)+'">'+esc(nameP(m.p)+'　'+m.n)+'</option>'))+'</select></label><button class="active" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
-}
-function start(){
- key.id=$('member').value;if(!key.id){$('err').textContent='氏名を選択してください';return}
- if(trial)ready({...sampleData,my:key.id});
- else google.script.run.withSuccessHandler(ready).withFailureHandler(e=>$('err').textContent=e.message).loadData(key)
-}
-function layers(plan){
- return '<div class="layers">'+join(['',...groups].map(g=>'<button class="'+((plan?planLayer:layer)===g?'active':'')+'" onclick="'+(plan?'planLayer':'layer')+'=this.dataset.g;part=String();render()" data-g="'+g+'">'+(g||'全体')+'</button>'))+'</div>'
-}
-function calendar(){
- const a=D.events.filter(e=>!planLayer||e.group.includes(['中低弦','ヴァイオリン'].includes(planLayer)?'弦':planLayer));
- const cards=list=>join(list.map(e=>'<article>'+heading(e)+'</article>'))||'<p>該当する練習はありません</p>';
- return '<h2>練習予定</h2>'+layers(true)+cards(a.filter(e=>e.d>=D.today))+'<details><summary>過去の練習</summary>'+cards(a.filter(e=>e.d<D.today).reverse())+'</details>'
-}
-function planning(e,list){
- const t=e.time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/);
- if(!t)return '<p>開始・終了時刻が決まると時間帯別に表示します。</p>';
- const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
- let out='<h2>曲順検討用の参加見込み</h2><small>各枠の全時間に参加できる人数。時刻未定・未回答は含みません。</small>';
- for(let i=+t[1]*60+ +t[2],end=+t[3]*60+ +t[4];i<end&&end<=1440;i+=30){
- const a=fmt(i),b=fmt(Math.min(end,i+30)),n=list.filter(m=>result(ans(m,e),'',['',a,b])==='出席').length;
- out+='<div class="row"><span>'+a+' – '+b+'</span><b>'+n+' / '+list.length+' 人</b></div><div class="bar"><div style="width:'+100*n/(list.length||1)+'%"></div></div>'
- }
- return '<details open><summary>30分ごとの集計</summary>'+out+'</details>'
-}
-login();
-function demo(){
- const people=['青山 澪','西野 悠','波多野 凪','星野 葵','森川 奏','浜田 春','北原 陸','花井 桃'].map((n,i)=>({n,id:'p'+i,p:['13_コントラバス','13_コントラバス','01_フルート','01_フルート','05_ホルン','09_打楽器','11_ヴィオラ','10_ヴァイオリン'][i],roles:i===0?['○','降り番','○']:i===2?['1st','','Picc']:i===3?['2nd','1st','']:i===4?['1st','1st','2nd']:['○','○','○']}));
- const events=['2026-12-19','2027-01-11','2027-01-17','2027-01-17','2027-01-24','2027-02-11'].map((d,i)=>({id:'e'+i,d,title:['合奏 A','合奏 B','木管分奏','金管分奏','合奏 C','合奏 D'][i],group:i===2?'木管':i===3?'金管':'木管, 金管, 弦, 打楽器',place:'市民文化センター　大ホール',teacher:'団指揮',time:'13:00〜17:00',detail:'13:15　交響曲\n14:45　組曲\n16:00　序曲',slots:[['交響曲','13:15','14:30'],['組曲','14:45','15:45'],['序曲','16:00','16:45']],limit:'2027-01-05'}));
- const answers={};events.forEach(e=>people.forEach((m,i)=>answers[m.id+'/'+e.id]={...blank(),s:['','出席','遅刻','欠席','出席','未定','出席','出席'][i],a:i===2?'14:00':''}));
- events.forEach((e,i)=>{e.phase=i===1||i===5?'募集':'確定';e.detail='';if(e.phase==='募集')e.slots=[]});
- return {people,events,answers,today:'2026-12-23',my:'p0'}
-}
-</script></body></html>
+        body {
+            margin: 0;
+            background: #f7f2f1;
+            color: #2b1f1e;
+            font: 15px/1.65 system-ui, sans-serif
+        }
+
+        header {
+            background: white;
+            color: #8f1b15;
+            border-bottom: 1px solid #ecdedc;
+            border-top: 5px solid transparent;
+            border-image: linear-gradient(90deg, #f48466, #f4ca78, #63cfb4, #779fe4, #bb92db) 1
+        }
+
+        main,
+        section,
+        footer div {
+            max-width: 780px;
+            margin: auto;
+            padding: 16px
+        }
+
+        section {
+            padding-top: 23px
+        }
+
+        h1,
+        h2,
+        p {
+            margin: 0
+        }
+
+        h1 {
+            font-size: 24px
+        }
+
+        h2 {
+            font-size: 18px
+        }
+
+        small,
+        .muted {
+            font-size: 13px;
+            color: #6e5754
+        }
+
+        header small {
+            color: #6e5754;
+            letter-spacing: 2px
+        }
+
+        nav,
+        .row,
+        .opts {
+            display: flex;
+            align-items: center;
+            gap: 7px
+        }
+
+        .row {
+            justify-content: space-between;
+            flex-wrap: wrap
+        }
+
+        nav {
+            margin-top: 18px
+        }
+
+        button,
+        select,
+        input {
+            font: inherit;
+            border: 1px solid #e3d0ce;
+            border-radius: 10px;
+            background: white;
+            color: #2b1f1e;
+            min-height: 44px;
+            padding: 8px;
+            min-width: 0;
+            max-width: 100%
+        }
+
+        select,
+        input {
+            font-size: 16px;
+            width: 100%
+        }
+
+        button {
+            cursor: pointer;
+            font-weight: 600
+        }
+
+        button:disabled {
+            opacity: .5
+        }
+
+        nav button {
+            flex: 1;
+            background: #f6ecea;
+            color: #6b1813;
+            border: 1px solid #e3d0ce
+        }
+
+        nav .on {
+            background: #8f1b15;
+            color: white;
+            border-color: #8f1b15
+        }
+
+        article {
+            background: white;
+            border: 1px solid #ecdedc;
+            border-radius: 16px;
+            padding: 17px;
+            margin: 12px 0;
+            box-shadow: 0 3px 8px #3a100c0a;
+            overflow-wrap: anywhere
+        }
+
+        .date {
+            color: #BC241D;
+            font-size: 19px;
+            font-weight: 750;
+            font-variant-numeric: tabular-nums
+        }
+
+        .opts {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            margin: 14px 0;
+            gap: 5px
+        }
+
+        .opts button {
+            padding: 5px 0;
+            font-size: 14px
+        }
+
+        .active,
+        #save {
+            background: #BC241D;
+            color: white;
+            border-color: transparent
+        }
+
+        .active[data-s="欠席"] {
+            background: #4d4443
+        }
+
+        .active:is([data-s="早退"], [data-s="遅刻"], [data-s="途中参加"]) {
+            background: #986019
+        }
+
+        .tag {
+            color: #9a1d17;
+            background: #fbe9e7;
+            border-radius: 6px;
+            font-size: 13px;
+            padding: 3px 8px
+        }
+
+        .warn {
+            color: #a3160f;
+            font-weight: bold
+        }
+
+        summary,
+        a {
+            color: #a51f19;
+            cursor: pointer
+        }
+
+        summary {
+            padding: 8px 0
+        }
+
+        details {
+            border-top: 1px solid #f0e5e3;
+            margin-top: 8px
+        }
+
+        label {
+            display: block;
+            margin: 7px 0;
+            flex: 1
+        }
+
+        footer {
+            position: sticky;
+            bottom: 0;
+            background: #fffffffa;
+            border-top: 1px solid #e3d0ce
+        }
+
+        footer div {
+            padding: 10px 16px
+        }
+
+        #save {
+            padding: 10px 23px
+        }
+
+        pre {
+            font: inherit;
+            white-space: pre-wrap
+        }
+
+        .stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin: 10px 0
+        }
+
+        .person {
+            padding: 9px 0;
+            border-top: 1px solid #f0e5e3
+        }
+
+        .bar {
+            background: #efe1df;
+            border-radius: 6px;
+            height: 6px;
+            margin: 10px 0
+        }
+
+        .bar div {
+            height: 100%;
+            background: #BC241D;
+            border-radius: 6px
+        }
+
+        input[type=checkbox] {
+            width: auto;
+            min-height: auto
+        }
+
+        #msg {
+            max-width: 60%;
+            font-size: 14px
+        }
+
+        main {
+            min-height: 60vh
+        }
+
+        @media(max-width:540px) {
+            .opts {
+                grid-template-columns: repeat(3, 1fr)
+            }
+
+            article {
+                padding: 13px
+            }
+
+            main {
+                padding: 12px
+            }
+
+            .row>label {
+                min-width: 110px
+            }
+        }
+
+        [hidden] {
+            display: none !important
+        }
+
+        #logo {
+            display: block;
+            height: 56px;
+            width: auto;
+            margin: -6px 0 0 -8px
+        }
+
+        .tagline {
+            margin: 2px 0 6px;
+            font-size: 13px;
+            color: #6e5754
+        }
+
+        #brand:empty {
+            display: none
+        }
+
+        footer.site {
+            position: static;
+            background: none;
+            border-top: 1px solid #ecdedc;
+            margin-top: 24px;
+            text-align: center;
+            font-size: 12px;
+            color: #6e5754
+        }
+
+        footer.site div {
+            padding: 16px
+        }
+
+        footer.site p {
+            margin: 2px 0
+        }
+
+        .plan {
+            background: white;
+            border: 1px solid #ecdedc;
+            border-radius: 12px;
+            padding: 2px 14px;
+            margin: 6px 0
+        }
+
+        .plan summary {
+            padding: 9px 0
+        }
+
+        .plan summary .date {
+            font-size: 16px;
+            margin-right: 6px
+        }
+
+        .plan summary b {
+            margin-right: 6px
+        }
+
+        .plan summary .muted {
+            display: block;
+            padding-left: 1.1em
+        }
+
+        .plan>div {
+            padding: 4px 0 12px
+        }
+
+        .month {
+            font-size: 15px;
+            color: #6e5754;
+            margin: 18px 0 4px
+        }
+
+        .planhead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px
+        }
+
+        a.cal,
+        #app button.cal {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 34px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid #BC241D;
+            color: #BC241D;
+            background: white;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap
+        }
+
+        #who .logout {
+            min-height: 30px;
+            padding: 2px 10px;
+            margin-left: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            border-radius: 999px;
+            color: #6e5754
+        }
+
+        .layers {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            margin: 12px 0
+        }
+
+        .layers button {
+            padding: 3px;
+            font-size: 14px
+        }
+
+        nav button {
+            padding: 4px
+        }
+
+        button {
+            min-height: 48px
+        }
+
+        #who {
+            margin-top: 10px
+        }
+
+        #app {
+            font-size: 16px
+        }
+
+        #app form button {
+            width: 100%
+        }
+
+        #app article>small {
+            display: block
+        }
+
+        .pw {
+            position: relative;
+            margin-bottom: 12px
+        }
+
+        .pw input {
+            padding-right: 48px
+        }
+
+        #app .pw #eye {
+            position: absolute;
+            right: 2px;
+            top: 50%;
+            transform: translateY(-50%);
+            min-height: 40px;
+            width: 44px;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: #6e5754;
+            display: grid;
+            place-items: center
+        }
+
+        #app .pw #eye[aria-pressed=true] {
+            color: #8f1b15
+        }
+
+        :is(input, select, button, a, summary):focus-visible {
+            outline: 2px solid #BC241D;
+            outline-offset: 1px
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <section><img id="logo" alt="PartiCuera"
+                src="data:image/png;base64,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Bmzbr0XWOxKwSyp5JAgIArkQ+M1HKTBxHI2HavaDiPNhjPIz+PQfVqdirb1D28hDPweMkDxIstKpa30VknAEXGMpZku/9tr01P711NRH5uMUIf8NXQSgQClOWPzymmt9Pv/MWCxKAVgVfOO2u05++tmXyMstW0JREYDzIBozZtTEn/5x1a+9Xmxi6ff8tqjkZWXm9wYoFm1fdd6pM+7IeikPBIEBRuCK3zrH423CNqK7wFT/An/Hc7AuPB889wTw2bdBZT4MDNaHbsV8N4n7COT1/WDO6yA5Pw+O/DTi/wcrgS3nwIhqgMmX4g4jBIrGgLHAc2FVKHQKmDAYsI/GjavxJrEYkMWADfgdlVAwAqaycfZxupYGRxFSdahyxLBh1R9UvBLTNVsvONeBjejzYekzEX8JpQoDHljopbTcCOjOrUJtSxpouydKD2vIDhE/jYHMMBKDVCUMiXAcLsWxvtnixRpnczO1BmIU3Raj9k/+3DGay527vBEECkCgaAzYS96fRtrjj8STUUdls2nTtnf6vP55aTSwJZk2jglOP2tB2nO5yYkApN2JeAkTkINRFKbtBw607Ay3R//X4+H9+eUdILCzlei28qZSqBuiCGisq2K3TMeh8Q0NtIvXOkeM7+hxk7eT7lzf5G5W5lPdIfoFB3G1i8aA9yd3P1ijh5kmTq+MjonQitdWjTO85jx209IdMArDgOGjMD3/QPczuciLgGXCdBx7UjpWojqimtiY0NTUvNfbHHWsyctdyW+hPTRZzS6mLnmrLi8FgQFHAAyYB6yUQWvASZAChxACRWPAl86Zk2Z+H6w9A7y2w6NeKp7Y28WnpuBPQkEIsNYgVfx1EmGPBP7Nnz+TzeZlVl4QkBJJEBAEBIHyQiB9cbGotJUw66LSOTgzw/61FKX04KyDUC0ICAKCwFBGQLjkUP76UndBQBAQBASBQ4ZA0VTQWTWAhx/H94HjrC3rrTzoDwLYHKG1TvPO0p/sJK0gIAgIAoLAwCNQMgYMBelKLFM+kmaENfD1OzxL5K1Htr3l8Kyc1EoQEAQEgaGBQAnXEWd7cZ6Id2jAeAhq6QvZtLmRt09IEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQUAQEAQEAUFAEBAEBAFBQBAQBAQBQaA4CPx/O20nDl1SZEgAAAAASUVORK5CYII="><p class="tagline">すべての奏者に出番の合図を。</p><small id="brand"></small>
+            <h1>練習出欠</h1>
+            <div id="who"></div>
+            <nav id="tabs" hidden><button data-v="plan" onclick="switchTo('plan')">練習予定</button><button data-v="all"
+                    onclick="switchTo('all')">全体の出欠</button><button data-v="mine"
+                    onclick="switchTo('mine')">自分の出欠</button></nav>
+        </section>
+    </header>
+    <main id="app">読み込み中…</main>
+    <footer hidden id="foot">
+        <div class="row"><span id="msg" role="status"></span><button id="save" disabled onclick="save()">変更を保存</button>
+        </div>
+    </footer>
+    <footer class="site">
+        <div>
+            <p>Powered by <a href="https://github.com/kieastyr/particuera" target="_blank"
+                    rel="noopener noreferrer">PartiCuera</a></p>
+            <p>オーケストラの予定を一枚の総譜に。</p>
+            <p>© 2026 Kai Kudo</p>
+        </div>
+    </footer>
+    <script>
+        const $ = s => document.getElementById(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+        const songs = ['序曲', '組曲', '交響曲'], composers = [], states = ['出席', '遅刻', '早退', '途中参加', '欠席', '未定'];
+        // 保存値「途中参加」は旧データとの互換のため変えず、表示だけを言い換える
+        const label = s => s === '途中参加' ? '遅刻かつ早退' : s;
+        const work = s => { const c = composers[songs.indexOf(s)]; return c ? c + '：' + s : s };
+        let D, key, me, view = 'plan', selected, part = '', song = '', filter = '', past = false, only = false, dirty = new Map(), busy = false;
+        const blank = () => ({ s: '', a: '', b: '', n: '', c: {}, v: '' });
+        const ans = (m, e) => D.answers[m.id + '/' + e.id] || blank(), mine = e => dirty.get(e.id) || ans(me, e);
+        const role = (m, s) => m.roles[songs.indexOf(s)] || '';
+        const takes = (m, s) => role(m, s) && role(m, s) !== '降り番';
+        const options = (list, val) => list.map(x => '<option ' + (val === x ? 'selected' : '') + '>' + esc(x) + '</option>').join('');
+        const day = e => e.d.slice(5).replace('-', '/') + '（' + '日月火水木金土'[new Date(e.d + 'T12:00:00').getDay()] + '）';
+        // 表示用のパート名。先頭の番号（「1. 」「01_」など）は並び順の目印なので表示しない
+        const nameP = p => String(p || '').replace(/^\s*[0-9０-９]+\s*(?:[._．。、:：)）\-]\s*|\s+)/, '');
+        const partOrder = p => { const i = (D.parts || []).indexOf(p); return i < 0 ? 1e9 : i };
+        const join = a => a.join('');
+        // サーバーの eligible_ と同じ規則。セクションと打楽器除外はパートタブからサーバーが付ける
+        function eligible_(m, e, x) {
+            const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
+            return !!g && e.group.includes(g) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+        }
+
+        function ready(d) {
+            $('tabs').hidden = false; $('foot').hidden = view !== 'mine';
+            if (d.songs) songs.splice(0, songs.length, ...d.songs);
+            composers.splice(0, composers.length, ...(d.composers || []));
+            $('brand').textContent = d.label || 'DEMO';
+            D = d; me = D.people.find(m => m.id === D.my); selected = selected || D.events.find(e => e.d >= D.today)?.id || D.events.at(-1)?.id;
+            $('who').textContent = nameP(me.p) + '　' + me.n + (typeof google === 'undefined' ? '　｜ 体験版・架空データ' : ''); $('who').innerHTML += ' <button class="logout" onclick="logout()">ログアウト</button>'; render()
+        }
+        function switchTo(v) { if (!D || busy) return; view = v; $('foot').hidden = view !== 'mine'; render(); window.scrollTo(0, 0) }
+        function status(t) { $('msg').textContent = t || (dirty.size ? dirty.size + '件の変更あり' : '変更なし'); $('save').disabled = !dirty.size || busy }
+        function render() {
+            document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.v === view ? 'on' : '');
+            $('app').innerHTML = view === 'plan' ? calendar() : view === 'all' ? overview() : personal(); status()
+        }
+        const phaseTag = e => '<span class="tag">' + (e.phase === '詳細確定' ? '詳細確定' : '詳細未定 ・ 出欠受付中') + '</span>';
+        const access = e => /^https:\/\//.test(e.url) ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(e.url) + '">アクセス ↗</a>' : '';
+        function info(e, flat) {
+            return '<p class="muted">' + esc(e.teacher) + '　' + esc(e.group) + (e.perc === '無' ? ' ・打楽器なし' : '') + '</p>' + (e.limit ? '<small class="' + (e.limit < D.today ? 'warn' : '') + '">回答期限 ' + esc(e.limit) + '</small>' : '') + join(e.slots.map(([s, a, b]) => '<div>' + esc(a + ' – ' + b + '　' + work(s)) + '</div>')) + (e.detail ? (flat ? '<b>進行予定</b><pre>' + esc(e.detail) + '</pre>' : '<details><summary>進行予定</summary><pre>' + esc(e.detail) + '</pre></details>') : '')
+        }
+        function heading(e) {
+            return phaseTag(e) + '<div class="row"><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b></div><h2>' + esc(e.time || '時間未定') + '</h2><p>' + esc(e.place || '会場未定') + ' ' + access(e) + '</p>' + info(e, false)
+        }
+        function relevant(e) { return eligible_(me, e, ans(me, e)) }
+        function off(m, s) { return role(m, s) === '降り番' || (!role(m, s) && m.roles.some(Boolean)) }
+        function sub(m, e, s) { return e.phase === '詳細確定' && off(m, s) && ans(m, e).c[s] === '代奏' }
+        function allOff(m, e, x) { return e.phase === '詳細確定' && e.slots.length && e.slots.every(([s]) => off(m, s) && x.c[s] !== '代奏') }
+        function course(m, e, s, x) {
+            if (off(m, s)) return x.c[s] === '代奏' ? '代奏' : '降り番';
+            return takes(m, s) ? result(x, s, null) : '未設定'
+        }
+        function choice(i, s, j, x) {
+            const name = esc(work(s)), down = off(me, s);
+            if (!down && !takes(me, s)) return '<p>' + name + ' ・ 乗り番未設定</p>';
+            // 空の値は曲別指定なし。上で選んだ練習全体の回答をそのまま使う
+            const values = down ? options(['降り番', '代奏'], x.c[s]) : '<option value="">練習全体と同じ（' + esc(label(x.s || '未回答')) + '）</option>' + options(['出席', '欠席', '未定'], x.c[s]);
+            return '<label>' + name + '　' + (down ? '本来は降り番' : esc(me.roles[j])) + '<select onchange="override(' + i + ',' + j + ',this.value)">' + values + '</select></label>'
+        }
+        function personal() {
+            const list = D.events.filter(relevant), up = list.filter(e => e.d >= D.today), left = up.filter(e => !allOff(me, e, mine(e)) && !mine(e).s);
+            return '<div class="row"><h2>今後の予定</h2><b>未回答 ' + left.length + ' / ' + up.length + '件</b></div><div class="bar"><div style="width:' + 100 * (1 - left.length / (up.length || 1)) + '%"></div></div><div class="row"><label><input type="checkbox" ' + (only ? 'checked' : '') + ' onchange="only=this.checked;render()"> 未回答のみ</label><button onclick="bulk()">未回答を一括で出席</button></div>' +
+                join(up.filter(e => !only || left.includes(e) || dirty.has(e.id)).map(card)) +
+                '<button onclick="past=!past;render()">' + (past ? '閉じる' : '過去の予定を表示') + ' ・ ' + (list.length - up.length) + '件</button>' + (past ? join(list.filter(e => e.d < D.today).reverse().map(card)) : '')
+        }
+        function card(e) {
+            const x = mine(e), i = D.events.indexOf(e);
+            return '<article id="card' + i + '">' + heading(e) + '<div id="edit' + i + '">' + controls(i) + '</div></article>'
+        }
+        function controls(i) {
+            const e = D.events[i], x = mine(e);
+            return '<div class="opts">' + join(states.map(s => '<button data-s="' + s + '" class="' + (x.s === s ? 'active' : '') + '" aria-pressed="' + (x.s === s) + '" onclick="change(' + i + ',this.dataset.s)">' + label(s) + '</button>')) + '</div>' +
+                (allOff(me, e, x) ? '<p class="tag">全曲降り番 ・ 回答不要</p>' : !x.s ? '<small>未回答</small>' : '') + (x.late ? '<small class="warn"> 期限後変更</small>' : '') +
+                '<div class="row">' + join(['到着', '退出'].map((l, j) => [j ? '早退' : '遅刻', '途中参加'].includes(x.s) ? '<label>' + l + '予定<input type="time" value="' + esc(j ? x.b : x.a) + '" oninput="edit(' + i + ').' + (j ? 'b' : 'a') + '=this.value"></label>' : '')) + '</div>' +
+                (e.phase === '詳細確定' ? '<details open><summary>乗り番・曲別出欠</summary><small>代奏はその曲への参加を示します。全体の出欠も選んでください。</small>' +
+                    join(songs.map((s, j) => e.slots.some(r => r[0] === s) ? choice(i, s, j, x) : '')) + '</details>' : '<small>今は参加できる時間をお知らせください。</small>')
+        }
+        function edit(i) { const e = D.events[i]; if (!dirty.has(e.id)) dirty.set(e.id, JSON.parse(JSON.stringify(ans(me, e)))); status(); return dirty.get(e.id) }
+        function override(i, j, v) {
+            const c = edit(i).c; if (!v || v === '降り番') delete c[songs[j]]; else c[songs[j]] = v;
+
+            const e = D.events[i]; if (!edit(i).s && !Object.keys(edit(i).c).length && !ans(me, e).s) { dirty.delete(e.id); status() }
+            $('edit' + i).innerHTML = controls(i)
+        }
+        function change(i, s) { const x = edit(i); x.s = s; if (!['遅刻', '途中参加'].includes(s)) x.a = ''; if (!['早退', '途中参加'].includes(s)) x.b = ''; $('edit' + i).innerHTML = controls(i) }
+        function bulk() { D.events.forEach((e, i) => { if (relevant(e) && e.d >= D.today && !allOff(me, e, mine(e)) && !mine(e).s) edit(i).s = '出席' }); render() }
+        function result(x, s, slot) {
+            if (s && x.c[s]) return x.c[s];
+            if (!slot || !['遅刻', '早退', '途中参加'].includes(x.s)) return x.s || '未回答';
+            const [, start, end] = slot;
+            if (x.a && x.a >= end || x.b && x.b <= start) return '欠席';
+            if (x.s !== '早退' && !x.a || x.s !== '遅刻' && !x.b) return '時刻未定';
+            return x.a && x.a > start || x.b && x.b < end ? '一部参加' : '出席'
+        }
+        function overview() {
+            const e = D.events.find(e => e.id === selected); if (!e) return '予定なし';
+            const all = D.people.filter(m => (!layer || m.section === layer) && eligible_(m, e, ans(m, e))), parts = [...new Set(all.map(m => m.p))].sort((a, b) => partOrder(a) - partOrder(b));
+            const chosen = all.filter(m => !part || m.p === part), slots = e.slots.filter(r => r[0] === song);
+            const inactive = chosen.filter(m => song ? off(m, song) && !sub(m, e, song) : allOff(m, e, ans(m, e)));
+            const list = chosen.filter(m => song ? takes(m, song) || sub(m, e, song) : !inactive.includes(m)), stats = slot => {
+                const a = list.map(m => result(ans(m, e), e.phase === '詳細未定' ? '' : song, slot));
+                return '<div class="stats">' + join([...new Set(a)].map(s => '<span class="tag">' + esc(label(s)) + ' ' + a.filter(t => s === t).length + '</span>')) + '</div>'
+            };
+            return '<label>練習日<select onchange="selected=this.value;part=song=filter=\'\';render()">' + join(D.events.map(t => '<option value="' + esc(t.id) + '" ' + (selected === t.id ? 'selected' : '') + '>' + day(t) + ' ' + esc(t.title) + '</option>')) + '</select></label><article>' + heading(e) + '</article>' + layers(false) + '<div class="row"><label>パート<select onchange="part=this.value;render()"><option value="">全パート</option>' + join(parts.map(p => '<option value="' + esc(p) + '" ' + (part === p ? 'selected' : '') + '>' + esc(nameP(p)) + '</option>')) + '</select></label><label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>' + join((e.phase === '詳細未定' ? songs : [...new Set(e.slots.map(r => r[0]))]).map(s => '<option value="' + esc(s) + '" ' + (song === s ? 'selected' : '') + '>' + esc(work(s)) + '</option>')) + '</select></label></div>' +
+                '<article><h2>対象 ' + list.length + '人</h2>' + (inactive.length ? '<details><summary>降り番 ' + inactive.length + '人（集計外）</summary>' + join(inactive.map(m => '<p>' + esc(nameP(m.p) + '　' + m.n) + '</p>')) + '</details>' : '') + stats(null) + (song ? '<small>乗り番未設定 ' + chosen.filter(m => !role(m, song) && !off(m, song)).length + '人を除外。曲別指定を優先。</small>' + join(slots.map(r => '<b style="display:block">' + esc(r[1]) + ' – ' + esc(r[2]) + '</b>' + stats(r))) : '') +
+                '<select aria-label="絞り込み" onchange="filter=this.value;render()"><option value="">全員を表示</option>' + options(['未回答', '欠席', '期限後', '代奏', '代奏確認'], filter) + '</select></article>' +
+                (!song && filter === '代奏確認' ? '<p>曲目を選ぶと、乗り番のある欠席・一部参加・時刻未定の人を抽出します。</p>' : '') +
+                join(parts.map(p => {
+                    const group = list.filter(m => m.p === p), rows = group.map(m => {
+                        const x = ans(m, e), s = result(x, song, null), times = slots.map(r => result(x, song, r)), need = song && (times.length ? times : [s]).some(t => ['欠席', '一部参加', '時刻未定', '遅刻', '早退', '途中参加'].includes(t));
+                        if (filter && !(filter === '代奏' ? (song ? s === '代奏' : Object.values(x.c).includes('代奏')) : filter === '代奏確認' ? need : filter === '期限後' ? x.late : s === filter)) return '';
+                        return '<div class="person"><div class="row"><b>' + esc(m.n) + '</b><span class="tag">' + esc(label(s)) + ' ' + esc(x.a || '') + (x.b ? ' → ' + esc(x.b) : '') + '</span></div><small>' + esc(song ? (sub(m, e, song) ? '代奏' : role(m, song)) : songs.map((t, j) => e.slots.some(r => r[0] === t) ? t + ' ' + course(m, e, t, x) : m.roles[j] ? t + ' ' + m.roles[j] : '').filter(Boolean).join(' ／ ')) + '</small> ' + (x.late ? '<small class="warn">期限後</small>' : '') + join(times.map((t, j) => '<div>' + esc(slots[j][1]) + '　' + t + '</div>')) + '</div>'
+                    });
+                    return rows.some(Boolean) ? '<article><h2>' + esc(nameP(p)) + '　' + group.filter(m => result(ans(m, e), song, null) === '出席').length + ' / ' + group.length + '人 出席' + (song ? ' ・ 代奏 ' + group.filter(m => sub(m, e, song)).length + '人' : '') + '</h2>' + join(rows) + '</article>' : ''
+                }))
+        }
+        function fail(err) { busy = false; $('app').inert = false; if (!D) $('app').textContent = '接続を確認してください。'; status(err.message || String(err)) }
+        function save() {
+            if (busy) return;
+            if (Array.from(dirty.values()).some(x => !x.s)) return status('練習全体の出欠も選んでください');
+            if (!confirm(nameP(me.p) + '　' + me.n + ' さんの出欠を ' + dirty.size + ' 件保存しますか？')) return;
+            const batch = Array.from(dirty, ([id, x]) => { const e = D.events.find(t => t.id === id); return { ...x, id, revision: JSON.stringify([e.d, e.time, e.phase, e.slots, me.roles]) } });
+            if (batch.some(x => !x.s || x.a && x.b && x.a >= x.b)) return status('出欠と到着・退出時刻を確認してください');
+            busy = true; $('app').inert = true; status('保存中…');
+            const done = d => { busy = false; $('app').inert = false; dirty.clear(); ready(d); status('保存しました') };
+            if (typeof google === 'undefined') { batch.forEach(x => D.answers[D.my + '/' + x.id] = x); done(D) }
+            else google.script.run.withSuccessHandler(done).withFailureHandler(fail).saveData(key, batch)
+        }
+        window.onbeforeunload = e => { if (dirty.size) { e.preventDefault(); e.returnValue = '' } };
+        const trial = typeof google === 'undefined', groups = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
+        let layer = '', planLayer = '', names = [], sampleData;
+        // 再読み込みはせず、画面の状態を消してログイン画面に戻す
+        // （GASのWebアプリでは ページの再読み込みは内側の枠だけを読み直すため、真っ白になる）
+        function logout() {
+            if (dirty.size && !confirm('保存していない変更があります。破棄してログアウトしますか？')) return;
+            D = me = key = selected = undefined; view = 'plan'; part = song = filter = layer = planLayer = ''; past = only = busy = false; dirty = new Map();
+            $('tabs').hidden = $('foot').hidden = true; $('who').innerHTML = ''; $('brand').textContent = '';
+            login(); window.scrollTo(0, 0);
+        }
+        function login() {
+            if (trial) $('brand').textContent = 'DEMO';
+            $('app').innerHTML = '<article><h2>団員ログイン</h2><form onsubmit="enter();return false"><label for="pw">共通パスワード</label><div class="pw"><input type="password" autocomplete="current-password" required id="pw"><button type="button" id="eye" aria-label="パスワードを表示" aria-pressed="false" onclick="peek()">' + eye(false) + '</button></div><button class="active">氏名選択へ</button></form>' + (trial ? '<p>体験版のパスワードは <b>cue</b> です。<br>架空データを使い、再読み込みで初期化します。</p>' : '') + '<p id="err" role="alert" class="warn"></p></article>';
+        }
+        // 目のマーク。押すと入力中のパスワードを表示し、もう一度押すと隠す
+        function eye(open) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (open ? '' : '<path d="M4 4l16 16"/>') + '</svg>' }
+        function peek() { const i = $('pw'), b = $('eye'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'パスワードを隠す' : 'パスワードを表示'); b.innerHTML = eye(show); i.focus() }
+        // サーバーは最初にパスワードを確かめる。それ以外のエラーは、パスワードが合った後の原因なのでそのまま見せる
+        function loginError(e) {
+            const m = String(e && e.message || '').replace(/^(?:Exception|Error):\s*/, '');
+            if (!m || /共通パスワード/.test(m)) return '共通パスワードを確認してください';
+            return '読み込めませんでした: ' + m + '（運営にお知らせください）';
+        }
+        function enter() {
+            key = { pass: $('pw').value };
+            const next = a => { names = a; pick('') };
+            if (trial) { if (key.pass !== 'cue') $('err').textContent = 'パスワードが違います'; else { sampleData = demo(); next(sampleData.people) } }
+            else google.script.run.withSuccessHandler(next).withFailureHandler(e => { $('err').textContent = loginError(e) }).roster(key.pass)
+        }
+        function pick(group) {
+            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '">' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label><button class="active" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
+        }
+        function start() {
+            key.id = $('member').value; if (!key.id) { $('err').textContent = '氏名を選択してください'; return }
+            if (trial) ready({ ...sampleData, my: key.id });
+            else google.script.run.withSuccessHandler(ready).withFailureHandler(e => $('err').textContent = e.message).loadData(key)
+        }
+        function layers(plan) {
+            return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;part=String();render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
+        }
+        function calendar() {
+            const a = D.events.filter(e => !planLayer || e.group.includes(['中低弦', 'ヴァイオリン'].includes(planLayer) ? '弦' : planLayer));
+            // 1件1行の一覧。詳細は各行を開いたときだけ表示する
+            const row = e => '<details class="plan"><summary><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b>' + phaseTag(e) + '<span class="muted">' + esc(e.time || '時間未定') + '　' + esc(e.place || '会場未定') + '</span></summary><div>' + (access(e) ? '<p>' + access(e) + '</p>' : '') + info(e, true) + '</div></details>';
+            const cards = list => { let m = ''; return join(list.map(e => { const h = e.d.slice(0, 7) !== m ? '<h3 class="month">' + (m = e.d.slice(0, 7)).replace('-', '年').replace(/年0?/, '年') + '月</h3>' : ''; return h + row(e) })) || '<p>該当する練習はありません</p>' };
+            // 見出しの右に置く小さなボタン。アイコンは画面内に描く（外部画像・Googleのロゴは使わない）
+            const icon = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
+            const cal = D.calendar ? '<a class="cal" target="_blank" rel="noopener noreferrer" href="' + esc(D.calendar) + '" title="Googleカレンダーに追加（全セクションの練習が入り、変更も自動で反映されます）">' + icon + '<span>カレンダーに追加</span></a>' : trial ? '<button class="cal" disabled title="体験版では無効">' + icon + '<span>カレンダーに追加</span></button>' : '';
+            return '<div class="planhead"><h2>練習予定</h2>' + cal + '</div>' + layers(true) + cards(a.filter(e => e.d >= D.today)) + '<details><summary>過去の練習</summary>' + cards(a.filter(e => e.d < D.today).reverse()) + '</details>'
+        }
+        login();
+        function demo() {
+            const people = ['青山 澪', '西野 悠', '波多野 凪', '星野 葵', '森川 奏', '浜田 春', '北原 陸', '花井 桃'].map((n, i) => ({ n, id: 'p' + i, p: ['コントラバス', 'コントラバス', 'フルート', 'フルート', 'ホルン', '打楽器', 'ヴィオラ', 'ヴァイオリン'][i], roles: i === 0 ? ['○', '降り番', '○'] : i === 2 ? ['1st', '', 'Picc'] : i === 3 ? ['2nd', '1st', ''] : i === 4 ? ['1st', '1st', '2nd'] : ['○', '○', '○'] }));
+            // 体験版のパートマスタ（GASではパートタブから作る）
+            const master = [['フルート', '木管'], ['オーボエ', '木管'], ['クラリネット', '木管'], ['ファゴット', '木管'], ['ホルン', '金管'], ['トランペット', '金管'], ['トロンボーン', '金管'], ['チューバ', '金管'], ['打楽器', '打楽器', true], ['鍵盤', '打楽器'], ['ヴァイオリン', 'ヴァイオリン'], ['ヴィオラ', '中低弦'], ['チェロ', '中低弦'], ['コントラバス', '中低弦']];
+            people.forEach(m => { const r = master.find(x => x[0] === m.p); m.section = r[1]; m.percOff = !!r[2] });
+            const events = ['2026-12-19', '2027-01-11', '2027-01-17', '2027-01-17', '2027-01-24', '2027-02-11'].map((d, i) => ({ id: 'e' + i, d, title: ['合奏 A', '合奏 B', '木管分奏', '金管分奏', '合奏 C', '合奏 D'][i], group: i === 2 ? '木管' : i === 3 ? '金管' : '木管, 金管, 弦, 打楽器', place: '市民文化センター　大ホール', teacher: '団指揮', time: '13:00〜17:00', detail: '13:15　交響曲\n14:45　組曲\n16:00　序曲', slots: [['交響曲', '13:15', '14:30'], ['組曲', '14:45', '15:45'], ['序曲', '16:00', '16:45']], limit: '2027-01-05' }));
+            const answers = {}; events.forEach(e => people.forEach((m, i) => answers[m.id + '/' + e.id] = { ...blank(), s: ['', '出席', '遅刻', '欠席', '出席', '未定', '出席', '出席'][i], a: i === 2 ? '14:00' : '' }));
+            events.forEach((e, i) => { e.phase = i === 1 || i === 5 ? '詳細未定' : '詳細確定'; e.detail = ''; if (e.phase === '詳細未定') e.slots = [] });
+            return { people, parts: master.map(x => x[0]), events, answers, composers: ['ゼッテルティーニ', 'ウェッツェル', 'リューヴィット'], today: '2026-12-23', my: 'p0' }
+        }
+    </script>
+</body>
+
+</html>

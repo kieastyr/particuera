@@ -8,5 +8,5 @@ fi
 node tests/smoke.cjs
 mkdir -p dist
 out="dist/PartiCuera-$(git rev-parse --short HEAD).zip"
-git archive --format=zip --output="$out" HEAD README.md src/Code.gs src/Index.html docs/01_START_HERE.md docs/02_OPERATIONS.md docs/DEVELOPMENT.md
+git archive --format=zip --output="$out" HEAD README.md src/Code.gs src/Index.html src/Admin.html docs/01_START_HERE.md docs/02_OPERATIONS.md docs/03_REFERENCE.md docs/DEVELOPMENT.md
 echo "$out"
