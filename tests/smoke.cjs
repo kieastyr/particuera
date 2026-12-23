@@ -241,7 +241,7 @@ pick('木管');assert(!$('app').innerHTML.includes('青山'));assert($('app').in
 change(3,'途中参加');assert($('edit3').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit3').innerHTML.includes('>途中参加<'));dirty.clear();
 const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('リューヴィット：交響曲'));
 change(3,'遅刻');edit(3).a='14:00';save();switchTo('all');assert(overview().includes('合奏 B'));assert.equal(selected,'e1');assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert.equal($('count').textContent,'未回答 0 / 4件');assert.equal($('done').style.width,'100%');assert.equal(result(mine(D.events[3]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(6,0,'欠席');assert.equal(edit(6).c['序曲'],'欠席');override(6,0,'');assert(!edit(6).c['序曲']);
-override(6,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(/コントラバス　\\d \\/ 2人 出席 ・ 代奏 1人/.test(overview()));assert(/フルート　\\d \\/ 2人 出席 ・ 代奏 1人/.test(overview()));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[6]),song,null),'代奏');switchTo('mine');override(6,1,'降り番');save();assert(!ans(me,D.events[6]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
+override(6,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(/コントラバス　\\d \\/ 2人 参加予定<span class="nowrap">（うち代奏 1人）/.test(overview()));assert(overview().includes('フルート　1 / 2人 参加予定<span class="nowrap">（うち代奏 1人）'));assert(!overview().includes('うち代奏 0人'));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[6]),song,null),'代奏');switchTo('mine');override(6,1,'降り番');save();assert(!ans(me,D.events[6]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
 // 到着・退出は練習時間の中だけを15分単位で選ぶ。時間が決まっていなければ自由入力
 {const e=D.events[3],keep=e.time,pickT=()=>controls(3);change(3,'途中参加');edit(3).a='';let h=pickT();assert(!h.includes('type="time"'));const list=()=>[...controls(3).split('退出予定')[0].matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);assert.equal(list().length,15);assert.equal(list()[0],'13:15');assert.equal(list().at(-1),'16:45');
 // 半端な時刻に始まる・終わる練習でも、00・15・30・45分から選ぶ
@@ -249,6 +249,11 @@ e.time='13:50-15:10';assert.equal(list().join(),'14:00,14:15,14:30,14:45,15:00')
 edit(3).a='12:30';h=pickT();assert(h.includes('<option value="12:30" selected>12:30（練習時間外）'));const before=dirty.size;save();assert.equal(dirty.size,before);assert($('msg').textContent.includes('の時刻が練習時間外です'));
 edit(3).a='14:02';assert(pickT().includes('<option value="14:02" selected>14:02</option>'));
 for(const t of ['昼','']){e.time=t;assert.equal(span(e),null);assert.equal(pickT().split('type="time"').length,3);assert(!outside(e,'03:00'))}e.time=keep;dirty.clear();}
+// 参加予定: 遅刻・早退も数え、欠席・未定・未回答は数えない。曲を選んだときは、その曲の時間にいない人を除く
+{const x=(s,a='',b='',c={})=>({...blank(),s,a,b,c}),q=[['組曲','14:45','15:45']];
+for(const s of ['出席','遅刻','早退','途中参加'])assert(joins(x(s),'',[]),s);for(const s of ['欠席','未定',''])assert(!joins(x(s),'',[]),s);
+assert(joins(x('遅刻','15:00'),'組曲',q));assert(!joins(x('遅刻','16:00'),'組曲',q));assert(!joins(x('早退','','14:30'),'組曲',q));assert(joins(x('遅刻'),'組曲',q));
+assert(joins(x('出席','','',{'組曲':'代奏'}),'組曲',q));assert(!joins(x('出席','','',{'組曲':'欠席'}),'組曲',q));assert(joins(x('遅刻','16:00'),'組曲',[]));}
 // 全体の出欠: 練習のカード → セクション → 曲目の順。練習日とパートのプルダウンはない
 layer='';switchTo('all');{const h=$('app').innerHTML,i=['id="pager"','class="layers"','<label>曲目'].map(x=>h.indexOf(x));assert(i.every((x,k)=>x>=0&&(!k||x>i[k-1])));assert(!h.includes('練習日<select'));assert(!h.includes('<label>パート'));assert(h.includes('4 / 9件'));}
 song='序曲';filter='欠席';step(1);assert.equal(selected,'e2');assert.equal(song+filter,'');
@@ -277,6 +282,20 @@ $('pw').value='x';f.enter();f.enter();assert.equal(calls.length,1);assert(go2.di
 ng({message:'Error: 共通パスワードを確認してください'});assert(!go2.disabled);assert(!$('app').inert);assert.equal(go2.textContent,'氏名選択へ');assert.equal($('err').textContent,'共通パスワードを確認してください');
 f.enter();assert.equal(calls.length,2);assert.equal($('err').textContent,'');ok(saved.people);assert($('app').innerHTML.includes('ご自分の名前を選択'));
 $('member').value='p1';f.start();f.start();assert.equal(calls.filter(x=>x==='load').length,1);ok({...saved,my:'p1'});assert(!busy);assert.equal(me.id,'p1');delete globalThis.google;}
+// 前回の氏名: 団員IDだけを端末に覚え、次は選んだ状態にする。体験版では覚えない。ログアウトで消す
+{const store={},keep=names;globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v,removeItem:k=>delete store[k]};
+remember('p1');assert.equal(Object.keys(store).length,0);assert.equal(recall(),'');
+let ok;const run={withSuccessHandler(f){ok=f;return run},withFailureHandler(){return run},loadData(){}};globalThis.google={script:{run}};
+const make=()=>eval('(()=>{'+[wait,start,pick,remember,recall].join(';').split('trial').join('false')+';return {start,pick,remember,recall}})()'),p=make();
+names=sampleData.people;p.pick('');assert(!$('app').innerHTML.includes(' selected>西野'));assert(!$('app').innerHTML.includes('前回の氏名'));
+key={pass:'secret'};$('member').value='p1';p.start();assert.equal(p.recall(),'');ok({...sampleData,my:'p1'});assert.equal(JSON.stringify(store),'{"particuera.member":"p1"}');
+p.pick('');assert($('app').innerHTML.includes('<option value="p1" selected>西野 悠</option>'));assert($('app').innerHTML.includes('前回の氏名を選んであります'));
+p.pick('木管');assert(!$('app').innerHTML.includes('前回の氏名'));
+names=names.filter(m=>m.id!=='p1');p.pick('');assert(!/value="p\\d+" selected/.test($('app').innerHTML));assert(!$('app').innerHTML.includes('前回の氏名'));
+eval('(()=>{'+[remember,logout].join(';').split('trial').join('false')+';logout()})()');assert.equal(Object.keys(store).length,0);
+// 保存できない端末でも、エラーにせず氏名の選択から続けられる
+const deny=()=>{throw Error('denied')};globalThis.localStorage={getItem:deny,setItem:deny,removeItem:deny};p.remember('p1');p.remember('');assert.equal(p.recall(),'');names=keep;p.pick('');assert($('app').innerHTML.includes('ご自分の名前を選択'));
+delete globalThis.localStorage;delete globalThis.google;}
 console.log('UI logic OK')
 `,ui)
 // 運営用サイドバー（単体表示の体験版）

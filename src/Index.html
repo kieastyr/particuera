@@ -530,6 +530,10 @@
             width: 100%
         }
 
+        .nowrap {
+            display: inline-block
+        }
+
         #app .wide {
             width: 100%;
             margin: 6px 0 10px
@@ -742,6 +746,8 @@
             if (x.s !== '早退' && !x.a || x.s !== '遅刻' && !x.b) return '時刻未定';
             return x.a && x.a > start || x.b && x.b < end ? '一部参加' : '出席'
         }
+        // 参加予定に数えるか。遅刻・早退も含める。曲を選んだときは、その曲の時間に少しでもいる人（代奏を含む）を数える
+        function joins(x, s, slots) { return (s && slots.length ? slots : [null]).some(r => ['出席', '代奏', '遅刻', '早退', '途中参加', '一部参加', '時刻未定'].includes(result(x, s, r))) }
         // 表示する練習。選んでいた練習がセクションの対象外なら、その日以降で最も近い対象の練習に移る
         function current(days) {
             const from = D.events.find(e => e.id === selected)?.d || D.today, e = days.find(e => e.id === selected) || days.find(e => e.d >= from) || days.at(-1);
@@ -781,12 +787,12 @@
                 '<select aria-label="絞り込み" onchange="filter=this.value;render()"><option value="">全員を表示</option>' + options(['未回答', '欠席', '期限後', '代奏', '代奏確認'], filter) + '</select></article>' +
                 (!song && filter === '代奏確認' ? '<p>曲目を選ぶと、乗り番のある欠席・一部参加・時刻未定の人を抽出します。</p>' : '') +
                 join(parts.map(p => {
-                    const group = list.filter(m => m.p === p), rows = group.map(m => {
+                    const group = list.filter(m => m.p === p), subs = song ? group.filter(m => sub(m, e, song)).length : 0, rows = group.map(m => {
                         const x = ans(m, e), s = result(x, song, null), times = slots.map(r => result(x, song, r)), need = song && (times.length ? times : [s]).some(t => ['欠席', '一部参加', '時刻未定', '遅刻', '早退', '途中参加'].includes(t));
                         if (filter && !(filter === '代奏' ? (song ? s === '代奏' : Object.values(x.c).includes('代奏')) : filter === '代奏確認' ? need : filter === '期限後' ? x.late : s === filter)) return '';
                         return '<div class="person"><div class="row"><b>' + esc(m.n) + '</b>' + chip(s, (x.a || '') + (x.b ? ' → ' + x.b : '')) + '</div><small>' + esc(song ? (sub(m, e, song) ? '代奏' : role(m, song)) : songs.map((t, j) => e.slots.some(r => r[0] === t) ? t + ' ' + course(m, e, t, x) : m.roles[j] ? t + ' ' + m.roles[j] : '').filter(Boolean).join(' ／ ')) + '</small> ' + (x.late ? '<small class="warn">期限後</small>' : '') + join(times.map((t, j) => '<div>' + esc(slots[j][1]) + '　' + chip(t) + '</div>')) + '</div>'
                     });
-                    return rows.some(Boolean) ? '<article><h2>' + esc(nameP(p)) + '　' + group.filter(m => result(ans(m, e), song, null) === '出席').length + ' / ' + group.length + '人 出席' + (song ? ' ・ 代奏 ' + group.filter(m => sub(m, e, song)).length + '人' : '') + '</h2>' + join(rows) + '</article>' : ''
+                    return rows.some(Boolean) ? '<article><h2>' + esc(nameP(p)) + '　' + group.filter(m => joins(ans(m, e), song, slots)).length + ' / ' + group.length + '人 参加予定' + (subs ? '<span class="nowrap">（うち代奏 ' + subs + '人）</span>' : '') + '</h2>' + join(rows) + '</article>' : ''
                 }))
         }
         function fail(err) { busy = false; $('app').inert = false; if (!D) $('app').textContent = '接続を確認してください。'; status(err.message || String(err)) }
@@ -811,6 +817,7 @@
         function logout() {
             if (dirty.size && !confirm('保存していない変更があります。破棄してログアウトしますか？')) return;
             D = me = key = selected = undefined; view = 'plan'; song = filter = layer = planLayer = ''; past = only = busy = false; dirty = new Map();
+            remember('');
             $('tabs').hidden = $('foot').hidden = true; $('who').innerHTML = ''; $('brand').textContent = '';
             login(); window.scrollTo(0, 0);
         }
@@ -833,6 +840,10 @@
             if (!m || /共通パスワード/.test(m)) return '共通パスワードを確認してください';
             return '読み込めませんでした: ' + m + '（運営にお知らせください）';
         }
+        // 前回の氏名を、この端末だけに覚える。保存するのは団員IDだけで、パスワードと氏名は保存しない。ログアウトで消す
+        // 端末やブラウザの設定で保存できないときは、何も覚えずに続ける。体験版では使わない
+        function remember(id) { if (trial) return; try { if (id) localStorage.setItem('particuera.member', id); else localStorage.removeItem('particuera.member') } catch (e) { } }
+        function recall() { if (trial) return ''; try { return localStorage.getItem('particuera.member') || '' } catch (e) { return '' } }
         // 通信中はボタンの文字を変え、画面全体を操作できなくして二度押しを防ぐ
         function wait(text) { const b = $('go'), old = b.textContent; busy = true; $('err').textContent = ''; $('app').inert = true; b.disabled = true; b.textContent = text; return () => { busy = false; $('app').inert = false; b.disabled = false; b.textContent = old } }
         function enter() {
@@ -843,13 +854,14 @@
             else { const end = wait('確認しています…'); google.script.run.withSuccessHandler(a => { end(); next(a) }).withFailureHandler(e => { end(); $('err').textContent = loginError(e) }).roster(key.pass) }
         }
         function pick(group) {
-            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '">' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label><button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
+            const last = recall(), known = names.some(m => m.id === last && (!group || m.section === group));
+            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '"' + (m.id === last ? ' selected' : '') + '>' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label>' + (known ? '<p class="muted">前回の氏名を選んであります。違う場合は選び直してください。</p>' : '') + '<button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
         }
         function start() {
             if (busy) return;
             key.id = $('member').value; if (!key.id) { $('err').textContent = '氏名を選択してください'; return }
             if (trial) ready({ ...sampleData, my: key.id });
-            else { const end = wait('出欠表を読み込んでいます…'); google.script.run.withSuccessHandler(d => { end(); ready(d) }).withFailureHandler(e => { end(); $('err').textContent = e.message }).loadData(key) }
+            else { const end = wait('出欠表を読み込んでいます…'); google.script.run.withSuccessHandler(d => { end(); remember(key.id); ready(d) }).withFailureHandler(e => { end(); $('err').textContent = e.message }).loadData(key) }
         }
         function layers(plan) {
             return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
