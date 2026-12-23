@@ -112,6 +112,12 @@ assert.equal(saveData(key,[req]).answers[d.my+'/'+id].c['組曲'],'代奏');
 // 保存の戻り値は、履歴を読み直した結果と同じ
 {const now=loadData(key),ev2=now.events[0],r2={...req,s:'出席',c:{},revision:JSON.stringify([ev2.d,ev2.time,ev2.phase,ev2.slots,now.people[0].roles]),v:now.answers[d.my+'/'+id].v};
 assert.deepEqual(JSON.parse(JSON.stringify(saveData(key,[r2]))),JSON.parse(JSON.stringify(loadData(key))));assert.deepEqual(loadData(key).answers[d.my+'/'+id].c,{});}
+// 練習の「時間」が読み取れるときは、その間の到着・退出時刻だけを受け付ける。読み取れなければ制限しない
+assert.deepEqual(Array.from(span_('9:30 〜 12:00')),['09:30','12:00']);for(const t of ['昼','','13:00-','17:00-13:00','25:00-26:00',undefined])assert.equal(span_(t),null);
+{const T=tables.練習[1],H=tables.履歴,len=H.length,old=T[3];const send=(s,a,b)=>{const n=loadData(key),e=n.events.find(x=>x.id===id);return saveData(key,[{...req,s,a,b,c:{},v:n.answers[d.my+'/'+id].v,revision:JSON.stringify([e.d,e.time,e.phase,e.slots,n.people[0].roles])}]).answers[d.my+'/'+id]};
+T[3]='13:00-17:00';for(const [s,a,b] of [['遅刻','12:55',''],['遅刻','13:00',''],['早退','','17:00'],['途中参加','14:00','18:00']])assert.throws(()=>send(s,a,b),/練習時間（13:00〜17:00）の中/);assert.equal(H.length,len);
+assert.equal(send('遅刻','13:05','').a,'13:05');assert.equal(send('早退','','16:55').b,'16:55');assert.equal(send('遅刻','','').a,'');
+T[3]='昼';assert.equal(send('遅刻','20:00','').a,'20:00');T[3]=old;H.length=len;}
 // 最新の行だけを読む: 古い行の曲別JSONが壊れていても読み込める。下の行が最新
 {const H=tables.履歴,keep=H.slice();H.splice(1,0,[d.my,id,'欠席','','','','{壊れた','','old','']);assert.equal(loadData(key).answers[d.my+'/'+id].s,'出席');
 H.push([d.my,id,'遅刻','14:00','','','{}','','new','']);assert.equal(loadData(key).answers[d.my+'/'+id].s,'遅刻');assert.equal(loadData(key).answers[d.my+'/'+id].v,'new');
@@ -218,6 +224,11 @@ change(1,'途中参加');assert($('edit1').innerHTML.includes('>遅刻かつ早�
 const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('リューヴィット：交響曲'));
 change(1,'遅刻');edit(1).a='14:00';save();switchTo('all');assert(overview().includes('合奏 B'));assert.equal(selected,'e1');assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert.equal($('count').textContent,'未回答 0 / 3件');assert.equal($('done').style.width,'100%');assert.equal(result(mine(D.events[1]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(4,0,'欠席');assert.equal(edit(4).c['序曲'],'欠席');override(4,0,'');assert(!edit(4).c['序曲']);
 override(4,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(overview().includes('代奏 1人'));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[4]),song,null),'代奏');switchTo('mine');override(4,1,'降り番');save();assert(!ans(me,D.events[4]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
+// 到着・退出は練習時間の中だけを5分刻みで選ぶ。時間が決まっていなければ自由入力
+{const e=D.events[1],keep=e.time,pickT=()=>controls(1);change(1,'途中参加');let h=pickT();assert(!h.includes('type="time"'));assert(h.includes('<option value="13:05">'));assert(h.includes('<option value="16:55">'));for(const t of ['12:55','13:00','17:00'])assert(!h.includes('value="'+t+'"'));assert.equal(h.split('時刻未定</option>').length,3);
+edit(1).a='12:30';h=pickT();assert(h.includes('<option value="12:30" selected>12:30（練習時間外）'));const before=dirty.size;save();assert.equal(dirty.size,before);assert($('msg').textContent.includes('の時刻が練習時間外です'));
+edit(1).a='14:02';assert(pickT().includes('<option value="14:02" selected>14:02</option>'));
+for(const t of ['昼','']){e.time=t;assert.equal(span(e),null);assert.equal(pickT().split('type="time"').length,3);assert(!outside(e,'03:00'))}e.time=keep;dirty.clear();}
 // 全体の出欠: 練習のカード → セクション → 曲目の順。練習日とパートのプルダウンはない
 layer='';switchTo('all');{const h=$('app').innerHTML,i=['id="pager"','class="layers"','<label>曲目'].map(x=>h.indexOf(x));assert(i.every((x,k)=>x>=0&&(!k||x>i[k-1])));assert(!h.includes('練習日<select'));assert(!h.includes('<label>パート'));assert(h.includes('2 / 6件'));}
 song='序曲';filter='欠席';step(1);assert.equal(selected,'e2');assert.equal(song+filter,'');
