@@ -159,8 +159,13 @@
             border-color: transparent
         }
 
-        .active[data-s="欠席"] {
-            background: #4d4443
+        /* 回答の色。ボタン（選択中）とチップで同じ意味の色を使う。色だけに頼らず、必ず文字も出す */
+        .active[data-s="出席"] {
+            background: #1f7a4a
+        }
+
+        .active[data-s="未定"] {
+            background: #5d4a99
         }
 
         .active:is([data-s="早退"], [data-s="遅刻"], [data-s="途中参加"]) {
@@ -168,11 +173,53 @@
         }
 
         .tag {
+            display: inline-block;
             color: #9a1d17;
             background: #fbe9e7;
             border-radius: 6px;
             font-size: 13px;
             padding: 3px 8px
+        }
+
+        .chip {
+            display: inline-block;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 2px 8px;
+            color: #6e5754;
+            background: #efe9e8
+        }
+
+        .chip[data-s="出席"] {
+            color: #17603a;
+            background: #dff1e4
+        }
+
+        .chip:is([data-s="遅刻"], [data-s="早退"], [data-s="途中参加"], [data-s="一部参加"]) {
+            color: #7a4a00;
+            background: #fdebc8
+        }
+
+        .chip[data-s="欠席"] {
+            color: white;
+            background: #BC241D
+        }
+
+        .chip:is([data-s="未定"], [data-s="時刻未定"]) {
+            color: #4d3b86;
+            background: #e9e4f5
+        }
+
+        .chip[data-s="代奏"] {
+            color: #1d4f86;
+            background: #dceaf8
+        }
+
+        .chip[data-s="未回答"] {
+            background: white;
+            border: 1px dashed #a08a87
         }
 
         .warn {
@@ -214,6 +261,66 @@
 
         #save {
             padding: 10px 23px
+        }
+
+        #undo {
+            color: #6e5754;
+            font-weight: 500
+        }
+
+        #foot .row {
+            flex-wrap: nowrap
+        }
+
+        #msg {
+            flex: 1
+        }
+
+        nav button {
+            position: relative
+        }
+
+        #left {
+            position: absolute;
+            top: -8px;
+            right: -5px;
+            min-width: 22px;
+            border: 1px solid white;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: #BC241D;
+            color: white;
+            font-size: 12px;
+            line-height: 20px
+        }
+
+        /* 練習日のカード。左右端のボタンかスワイプで前後の練習に切り替える */
+        #pager {
+            display: grid;
+            grid-template-columns: 38px 1fr 38px;
+            padding: 0;
+            touch-action: pan-y pinch-zoom
+        }
+
+        #pager>div {
+            min-width: 0;
+            padding: 13px 4px
+        }
+
+        #pager .at {
+            margin-right: 8px
+        }
+
+        #pager>button {
+            padding: 0;
+            border: 0;
+            border-radius: 16px;
+            background: transparent;
+            color: #BC241D
+        }
+
+        #pager>button:disabled {
+            opacity: .2
         }
 
         pre {
@@ -338,9 +445,13 @@
             margin-right: 6px
         }
 
-        .plan summary .muted {
-            display: block;
+        .plan summary .row {
+            flex-wrap: nowrap;
             padding-left: 1.1em
+        }
+
+        .plan summary .chip {
+            flex: none
         }
 
         .plan>div {
@@ -466,12 +577,12 @@
             <div id="who"></div>
             <nav id="tabs" hidden><button data-v="plan" onclick="switchTo('plan')">練習予定</button><button data-v="all"
                     onclick="switchTo('all')">全体の出欠</button><button data-v="mine"
-                    onclick="switchTo('mine')">自分の出欠</button></nav>
+                    onclick="switchTo('mine')">自分の出欠<span id="left" hidden></span></button></nav>
         </section>
     </header>
     <main id="app">読み込み中…</main>
     <footer hidden id="foot">
-        <div class="row"><span id="msg" role="status"></span><button id="save" disabled onclick="save()">変更を保存</button>
+        <div class="row"><span id="msg" role="status"></span><button id="undo" hidden onclick="undo()">取り消す</button><button id="save" disabled onclick="save()">変更を保存</button>
         </div>
     </footer>
     <footer class="site">
@@ -488,7 +599,7 @@
         // 保存値「途中参加」は旧データとの互換のため変えず、表示だけを言い換える
         const label = s => s === '途中参加' ? '遅刻かつ早退' : s;
         const work = s => { const c = composers[songs.indexOf(s)]; return c ? c + '：' + s : s };
-        let D, key, me, view = 'plan', selected, part = '', song = '', filter = '', past = false, only = false, dirty = new Map(), busy = false;
+        let D, key, me, view = 'plan', selected, song = '', filter = '', past = false, only = false, dirty = new Map(), busy = false;
         const blank = () => ({ s: '', a: '', b: '', n: '', c: {}, v: '' });
         const ans = (m, e) => D.answers[m.id + '/' + e.id] || blank(), mine = e => dirty.get(e.id) || ans(me, e);
         const role = (m, s) => m.roles[songs.indexOf(s)] || '';
@@ -499,6 +610,11 @@
         const nameP = p => String(p || '').replace(/^\s*[0-9０-９]+\s*(?:[._．。、:：)）\-]\s*|\s+)/, '');
         const partOrder = p => { const i = (D.parts || []).indexOf(p); return i < 0 ? 1e9 : i };
         const join = a => a.join('');
+        // 回答のチップ。色は data-s の値で決まる
+        const chip = (s, extra) => '<span class="chip" data-s="' + esc(s) + '">' + esc(label(s) + (extra ? ' ' + extra : '')) + '</span>';
+        const order = ['出席', '代奏', '遅刻', '早退', '途中参加', '一部参加', '時刻未定', '未定', '欠席', '未回答'];
+        // セクションが対象に入っている練習か。練習の対象ではヴァイオリン・中低弦を「弦」と書く
+        const calls = (e, g) => !g || e.group.includes(['中低弦', 'ヴァイオリン'].includes(g) ? '弦' : g);
         // サーバーの eligible_ と同じ規則。セクションと打楽器除外はパートタブからサーバーが付ける
         function eligible_(m, e, x) {
             const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
@@ -510,11 +626,24 @@
             if (d.songs) songs.splice(0, songs.length, ...d.songs);
             composers.splice(0, composers.length, ...(d.composers || []));
             $('brand').textContent = d.label || 'DEMO';
-            D = d; me = D.people.find(m => m.id === D.my); selected = selected || D.events.find(e => e.d >= D.today)?.id || D.events.at(-1)?.id;
+            // 練習予定は自分のセクションから見せる。保存後の再表示では、選び直したセクションを保つ
+            const first = !D; D = d; me = D.people.find(m => m.id === D.my); if (first) planLayer = groups.includes(me.section) ? me.section : '';
             $('who').textContent = nameP(me.p) + '　' + me.n + (typeof google === 'undefined' ? '　｜ 体験版・架空データ' : ''); $('who').innerHTML += ' <button class="logout" onclick="logout()">ログアウト</button>'; render()
         }
-        function switchTo(v) { if (!D || busy) return; view = v; $('foot').hidden = view !== 'mine'; render(); window.scrollTo(0, 0) }
-        function status(t) { $('msg').textContent = t || (dirty.size ? dirty.size + '件の変更あり' : '変更なし'); $('save').disabled = !dirty.size || busy }
+        // 全体の出欠は、他のタブから開くたびに直近（今日以降で最も近い）の練習から見せる
+        function switchTo(v) { if (!D || busy) return; if (v === 'all' && view !== 'all') selected = undefined; view = v; $('foot').hidden = view !== 'mine'; render(); window.scrollTo(0, 0) }
+        function status(t) {
+            $('msg').textContent = t || (dirty.size ? dirty.size + '件の変更あり' : '変更なし'); $('save').disabled = !dirty.size || busy; $('undo').hidden = !dirty.size || busy;
+            const n = D ? unanswered().length : 0; $('left').hidden = !n; $('left').textContent = n; $('left').title = '未回答 ' + n + '件';
+            if (!D || view !== 'mine' || !$('count')) return;
+            const all = D.events.filter(e => e.d >= D.today && relevant(e)).length;
+            $('count').textContent = '未回答 ' + n + ' / ' + all + '件'; $('done').style.width = 100 * (1 - n / (all || 1)) + '%'
+        }
+        // 保存前の変更だけを捨てて、最後に保存した回答に戻す
+        function undo() {
+            if (busy || !dirty.size || !confirm('保存していない ' + dirty.size + ' 件の変更を取り消しますか？')) return;
+            dirty.clear(); render(); status('変更を取り消しました')
+        }
         function render() {
             document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.v === view ? 'on' : '');
             $('app').innerHTML = view === 'plan' ? calendar() : view === 'all' ? overview() : personal(); status()
@@ -528,6 +657,12 @@
             return phaseTag(e) + '<div class="row"><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b></div><h2>' + esc(e.time || '時間未定') + '</h2><p>' + esc(e.place || '会場未定') + ' ' + access(e) + '</p>' + info(e, false)
         }
         function relevant(e) { return eligible_(me, e, ans(me, e)) }
+        const unanswered = () => D.events.filter(e => e.d >= D.today && relevant(e) && !allOff(me, e, mine(e)) && !mine(e).s);
+        // 練習予定の行に出す自分の回答。対象外の練習には出さない
+        function myChip(e) {
+            if (!relevant(e)) return '';
+            const x = mine(e); return chip(allOff(me, e, x) ? '降り番' : x.s || '未回答', dirty.has(e.id) ? '（未保存）' : '')
+        }
         function off(m, s) { return role(m, s) === '降り番' || (!role(m, s) && m.roles.some(Boolean)) }
         function sub(m, e, s) { return e.phase === '詳細確定' && off(m, s) && ans(m, e).c[s] === '代奏' }
         function allOff(m, e, x) { return e.phase === '詳細確定' && e.slots.length && e.slots.every(([s]) => off(m, s) && x.c[s] !== '代奏') }
@@ -543,8 +678,8 @@
             return '<label>' + name + '　' + (down ? '本来は降り番' : esc(me.roles[j])) + '<select onchange="override(' + i + ',' + j + ',this.value)">' + values + '</select></label>'
         }
         function personal() {
-            const list = D.events.filter(relevant), up = list.filter(e => e.d >= D.today), left = up.filter(e => !allOff(me, e, mine(e)) && !mine(e).s);
-            return '<div class="row"><h2>今後の予定</h2><b>未回答 ' + left.length + ' / ' + up.length + '件</b></div><div class="bar"><div style="width:' + 100 * (1 - left.length / (up.length || 1)) + '%"></div></div><div class="row"><label><input type="checkbox" ' + (only ? 'checked' : '') + ' onchange="only=this.checked;render()"> 未回答のみ</label><button onclick="bulk()">未回答を一括で出席</button></div>' +
+            const list = D.events.filter(relevant), up = list.filter(e => e.d >= D.today), left = unanswered();
+            return '<div class="row"><h2>今後の予定</h2><b id="count"></b></div><div class="bar"><div id="done"></div></div><div class="row"><label><input type="checkbox" ' + (only ? 'checked' : '') + ' onchange="only=this.checked;render()"> 未回答のみ</label><button onclick="bulk()">未回答を一括で出席</button></div>' +
                 join(up.filter(e => !only || left.includes(e) || dirty.has(e.id)).map(card)) +
                 '<button onclick="past=!past;render()">' + (past ? '閉じる' : '過去の予定を表示') + ' ・ ' + (list.length - up.length) + '件</button>' + (past ? join(list.filter(e => e.d < D.today).reverse().map(card)) : '')
         }
@@ -564,11 +699,11 @@
         function override(i, j, v) {
             const c = edit(i).c; if (!v || v === '降り番') delete c[songs[j]]; else c[songs[j]] = v;
 
-            const e = D.events[i]; if (!edit(i).s && !Object.keys(edit(i).c).length && !ans(me, e).s) { dirty.delete(e.id); status() }
-            $('edit' + i).innerHTML = controls(i)
+            const e = D.events[i]; if (!edit(i).s && !Object.keys(edit(i).c).length && !ans(me, e).s) { dirty.delete(e.id) }
+            $('edit' + i).innerHTML = controls(i); status()
         }
-        function change(i, s) { const x = edit(i); x.s = s; if (!['遅刻', '途中参加'].includes(s)) x.a = ''; if (!['早退', '途中参加'].includes(s)) x.b = ''; $('edit' + i).innerHTML = controls(i) }
-        function bulk() { D.events.forEach((e, i) => { if (relevant(e) && e.d >= D.today && !allOff(me, e, mine(e)) && !mine(e).s) edit(i).s = '出席' }); render() }
+        function change(i, s) { const x = edit(i); x.s = s; if (!['遅刻', '途中参加'].includes(s)) x.a = ''; if (!['早退', '途中参加'].includes(s)) x.b = ''; $('edit' + i).innerHTML = controls(i); status() }
+        function bulk() { unanswered().forEach(e => edit(D.events.indexOf(e)).s = '出席'); render() }
         function result(x, s, slot) {
             if (s && x.c[s]) return x.c[s];
             if (!slot || !['遅刻', '早退', '途中参加'].includes(x.s)) return x.s || '未回答';
@@ -577,24 +712,49 @@
             if (x.s !== '早退' && !x.a || x.s !== '遅刻' && !x.b) return '時刻未定';
             return x.a && x.a > start || x.b && x.b < end ? '一部参加' : '出席'
         }
+        // 表示する練習。選んでいた練習がセクションの対象外なら、その日以降で最も近い対象の練習に移る
+        function current(days) {
+            const from = D.events.find(e => e.id === selected)?.d || D.today, e = days.find(e => e.id === selected) || days.find(e => e.d >= from) || days.at(-1);
+            if (e && e.id !== selected) go(e.id);
+            return e
+        }
+        function go(id) { selected = id; song = filter = '' }
+        function step(n) {
+            const days = D.events.filter(e => calls(e, layer)), next = days[days.indexOf(current(days)) + n];
+            if (!next) return;
+            go(next.id); render(); return true
+        }
+        // 縦のスクロールと取り違えないよう、横に大きく動いたときだけ切り替える
+        let touch;
+        document.addEventListener('touchstart', e => { const t = e.touches[0]; touch = e.touches.length === 1 && e.target.closest('#pager') ? [t.clientX, t.clientY] : null }, { passive: true });
+        document.addEventListener('touchend', e => {
+            if (!touch) return;
+            const t = e.changedTouches[0], x = t.clientX - touch[0], y = t.clientY - touch[1]; touch = null;
+            if (Math.abs(x) > 50 && Math.abs(x) > 2 * Math.abs(y)) step(x < 0 ? 1 : -1)
+        });
+        document.addEventListener('touchcancel', () => touch = null);
         function overview() {
-            const e = D.events.find(e => e.id === selected); if (!e) return '予定なし';
+            const days = D.events.filter(e => calls(e, layer)), e = current(days);
+            if (!e) return layers(false) + '<p>該当する練習はありません</p>';
+            const at = days.indexOf(e);
             const all = D.people.filter(m => (!layer || m.section === layer) && eligible_(m, e, ans(m, e))), parts = [...new Set(all.map(m => m.p))].sort((a, b) => partOrder(a) - partOrder(b));
-            const chosen = all.filter(m => !part || m.p === part), slots = e.slots.filter(r => r[0] === song);
-            const inactive = chosen.filter(m => song ? off(m, song) && !sub(m, e, song) : allOff(m, e, ans(m, e)));
-            const list = chosen.filter(m => song ? takes(m, song) || sub(m, e, song) : !inactive.includes(m)), stats = slot => {
+            const slots = e.slots.filter(r => r[0] === song);
+            const inactive = all.filter(m => song ? off(m, song) && !sub(m, e, song) : allOff(m, e, ans(m, e)));
+            const list = all.filter(m => song ? takes(m, song) || sub(m, e, song) : !inactive.includes(m)), stats = slot => {
                 const a = list.map(m => result(ans(m, e), e.phase === '詳細未定' ? '' : song, slot));
-                return '<div class="stats">' + join([...new Set(a)].map(s => '<span class="tag">' + esc(label(s)) + ' ' + a.filter(t => s === t).length + '</span>')) + '</div>'
+                return '<div class="stats">' + join([...new Set(a)].sort((s, t) => order.indexOf(s) - order.indexOf(t)).map(s => chip(s, a.filter(t => s === t).length))) + '</div>'
             };
-            return '<label>練習日<select onchange="selected=this.value;part=song=filter=\'\';render()">' + join(D.events.map(t => '<option value="' + esc(t.id) + '" ' + (selected === t.id ? 'selected' : '') + '>' + day(t) + ' ' + esc(t.title) + '</option>')) + '</select></label><article>' + heading(e) + '</article>' + layers(false) + '<div class="row"><label>パート<select onchange="part=this.value;render()"><option value="">全パート</option>' + join(parts.map(p => '<option value="' + esc(p) + '" ' + (part === p ? 'selected' : '') + '>' + esc(nameP(p)) + '</option>')) + '</select></label><label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>' + join((e.phase === '詳細未定' ? songs : [...new Set(e.slots.map(r => r[0]))]).map(s => '<option value="' + esc(s) + '" ' + (song === s ? 'selected' : '') + '>' + esc(work(s)) + '</option>')) + '</select></label></div>' +
-                '<article><h2>対象 ' + list.length + '人</h2>' + (inactive.length ? '<details><summary>降り番 ' + inactive.length + '人（集計外）</summary>' + join(inactive.map(m => '<p>' + esc(nameP(m.p) + '　' + m.n) + '</p>')) + '</details>' : '') + stats(null) + (song ? '<small>乗り番未設定 ' + chosen.filter(m => !role(m, song) && !off(m, song)).length + '人を除外。曲別指定を優先。</small>' + join(slots.map(r => '<b style="display:block">' + esc(r[1]) + ' – ' + esc(r[2]) + '</b>' + stats(r))) : '') +
+            const arrow = (id, n, name, d) => '<button id="' + id + '" aria-label="' + name + '"' + (days[at + n] ? '' : ' disabled') + ' onclick="step(' + n + ')&&$(this.id).focus()"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg></button>';
+            return layers(false) + '<article id="pager">' + arrow('prev', -1, '前の練習', 'M15 5l-7 7 7 7') + '<div><small class="at">' + (at + 1) + ' / ' + days.length + '件</small>' + heading(e) + '</div>' + arrow('next', 1, '次の練習', 'M9 5l7 7-7 7') + '</article>' +
+                '<label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>' + join((e.phase === '詳細未定' ? songs : [...new Set(e.slots.map(r => r[0]))]).map(s => '<option value="' + esc(s) + '" ' + (song === s ? 'selected' : '') + '>' + esc(work(s)) + '</option>')) + '</select></label>' +
+                '<article><h2>対象 ' + list.length + '人</h2>' + (inactive.length ? '<details><summary>降り番 ' + inactive.length + '人（集計外）</summary>' + join(inactive.map(m => '<p>' + esc(nameP(m.p) + '　' + m.n) + '</p>')) + '</details>' : '') + stats(null) + (song ? '<small>乗り番未設定 ' + all.filter(m => !role(m, song) && !off(m, song)).length + '人を除外。曲別指定を優先。</small>' + join(slots.map(r => '<b style="display:block">' + esc(r[1]) + ' – ' + esc(r[2]) + '</b>' + stats(r))) : '') +
                 '<select aria-label="絞り込み" onchange="filter=this.value;render()"><option value="">全員を表示</option>' + options(['未回答', '欠席', '期限後', '代奏', '代奏確認'], filter) + '</select></article>' +
                 (!song && filter === '代奏確認' ? '<p>曲目を選ぶと、乗り番のある欠席・一部参加・時刻未定の人を抽出します。</p>' : '') +
                 join(parts.map(p => {
                     const group = list.filter(m => m.p === p), rows = group.map(m => {
                         const x = ans(m, e), s = result(x, song, null), times = slots.map(r => result(x, song, r)), need = song && (times.length ? times : [s]).some(t => ['欠席', '一部参加', '時刻未定', '遅刻', '早退', '途中参加'].includes(t));
                         if (filter && !(filter === '代奏' ? (song ? s === '代奏' : Object.values(x.c).includes('代奏')) : filter === '代奏確認' ? need : filter === '期限後' ? x.late : s === filter)) return '';
-                        return '<div class="person"><div class="row"><b>' + esc(m.n) + '</b><span class="tag">' + esc(label(s)) + ' ' + esc(x.a || '') + (x.b ? ' → ' + esc(x.b) : '') + '</span></div><small>' + esc(song ? (sub(m, e, song) ? '代奏' : role(m, song)) : songs.map((t, j) => e.slots.some(r => r[0] === t) ? t + ' ' + course(m, e, t, x) : m.roles[j] ? t + ' ' + m.roles[j] : '').filter(Boolean).join(' ／ ')) + '</small> ' + (x.late ? '<small class="warn">期限後</small>' : '') + join(times.map((t, j) => '<div>' + esc(slots[j][1]) + '　' + t + '</div>')) + '</div>'
+                        return '<div class="person"><div class="row"><b>' + esc(m.n) + '</b>' + chip(s, (x.a || '') + (x.b ? ' → ' + x.b : '')) + '</div><small>' + esc(song ? (sub(m, e, song) ? '代奏' : role(m, song)) : songs.map((t, j) => e.slots.some(r => r[0] === t) ? t + ' ' + course(m, e, t, x) : m.roles[j] ? t + ' ' + m.roles[j] : '').filter(Boolean).join(' ／ ')) + '</small> ' + (x.late ? '<small class="warn">期限後</small>' : '') + join(times.map((t, j) => '<div>' + esc(slots[j][1]) + '　' + chip(t) + '</div>')) + '</div>'
                     });
                     return rows.some(Boolean) ? '<article><h2>' + esc(nameP(p)) + '　' + group.filter(m => result(ans(m, e), song, null) === '出席').length + ' / ' + group.length + '人 出席' + (song ? ' ・ 代奏 ' + group.filter(m => sub(m, e, song)).length + '人' : '') + '</h2>' + join(rows) + '</article>' : ''
                 }))
@@ -618,13 +778,13 @@
         // （GASのWebアプリでは ページの再読み込みは内側の枠だけを読み直すため、真っ白になる）
         function logout() {
             if (dirty.size && !confirm('保存していない変更があります。破棄してログアウトしますか？')) return;
-            D = me = key = selected = undefined; view = 'plan'; part = song = filter = layer = planLayer = ''; past = only = busy = false; dirty = new Map();
+            D = me = key = selected = undefined; view = 'plan'; song = filter = layer = planLayer = ''; past = only = busy = false; dirty = new Map();
             $('tabs').hidden = $('foot').hidden = true; $('who').innerHTML = ''; $('brand').textContent = '';
             login(); window.scrollTo(0, 0);
         }
         function login() {
             if (trial) $('brand').textContent = 'DEMO';
-            $('app').innerHTML = '<article><h2>団員ログイン</h2><form onsubmit="enter();return false"><label for="pw">共通パスワード</label><div class="pw"><input type="password" autocomplete="current-password" required id="pw"><button type="button" id="eye" aria-label="パスワードを表示" aria-pressed="false" onclick="peek()">' + eye(false) + '</button></div><button class="active">氏名選択へ</button></form>' + (trial ? '<p>体験版のパスワードは <b>cue</b> です。<br>架空データを使い、再読み込みで初期化します。</p>' : '') + '<p id="err" role="alert" class="warn"></p></article>';
+            $('app').innerHTML = '<article><h2>団員ログイン</h2><form onsubmit="enter();return false"><label for="pw">共通パスワード</label><div class="pw"><input type="password" autocomplete="current-password" required id="pw"><button type="button" id="eye" aria-label="パスワードを表示" aria-pressed="false" onclick="peek()">' + eye(false) + '</button></div><button class="active" id="go">氏名選択へ</button></form>' + (trial ? '<p>体験版のパスワードは <b>cue</b> です。<br>架空データを使い、再読み込みで初期化します。</p>' : '') + '<p id="err" role="alert" class="warn"></p></article>';
         }
         // 目のマーク。押すと入力中のパスワードを表示し、もう一度押すと隠す
         function eye(open) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (open ? '' : '<path d="M4 4l16 16"/>') + '</svg>' }
@@ -635,27 +795,31 @@
             if (!m || /共通パスワード/.test(m)) return '共通パスワードを確認してください';
             return '読み込めませんでした: ' + m + '（運営にお知らせください）';
         }
+        // 通信中はボタンの文字を変え、画面全体を操作できなくして二度押しを防ぐ
+        function wait(text) { const b = $('go'), old = b.textContent; busy = true; $('err').textContent = ''; $('app').inert = true; b.disabled = true; b.textContent = text; return () => { busy = false; $('app').inert = false; b.disabled = false; b.textContent = old } }
         function enter() {
+            if (busy) return;
             key = { pass: $('pw').value };
             const next = a => { names = a; pick('') };
             if (trial) { if (key.pass !== 'cue') $('err').textContent = 'パスワードが違います'; else { sampleData = demo(); next(sampleData.people) } }
-            else google.script.run.withSuccessHandler(next).withFailureHandler(e => { $('err').textContent = loginError(e) }).roster(key.pass)
+            else { const end = wait('確認しています…'); google.script.run.withSuccessHandler(a => { end(); next(a) }).withFailureHandler(e => { end(); $('err').textContent = loginError(e) }).roster(key.pass) }
         }
         function pick(group) {
-            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '">' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label><button class="active" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
+            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '">' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label><button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
         }
         function start() {
+            if (busy) return;
             key.id = $('member').value; if (!key.id) { $('err').textContent = '氏名を選択してください'; return }
             if (trial) ready({ ...sampleData, my: key.id });
-            else google.script.run.withSuccessHandler(ready).withFailureHandler(e => $('err').textContent = e.message).loadData(key)
+            else { const end = wait('出欠表を読み込んでいます…'); google.script.run.withSuccessHandler(d => { end(); ready(d) }).withFailureHandler(e => { end(); $('err').textContent = e.message }).loadData(key) }
         }
         function layers(plan) {
-            return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;part=String();render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
+            return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
         }
         function calendar() {
-            const a = D.events.filter(e => !planLayer || e.group.includes(['中低弦', 'ヴァイオリン'].includes(planLayer) ? '弦' : planLayer));
+            const a = D.events.filter(e => calls(e, planLayer));
             // 1件1行の一覧。詳細は各行を開いたときだけ表示する
-            const row = e => '<details class="plan"><summary><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b>' + phaseTag(e) + '<span class="muted">' + esc(e.time || '時間未定') + '　' + esc(e.place || '会場未定') + '</span></summary><div>' + (access(e) ? '<p>' + access(e) + '</p>' : '') + info(e, true) + '</div></details>';
+            const row = e => '<details class="plan"><summary><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b>' + phaseTag(e) + '<span class="row"><span class="muted">' + esc(e.time || '時間未定') + '　' + esc(e.place || '会場未定') + '</span>' + myChip(e) + '</span></summary><div>' + (access(e) ? '<p>' + access(e) + '</p>' : '') + info(e, true) + '</div></details>';
             const cards = list => { let m = ''; return join(list.map(e => { const h = e.d.slice(0, 7) !== m ? '<h3 class="month">' + (m = e.d.slice(0, 7)).replace('-', '年').replace(/年0?/, '年') + '月</h3>' : ''; return h + row(e) })) || '<p>該当する練習はありません</p>' };
             // 見出しの右に置く小さなボタン。アイコンは画面内に描く（外部画像・Googleのロゴは使わない）
             const icon = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
