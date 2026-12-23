@@ -178,7 +178,7 @@ assert(!html.includes('location.reload'));
 // キャッチコピーはヘッダーのロゴの下、「練習出欠」の上
 assert(/<img\s+id="logo"[^>]*><p class="tagline">すべての奏者に出番の合図を。<\/p><small id="brand"><\/small>\s*<h1>練習出欠<\/h1>/.test(html));
 assert(/#app \.pw #eye\s*\{\s*position:\s*absolute;\s*right:\s*2px/.test(html));
-assert.deepEqual([...nav.matchAll(/>([^<>]+)<\/button>/g)].map(m=>m[1]),['練習予定','全体の出欠','自分の出欠']);
+assert.deepEqual([...nav.matchAll(/>([^<>]+)(?:<span id="left" hidden><\/span>)?<\/button>/g)].map(m=>m[1]),['練習予定','全体の出欠','自分の出欠']);
 // ロゴはヘッダーに埋め込み、外部ファイルや外部URLを参照しない（node scripts/embed-logo.cjs で生成）
 for(const page of [html,fs.readFileSync('src/Admin.html','utf8')]){
  assert(/<header>[^]*?<img\s+id="logo"\s+alt="PartiCuera"\s+src="data:image\/png;base64,[A-Za-z0-9+/=]{1000,}"/.test(page));
@@ -188,7 +188,7 @@ for(const page of [html,fs.readFileSync('src/Admin.html','utf8')]){
  assert.deepEqual([...page.matchAll(/\shref="(https?:[^"]*)"/g)].map(m=>m[1]),['https://github.com/kieastyr/particuera']);
  assert(/<footer[^>]*>[^]*Powered by <a\s+href="https:\/\/github\.com\/kieastyr\/particuera"\s+target="_blank"\s+rel="noopener noreferrer">PartiCuera<\/a>[^]*オーケストラの予定を一枚の総譜に。[^]*© 2026 Kai Kudo/.test(page));
 }
-const elements={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={},querySelectorAll:()=>[]}};
+const elements={},touchOn={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={focus(){},style:{}},querySelectorAll:()=>[],addEventListener:(t,f)=>touchOn[t]=f},touchOn};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
 // パスワード欄の目のマーク: 送信せずに表示・非表示を切り替える
 assert($('app').innerHTML.includes('<button type="button" id="eye" aria-label="パスワードを表示" aria-pressed="false" onclick="peek()">'));
@@ -198,6 +198,13 @@ peek();assert.equal($('pw').type,'password');assert.equal(at['aria-pressed'],'fa
 assert.equal(loginError({message:'Error: 共通パスワードを確認してください'}),'共通パスワードを確認してください');assert.equal(loginError(undefined),'共通パスワードを確認してください');
 assert.equal(loginError({message:'Exception: パートタブがありません'}),'読み込めませんでした: パートタブがありません（運営にお知らせください）');
 $('pw').value='cue';enter();$('member').value='p0';start();
+// 練習予定は自分のセクションが選ばれた状態で開く。弦の団員には分奏2件（木管・金管）を出さない
+assert.equal(planLayer,'中低弦');assert.equal(($('app').innerHTML.match(/<details class="plan">/g)||[]).length,4);
+// 自分の回答のチップと、未回答の件数（未保存の変更も反映する）
+assert($('app').innerHTML.includes('data-s="未回答">未回答</span></span></summary>'));assert.equal($('left').textContent,3);assert(!$('left').hidden);assert($('undo').hidden);
+change(1,'欠席');assert.equal($('left').textContent,2);assert(!$('undo').hidden);assert(calendar().includes('data-s="欠席">欠席 （未保存）</span>'));
+globalThis.confirm=()=>false;undo();assert.equal(dirty.size,1);globalThis.confirm=()=>true;undo();assert.equal(dirty.size,0);assert.equal(mine(D.events[1]).s,'');assert.equal($('left').textContent,3);assert($('undo').hidden);assert.equal($('msg').textContent,'変更を取り消しました');
+planLayer='';render();assert.equal(($('app').innerHTML.match(/data-s="未回答"/g)||[]).length,4);// 対象外の分奏2件にはチップを出さない
 const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,6);assert(!/class="plan" open/.test(plan));assert(plan.includes('2027年1月'));assert(plan.includes('ゼッテルティーニ：序曲'));assert(plan.includes('体験版では無効'));
 D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().includes('href="https://calendar.google.com/calendar/u/0?cid=x"'));assert(calendar().startsWith('<div class="planhead"><h2>練習予定</h2><a class="cal"'));assert(calendar().includes('<svg'));
 assert($('who').innerHTML.includes('<button class="logout" onclick="logout()">ログアウト</button>'));D.calendar='';
@@ -209,11 +216,35 @@ assert(h.includes('>同名 太郎（フルート）</option>'));assert(h.include
 pick('木管');assert(!$('app').innerHTML.includes('青山'));assert($('app').innerHTML.includes('波多野'));
 change(1,'途中参加');assert($('edit1').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit1').innerHTML.includes('>途中参加<'));dirty.clear();
 const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('リューヴィット：交響曲'));
-change(1,'遅刻');edit(1).a='14:00';save();switchTo('all');selected='e1';assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert(personal().includes('未回答 0'));assert.equal(result(mine(D.events[1]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(4,0,'欠席');assert.equal(edit(4).c['序曲'],'欠席');override(4,0,'');assert(!edit(4).c['序曲']);
-override(4,1,'代奏');save();selected='e4';layer='';song='組曲';switchTo('all');assert(overview().includes('代奏 1人'));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[4]),song,null),'代奏');switchTo('mine');override(4,1,'降り番');save();assert(!ans(me,D.events[4]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));// ログアウトは再読み込みせず、状態を消してログイン画面に戻る。未保存の変更があれば確認する
+change(1,'遅刻');edit(1).a='14:00';save();switchTo('all');assert(overview().includes('合奏 B'));assert.equal(selected,'e1');assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert.equal($('count').textContent,'未回答 0 / 3件');assert.equal($('done').style.width,'100%');assert.equal(result(mine(D.events[1]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(4,0,'欠席');assert.equal(edit(4).c['序曲'],'欠席');override(4,0,'');assert(!edit(4).c['序曲']);
+override(4,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(overview().includes('代奏 1人'));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[4]),song,null),'代奏');switchTo('mine');override(4,1,'降り番');save();assert(!ans(me,D.events[4]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
+// 全体の出欠: 練習のカード → セクション → 曲目の順。練習日とパートのプルダウンはない
+layer='';switchTo('all');{const h=$('app').innerHTML,i=['id="pager"','class="layers"','<label>曲目'].map(x=>h.indexOf(x));assert(i.every((x,k)=>x>=0&&(!k||x>i[k-1])));assert(!h.includes('練習日<select'));assert(!h.includes('<label>パート'));assert(h.includes('2 / 6件'));}
+song='序曲';filter='欠席';step(1);assert.equal(selected,'e2');assert.equal(song+filter,'');
+go('e0');step(-1);assert.equal(selected,'e0');assert(/id="prev"[^>]* disabled/.test(overview()));go('e5');step(1);assert.equal(selected,'e5');assert(/id="next"[^>]* disabled/.test(overview()));
+// 開くたびに直近の練習から。同じタブを押し直しただけなら動かさない。今日以降がなければ最後の練習
+go('e5');switchTo('all');assert.equal(selected,'e5');switchTo('plan');switchTo('all');assert.equal(selected,'e1');
+layer='金管';switchTo('plan');switchTo('all');assert.equal(selected,'e1');layer='';{const t=D.today;D.today='2027-01-17';switchTo('plan');switchTo('all');assert.equal(selected,'e2');D.today='2028-01-01';switchTo('plan');switchTo('all');assert.equal(selected,'e5');D.today=t;}
+// 選んでいた練習が対象外のセクションに切り替えたら、その日以降の対象の練習に移る。前後の移動も対象の練習だけ
+go('e2');layer='金管';assert(overview().includes('金管分奏'));assert.equal(selected,'e3');step(-1);assert.equal(selected,'e1');step(1);assert.equal(selected,'e3');
+{const ev=D.events;D.events=ev.filter(e=>e.id==='e2');assert(overview().includes('該当する練習はありません'));D.events=ev;}
+// スワイプ: 横に大きく動いたときだけ。縦スクロール・カードの外・小さな動きでは切り替えない
+layer='';const swipe=(x,y,on=true)=>{touchOn.touchstart({touches:[{clientX:200,clientY:200}],target:{closest:()=>on}});touchOn.touchend({changedTouches:[{clientX:200+x,clientY:200+y}]})};
+go('e1');swipe(-80,10);assert.equal(selected,'e2');swipe(80,10);assert.equal(selected,'e1');swipe(-80,60);swipe(-30,0);swipe(-80,0,false);assert.equal(selected,'e1');
+// チップは回答ごとの色（data-s）で、決まった順に並ぶ
+{const h=overview().split('<div class="stats">')[1].split('</div>')[0],k=[...h.matchAll(/data-s="([^"]+)"/g)].map(m=>m[1]);assert(k.length>2);assert.deepEqual(k,k.slice().sort((a,b)=>order.indexOf(a)-order.indexOf(b)));}
+// ログアウトは再読み込みせず、状態を消してログイン画面に戻る。未保存の変更があれば確認する
 change(1,'欠席');globalThis.confirm=()=>false;logout();assert(D);globalThis.confirm=()=>true;logout();
 assert.equal(D,undefined);assert.equal(key,undefined);assert($('tabs').hidden);assert($('foot').hidden);assert.equal($('who').innerHTML,'');assert($('app').innerHTML.includes('団員ログイン'));assert(!$('app').innerHTML.includes('出番の合図'));assert.equal(dirty.size,0);
 $('pw').value='cue';enter();$('member').value='p1';start();assert.equal(me.id,'p1');assert.equal(view,'plan');
+// 本番の経路: 通信中は二度押しを受け付けず、失敗したら元に戻して再試行できる
+{const calls=[];let ok,ng;const run={withSuccessHandler(f){ok=f;return run},withFailureHandler(f){ng=f;return run},roster:p=>calls.push('roster'),loadData:k=>calls.push('load')};
+const src=[wait,enter,start].join(';').split('trial').join('false');
+const go2=$('go');go2.textContent='氏名選択へ';globalThis.google={script:{run}};const saved=sampleData,f=eval('(()=>{'+src+';return {enter,start}})()');
+$('pw').value='x';f.enter();f.enter();assert.equal(calls.length,1);assert(go2.disabled);assert.equal(go2.textContent,'確認しています…');assert($('app').inert);
+ng({message:'Error: 共通パスワードを確認してください'});assert(!go2.disabled);assert(!$('app').inert);assert.equal(go2.textContent,'氏名選択へ');assert.equal($('err').textContent,'共通パスワードを確認してください');
+f.enter();assert.equal(calls.length,2);assert.equal($('err').textContent,'');ok(saved.people);assert($('app').innerHTML.includes('ご自分の名前を選択'));
+$('member').value='p1';f.start();f.start();assert.equal(calls.filter(x=>x==='load').length,1);ok({...saved,my:'p1'});assert(!busy);assert.equal(me.id,'p1');delete globalThis.google;}
 console.log('UI logic OK')
 `,ui)
 // 運営用サイドバー（単体表示の体験版）
