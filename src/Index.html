@@ -687,11 +687,27 @@
             const x = mine(e), i = D.events.indexOf(e);
             return '<article id="card' + i + '">' + heading(e) + '<div id="edit' + i + '">' + controls(i) + '</div></article>'
         }
+        // 練習の「時間」から開始・終了を読む（サーバーの span_ と同じ規則）。読み取れなければ null
+        function span(e) {
+            const t = String(e.time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
+            return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null
+        }
+        const outside = (e, t) => { const r = span(e); return !!(r && t) && (t <= r[0] || t >= r[1]) };
+        // 到着・退出の入力欄。練習時間が決まっていれば、その間の 00・15・30・45 分から選ぶ（13:50 開始なら 14:00 から）。決まっていなければ自由に入れる
+        function clock(e, i, k, val) {
+            const r = span(e), on = ' oninput="edit(' + i + ').' + k + '=this.value"';
+            if (!r) return '<input type="time" value="' + esc(val) + '"' + on + '>';
+            const min = t => t.slice(0, 2) * 60 + +t.slice(3), list = [];
+            for (let m = (Math.floor(min(r[0]) / 15) + 1) * 15; m < min(r[1]); m += 15) list.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+            // 以前の回答が選択肢にない場合（練習時間の変更など）も、黙って消さずに残して見せる
+            if (val && !list.includes(val)) list.push(val), list.sort();
+            return '<select' + on + '><option value="">時刻未定</option>' + join(list.map(t => '<option value="' + t + '"' + (t === val ? ' selected' : '') + '>' + t + (outside(e, t) ? '（練習時間外）' : '') + '</option>')) + '</select>'
+        }
         function controls(i) {
             const e = D.events[i], x = mine(e);
             return '<div class="opts">' + join(states.map(s => '<button data-s="' + s + '" class="' + (x.s === s ? 'active' : '') + '" aria-pressed="' + (x.s === s) + '" onclick="change(' + i + ',this.dataset.s)">' + label(s) + '</button>')) + '</div>' +
                 (allOff(me, e, x) ? '<p class="tag">全曲降り番 ・ 回答不要</p>' : !x.s ? '<small>未回答</small>' : '') + (x.late ? '<small class="warn"> 期限後変更</small>' : '') +
-                '<div class="row">' + join(['到着', '退出'].map((l, j) => [j ? '早退' : '遅刻', '途中参加'].includes(x.s) ? '<label>' + l + '予定<input type="time" value="' + esc(j ? x.b : x.a) + '" oninput="edit(' + i + ').' + (j ? 'b' : 'a') + '=this.value"></label>' : '')) + '</div>' +
+                '<div class="row">' + join(['到着', '退出'].map((l, j) => [j ? '早退' : '遅刻', '途中参加'].includes(x.s) ? '<label>' + l + '予定' + clock(e, i, j ? 'b' : 'a', j ? x.b : x.a) + '</label>' : '')) + '</div>' +
                 (e.phase === '詳細確定' ? '<details open><summary>乗り番・曲別出欠</summary><small>代奏はその曲への参加を示します。全体の出欠も選んでください。</small>' +
                     join(songs.map((s, j) => e.slots.some(r => r[0] === s) ? choice(i, s, j, x) : '')) + '</details>' : '<small>今は参加できる時間をお知らせください。</small>')
         }
@@ -763,6 +779,8 @@
         function save() {
             if (busy) return;
             if (Array.from(dirty.values()).some(x => !x.s)) return status('練習全体の出欠も選んでください');
+            const bad = D.events.find(e => dirty.has(e.id) && [dirty.get(e.id).a, dirty.get(e.id).b].some(t => outside(e, t)));
+            if (bad) return status(day(bad) + 'の時刻が練習時間外です');
             if (!confirm(nameP(me.p) + '　' + me.n + ' さんの出欠を ' + dirty.size + ' 件保存しますか？')) return;
             const batch = Array.from(dirty, ([id, x]) => { const e = D.events.find(t => t.id === id); return { ...x, id, revision: JSON.stringify([e.d, e.time, e.phase, e.slots, me.roles]) } });
             if (batch.some(x => !x.s || x.a && x.b && x.a >= x.b)) return status('出欠と到着・退出時刻を確認してください');

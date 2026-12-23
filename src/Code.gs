@@ -317,6 +317,12 @@ function eligible_(m, e, x) {
     const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
     return !!g && e.group.includes(g) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
 }
+// 練習タブの「時間」から開始・終了を読む（例 13:00-17:00）。読み取れない書き方（「昼」・空欄など）は null
+// 団員画面 Index.html の span と同じ規則
+function span_(time) {
+    const t = String(time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
+    return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null;
+}
 function saveData(key, batch) {
     return locked_(() => {
         const D = state_(key), m = D.people.find(p => p.id === D.my), seen = new Set();
@@ -330,6 +336,8 @@ function saveData(key, batch) {
             if (!['遅刻', '途中参加'].includes(s)) a = '';
             if (!['早退', '途中参加'].includes(s)) b = '';
             if (a && !valid(a) || b && !valid(b) || a && b && a >= b) throw Error('時刻を確認');
+            const range = span_(e.time);
+            if (range && [a, b].some(t => t && (t <= range[0] || t >= range[1]))) throw Error('到着・退出時刻は練習時間（' + range.join('〜') + '）の中から選んでください');
             const clean = {};
             for (const song of Object.keys(c)) {
                 const i = songs_.indexOf(song);
