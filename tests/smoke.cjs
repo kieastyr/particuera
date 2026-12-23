@@ -229,7 +229,7 @@ globalThis.confirm=()=>false;undo();assert.equal(dirty.size,1);globalThis.confir
 bulk();assert(!dirty.has('e0'));assert.equal(dirty.size,3);dirty.clear();past=true;assert(personal().includes('id="edit'+i+'"'));change(i,'出席');assert(dirty.has('e0'));assert.equal($('left').textContent,3);dirty.clear();past=false;
 D.today=D.events[i].d;render();assert.equal($('left').textContent,4);D.today=t;D.answers['p0/e0']=old;switchTo('plan');}
 planLayer='';render();assert.equal(($('app').innerHTML.match(/data-s="未回答"/g)||[]).length,3);assert($('app').innerHTML.includes('data-s="降り番">降り番</span>'));// 対象外の分奏2件にはチップを出さない
-const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,9);assert(!/class="plan" open/.test(plan));assert(/<h3 class="month">\\d{4}年\\d{1,2}月</.test(plan));assert(plan.includes('ゼッテルティーニ：序曲'));assert(plan.includes('体験版では無効'));
+const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,9);assert(!/class="plan" open/.test(plan));assert(/<h3 class="month">\\d{4}年\\d{1,2}月</.test(plan));assert(plan.includes('シュルト：序曲'));assert(plan.includes('体験版では無効'));
 D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().includes('href="https://calendar.google.com/calendar/u/0?cid=x"'));assert(calendar().startsWith('<div class="planhead"><h2>練習予定</h2><a class="cal"'));assert(calendar().includes('<svg'));
 assert($('who').innerHTML.includes('<button class="logout" onclick="logout()">ログアウト</button>'));D.calendar='';
 switchTo('mine');assert(!$('foot').hidden);assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,4);
@@ -239,9 +239,9 @@ assert.equal(nameP('1. ヴァイオリン'),'ヴァイオリン');assert.equal(n
 assert(h.includes('>同名 太郎（フルート）</option>'));assert(h.includes('>同名 太郎（ヴァイオリン）</option>'));assert(h.includes('>単独 花子</option>'));names=keep;}
 pick('木管');assert(!$('app').innerHTML.includes('青山'));assert($('app').innerHTML.includes('波多野'));
 change(3,'途中参加');assert($('edit3').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit3').innerHTML.includes('>途中参加<'));dirty.clear();
-const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('リューヴィット：交響曲'));
+const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('ベーヴェン：交響曲'));
 change(3,'遅刻');edit(3).a='14:00';save();switchTo('all');assert(overview().includes('合奏 B'));assert.equal(selected,'e1');assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert.equal($('count').textContent,'未回答 0 / 4件');assert.equal($('done').style.width,'100%');assert.equal(result(mine(D.events[3]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(6,0,'欠席');assert.equal(edit(6).c['序曲'],'欠席');override(6,0,'');assert(!edit(6).c['序曲']);
-override(6,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(/コントラバス　\\d \\/ 2人 参加予定<span class="nowrap">（うち代奏 1人）/.test(overview()));assert(overview().includes('フルート　1 / 2人 参加予定<span class="nowrap">（うち代奏 1人）'));assert(!overview().includes('うち代奏 0人'));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[6]),song,null),'代奏');switchTo('mine');override(6,1,'降り番');save();assert(!ans(me,D.events[6]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
+override(6,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(/コントラバス　\\d \\/ 2人 参加予定<span class="nowrap">（うち代奏 1人）/.test(overview()));assert(overview().includes('フルート　1 / 2人 参加予定<span class="nowrap">（うち代奏 1人）'));assert(!overview().includes('うち代奏 0人'));assert(overview().includes('>ラムース：組曲<'));assert.equal(result(ans(me,D.events[6]),song,null),'代奏');switchTo('mine');override(6,1,'降り番');save();assert(!ans(me,D.events[6]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
 // 到着・退出は練習時間の中だけを15分単位で選ぶ。時間が決まっていなければ自由入力
 {const e=D.events[3],keep=e.time,pickT=()=>controls(3);change(3,'途中参加');edit(3).a='';let h=pickT();assert(!h.includes('type="time"'));const list=()=>[...controls(3).split('退出予定')[0].matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);assert.equal(list().length,15);assert.equal(list()[0],'13:15');assert.equal(list().at(-1),'16:45');
 // 半端な時刻に始まる・終わる練習でも、00・15・30・45分から選ぶ
@@ -332,7 +332,7 @@ const adminEls={},load=[],admin={assert,console,document:{getElementById:id=>adm
 const adminHtml=fs.readFileSync('src/Admin.html','utf8');
 vm.runInNewContext(adminHtml.split('<script>')[1].split('</script>')[0]+`
 load.forEach(f=>f());let out=$('app').innerHTML;
-assert(D.demo);assert.equal(selected,'e1');assert(out.includes('13:00 – 13:30</span><b>4 / 8 人'));assert(out.includes('14:00 – 14:30</span><b>5 / 8 人'));assert(out.includes('遅刻 1'));assert(out.includes('>ウェッツェル：組曲<'));
+assert(D.demo);assert.equal(selected,'e1');assert(out.includes('13:00 – 13:30</span><b>4 / 8 人'));assert(out.includes('14:00 – 14:30</span><b>5 / 8 人'));assert(out.includes('遅刻 1'));assert(out.includes('>ラムース：組曲<'));
 song='組曲';render();assert($('app').innerHTML.includes('13:00 – 13:30</span><b>4 / 6 人'));
 song='';layer='木管';render();assert($('app').innerHTML.includes('14:00 – 14:30</span><b>1 / 2 人'));
 D.answers['p2/e1'].s='途中参加';render();assert($('app').innerHTML.includes('遅刻かつ早退 1'));
