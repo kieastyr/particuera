@@ -181,6 +181,8 @@ assert.deepEqual([...gs.matchAll(/^function ([A-Za-z0-9]+)\(/gm)].map(m=>m[1]).s
 const html=fs.readFileSync('src/Index.html','utf8'),nav=html.match(/<nav[^]*?<\/nav>/)[0];
 // 目のマークはログインボタンの横幅指定（#app form button）より優先して入力枠の右端に置く
 assert(!html.includes('location.reload'));
+// 体験版だけの案内は、本番（trial が偽）のログイン画面には出ない
+{const f=html.match(/function login\(\) \{[^]*?\n        \}/)[0],el={app:{}};vm.runInNewContext(f+';login()',{trial:false,$:k=>el[k],eye:()=>''});assert(el.app.innerHTML.startsWith('<article><h2>団員ログイン</h2>'));assert(!/cue|体験|value=/.test(el.app.innerHTML));}
 // キャッチコピーはヘッダーのロゴの下、「練習出欠」の上
 assert(/<img\s+id="logo"[^>]*><p class="tagline">すべての奏者に出番の合図を。<\/p><small id="brand"><\/small>\s*<h1>練習出欠<\/h1>/.test(html));
 assert(/#app \.pw #eye\s*\{\s*position:\s*absolute;\s*right:\s*2px/.test(html));
@@ -203,41 +205,57 @@ peek();assert.equal($('pw').type,'text');assert.equal(at['aria-pressed'],'true')
 peek();assert.equal($('pw').type,'password');assert.equal(at['aria-pressed'],'false');assert($('eye').innerHTML.includes('M4 4l16 16'));}
 assert.equal(loginError({message:'Error: 共通パスワードを確認してください'}),'共通パスワードを確認してください');assert.equal(loginError(undefined),'共通パスワードを確認してください');
 assert.equal(loginError({message:'Exception: パートタブがありません'}),'読み込めませんでした: パートタブがありません（運営にお知らせください）');
+// 体験版の入口: すぐ始めるボタンと、本番と同じログイン欄
+assert($('app').innerHTML.includes('onclick="tryout()">体験を始める</button>'));assert($('app').innerHTML.includes('value="cue"'));tryout();assert.equal(me.id,'p0');assert.equal(view,'plan');logout();
+// 架空データ: 開くたびに同じ。見せたい例がそろい、回答は規則に合っている
+// 練習日は開いた日から決まる。どの曜日・月末・年末・うるう日に開いても、過去3件・今後6件で日付順に並ぶ
+for(const t of ['2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26','2026-12-31','2027-02-28','2028-02-29','2030-07-01']){const x=demo(t),ds=x.events.map(e=>e.d);
+assert.equal(x.today,t);assert(ds.every(d=>/^\\d{4}-\\d\\d-\\d\\d$/.test(d)&&d!==t),t);assert.equal(ds.filter(d=>d<t).length,3,t);assert.equal(ds.length,9);assert.deepEqual(ds,ds.slice().sort());
+const e1=x.events.find(e=>e.id==='e1');assert.equal(new Date(e1.d+'T12:00:00').getDay(),0);assert(e1.limit>t,t);assert(x.events.find(e=>e.id==='e3').limit<t,t);assert.equal(JSON.stringify(x.answers),JSON.stringify(demo('2026-12-23').answers));}
+assert.equal(demo().today,localDate());
+{const a=demo(),v=Object.entries(a.answers);assert.equal(a.people.length,30);assert.equal(new Set(a.people.map(m=>m.n)).size,30);assert(a.people.every(m=>groups.includes(m.section)));
+for(const s of states)assert(v.some(([,x])=>x.s===s),s);assert(v.some(([,x])=>x.late));assert(v.some(([,x])=>x.c['組曲']==='代奏'));
+for(const [k,x] of v){const [m,id]=k.split('/'),e=a.events.find(t=>t.id===id),[t0,t1]=(e.time||'13:00〜17:00').split('〜');assert(eligible_(a.people.find(p=>p.id===m),e),k);assert.equal(!!x.a,['遅刻','途中参加'].includes(x.s),k);assert.equal(!!x.b,['早退','途中参加'].includes(x.s),k);if(x.a)assert(x.a>t0&&x.a<(x.b||t1),k);if(x.b)assert(x.b>t0&&x.b<t1,k)}
+const sum=id=>JSON.stringify(states.map(s=>v.filter(([k,x])=>k.endsWith('/'+id)&&x.s===s).length));assert.equal(new Set(a.events.map(e=>sum(e.id))).size,a.events.length);}
 $('pw').value='cue';enter();$('member').value='p0';start();
 // 練習予定は自分のセクションが選ばれた状態で開く。弦の団員には分奏2件（木管・金管）を出さない
-assert.equal(planLayer,'中低弦');assert.equal(($('app').innerHTML.match(/<details class="plan">/g)||[]).length,4);
+assert.equal(planLayer,'中低弦');assert.equal(($('app').innerHTML.match(/<details class="plan">/g)||[]).length,7);
 // 自分の回答のチップと、未回答の件数（未保存の変更も反映する）
 assert($('app').innerHTML.includes('data-s="未回答">未回答</span></span></summary>'));assert.equal($('left').textContent,3);assert(!$('left').hidden);assert($('undo').hidden);
-change(1,'欠席');assert.equal($('left').textContent,2);assert(!$('undo').hidden);assert(calendar().includes('data-s="欠席">欠席 （未保存）</span>'));
-globalThis.confirm=()=>false;undo();assert.equal(dirty.size,1);globalThis.confirm=()=>true;undo();assert.equal(dirty.size,0);assert.equal(mine(D.events[1]).s,'');assert.equal($('left').textContent,3);assert($('undo').hidden);assert.equal($('msg').textContent,'変更を取り消しました');
-planLayer='';render();assert.equal(($('app').innerHTML.match(/data-s="未回答"/g)||[]).length,4);// 対象外の分奏2件にはチップを出さない
-const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,6);assert(!/class="plan" open/.test(plan));assert(plan.includes('2027年1月'));assert(plan.includes('ゼッテルティーニ：序曲'));assert(plan.includes('体験版では無効'));
+change(3,'欠席');assert.equal($('left').textContent,2);assert(!$('undo').hidden);assert(calendar().includes('data-s="欠席">欠席 （未保存）</span>'));
+globalThis.confirm=()=>false;undo();assert.equal(dirty.size,1);globalThis.confirm=()=>true;undo();assert.equal(dirty.size,0);assert.equal(mine(D.events[3]).s,'');assert.equal($('left').textContent,3);assert($('undo').hidden);assert.equal($('msg').textContent,'変更を取り消しました');
+// 過去の練習は未回答のままでも件数・一括出席に含めない（回答は後からでも変えられる）。当日は含める
+{const old=D.answers['p0/e0'],t=D.today,i=D.events.findIndex(e=>e.id==='e0');delete D.answers['p0/e0'];switchTo('mine');assert.equal($('left').textContent,3);assert.equal($('count').textContent,'未回答 3 / 4件');
+bulk();assert(!dirty.has('e0'));assert.equal(dirty.size,3);dirty.clear();past=true;assert(personal().includes('id="edit'+i+'"'));change(i,'出席');assert(dirty.has('e0'));assert.equal($('left').textContent,3);dirty.clear();past=false;
+D.today=D.events[i].d;render();assert.equal($('left').textContent,4);D.today=t;D.answers['p0/e0']=old;switchTo('plan');}
+planLayer='';render();assert.equal(($('app').innerHTML.match(/data-s="未回答"/g)||[]).length,3);assert($('app').innerHTML.includes('data-s="降り番">降り番</span>'));// 対象外の分奏2件にはチップを出さない
+const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,9);assert(!/class="plan" open/.test(plan));assert(/<h3 class="month">\\d{4}年\\d{1,2}月</.test(plan));assert(plan.includes('ゼッテルティーニ：序曲'));assert(plan.includes('体験版では無効'));
 D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().includes('href="https://calendar.google.com/calendar/u/0?cid=x"'));assert(calendar().startsWith('<div class="planhead"><h2>練習予定</h2><a class="cal"'));assert(calendar().includes('<svg'));
 assert($('who').innerHTML.includes('<button class="logout" onclick="logout()">ログアウト</button>'));D.calendar='';
-switchTo('mine');assert(!$('foot').hidden);assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,3);
+switchTo('mine');assert(!$('foot').hidden);assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,4);
 assert.equal(nameP('1. ヴァイオリン'),'ヴァイオリン');assert.equal(nameP('１３．打楽器'),'打楽器');assert.equal(nameP('1st Violin'),'1st Violin');pick('');assert($('app').innerHTML.includes('>青山 澪</option>'));assert(!$('app').innerHTML.includes('コントラバス　青山'));
 // 同じ氏名が複数いるときだけ、パートを添えて見分ける
 {const keep=names;names=[{id:'x1',n:'同名 太郎',p:'フルート',section:'木管'},{id:'x2',n:'同名 太郎',p:'1. ヴァイオリン',section:'ヴァイオリン'},{id:'x3',n:'単独 花子',p:'ホルン',section:'金管'}];pick('');const h=$('app').innerHTML;
 assert(h.includes('>同名 太郎（フルート）</option>'));assert(h.includes('>同名 太郎（ヴァイオリン）</option>'));assert(h.includes('>単独 花子</option>'));names=keep;}
 pick('木管');assert(!$('app').innerHTML.includes('青山'));assert($('app').innerHTML.includes('波多野'));
-change(1,'途中参加');assert($('edit1').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit1').innerHTML.includes('>途中参加<'));dirty.clear();
+change(3,'途中参加');assert($('edit3').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit3').innerHTML.includes('>途中参加<'));dirty.clear();
 const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('リューヴィット：交響曲'));
-change(1,'遅刻');edit(1).a='14:00';save();switchTo('all');assert(overview().includes('合奏 B'));assert.equal(selected,'e1');assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert.equal($('count').textContent,'未回答 0 / 3件');assert.equal($('done').style.width,'100%');assert.equal(result(mine(D.events[1]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(4,0,'欠席');assert.equal(edit(4).c['序曲'],'欠席');override(4,0,'');assert(!edit(4).c['序曲']);
-override(4,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(overview().includes('代奏 1人'));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[4]),song,null),'代奏');switchTo('mine');override(4,1,'降り番');save();assert(!ans(me,D.events[4]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
+change(3,'遅刻');edit(3).a='14:00';save();switchTo('all');assert(overview().includes('合奏 B'));assert.equal(selected,'e1');assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert.equal($('count').textContent,'未回答 0 / 4件');assert.equal($('done').style.width,'100%');assert.equal(result(mine(D.events[3]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(6,0,'欠席');assert.equal(edit(6).c['序曲'],'欠席');override(6,0,'');assert(!edit(6).c['序曲']);
+override(6,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(/コントラバス　\\d \\/ 2人 出席 ・ 代奏 1人/.test(overview()));assert(/フルート　\\d \\/ 2人 出席 ・ 代奏 1人/.test(overview()));assert(overview().includes('>ウェッツェル：組曲<'));assert.equal(result(ans(me,D.events[6]),song,null),'代奏');switchTo('mine');override(6,1,'降り番');save();assert(!ans(me,D.events[6]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
 // 到着・退出は練習時間の中だけを15分単位で選ぶ。時間が決まっていなければ自由入力
-{const e=D.events[1],keep=e.time,pickT=()=>controls(1);change(1,'途中参加');let h=pickT();assert(!h.includes('type="time"'));const list=()=>[...controls(1).split('退出予定')[0].matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);assert.equal(list().length,15);assert.equal(list()[0],'13:15');assert.equal(list().at(-1),'16:45');
+{const e=D.events[3],keep=e.time,pickT=()=>controls(3);change(3,'途中参加');edit(3).a='';let h=pickT();assert(!h.includes('type="time"'));const list=()=>[...controls(3).split('退出予定')[0].matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);assert.equal(list().length,15);assert.equal(list()[0],'13:15');assert.equal(list().at(-1),'16:45');
 // 半端な時刻に始まる・終わる練習でも、00・15・30・45分から選ぶ
 e.time='13:50-15:10';assert.equal(list().join(),'14:00,14:15,14:30,14:45,15:00');e.time='9:45〜10:15';assert.equal(list().join(),'10:00');e.time=keep;for(const t of ['12:55','13:00','17:00'])assert(!h.includes('value="'+t+'"'));assert.equal(h.split('時刻未定</option>').length,3);
-edit(1).a='12:30';h=pickT();assert(h.includes('<option value="12:30" selected>12:30（練習時間外）'));const before=dirty.size;save();assert.equal(dirty.size,before);assert($('msg').textContent.includes('の時刻が練習時間外です'));
-edit(1).a='14:02';assert(pickT().includes('<option value="14:02" selected>14:02</option>'));
+edit(3).a='12:30';h=pickT();assert(h.includes('<option value="12:30" selected>12:30（練習時間外）'));const before=dirty.size;save();assert.equal(dirty.size,before);assert($('msg').textContent.includes('の時刻が練習時間外です'));
+edit(3).a='14:02';assert(pickT().includes('<option value="14:02" selected>14:02</option>'));
 for(const t of ['昼','']){e.time=t;assert.equal(span(e),null);assert.equal(pickT().split('type="time"').length,3);assert(!outside(e,'03:00'))}e.time=keep;dirty.clear();}
 // 全体の出欠: 練習のカード → セクション → 曲目の順。練習日とパートのプルダウンはない
-layer='';switchTo('all');{const h=$('app').innerHTML,i=['id="pager"','class="layers"','<label>曲目'].map(x=>h.indexOf(x));assert(i.every((x,k)=>x>=0&&(!k||x>i[k-1])));assert(!h.includes('練習日<select'));assert(!h.includes('<label>パート'));assert(h.includes('2 / 6件'));}
+layer='';switchTo('all');{const h=$('app').innerHTML,i=['id="pager"','class="layers"','<label>曲目'].map(x=>h.indexOf(x));assert(i.every((x,k)=>x>=0&&(!k||x>i[k-1])));assert(!h.includes('練習日<select'));assert(!h.includes('<label>パート'));assert(h.includes('4 / 9件'));}
 song='序曲';filter='欠席';step(1);assert.equal(selected,'e2');assert.equal(song+filter,'');
-go('e0');step(-1);assert.equal(selected,'e0');assert(/id="prev"[^>]* disabled/.test(overview()));go('e5');step(1);assert.equal(selected,'e5');assert(/id="next"[^>]* disabled/.test(overview()));
+go('h0');step(-1);assert.equal(selected,'h0');assert(/id="prev"[^>]* disabled/.test(overview()));go('e6');step(1);assert.equal(selected,'e6');assert(/id="next"[^>]* disabled/.test(overview()));
 // 開くたびに直近の練習から。同じタブを押し直しただけなら動かさない。今日以降がなければ最後の練習
 go('e5');switchTo('all');assert.equal(selected,'e5');switchTo('plan');switchTo('all');assert.equal(selected,'e1');
-layer='金管';switchTo('plan');switchTo('all');assert.equal(selected,'e1');layer='';{const t=D.today;D.today='2027-01-17';switchTo('plan');switchTo('all');assert.equal(selected,'e2');D.today='2028-01-01';switchTo('plan');switchTo('all');assert.equal(selected,'e5');D.today=t;}
+layer='金管';switchTo('plan');switchTo('all');assert.equal(selected,'e1');layer='';{const t=D.today;D.today=D.events.find(e=>e.id==='e2').d;switchTo('plan');switchTo('all');assert.equal(selected,'e2');D.today='2999-01-01';switchTo('plan');switchTo('all');assert.equal(selected,'e6');D.today=t;}
 // 選んでいた練習が対象外のセクションに切り替えたら、その日以降の対象の練習に移る。前後の移動も対象の練習だけ
 go('e2');layer='金管';assert(overview().includes('金管分奏'));assert.equal(selected,'e3');step(-1);assert.equal(selected,'e1');step(1);assert.equal(selected,'e3');
 {const ev=D.events;D.events=ev.filter(e=>e.id==='e2');assert(overview().includes('該当する練習はありません'));D.events=ev;}
@@ -247,9 +265,10 @@ go('e1');swipe(-80,10);assert.equal(selected,'e2');swipe(80,10);assert.equal(sel
 // チップは回答ごとの色（data-s）で、決まった順に並ぶ
 {const h=overview().split('<div class="stats">')[1].split('</div>')[0],k=[...h.matchAll(/data-s="([^"]+)"/g)].map(m=>m[1]);assert(k.length>2);assert.deepEqual(k,k.slice().sort((a,b)=>order.indexOf(a)-order.indexOf(b)));}
 // ログアウトは再読み込みせず、状態を消してログイン画面に戻る。未保存の変更があれば確認する
-change(1,'欠席');globalThis.confirm=()=>false;logout();assert(D);globalThis.confirm=()=>true;logout();
-assert.equal(D,undefined);assert.equal(key,undefined);assert($('tabs').hidden);assert($('foot').hidden);assert.equal($('who').innerHTML,'');assert($('app').innerHTML.includes('団員ログイン'));assert(!$('app').innerHTML.includes('出番の合図'));assert.equal(dirty.size,0);
-$('pw').value='cue';enter();$('member').value='p1';start();assert.equal(me.id,'p1');assert.equal(view,'plan');
+change(3,'欠席');globalThis.confirm=()=>false;logout();assert(D);globalThis.confirm=()=>true;logout();
+assert.equal(D,undefined);assert.equal(key,undefined);assert($('tabs').hidden);assert($('foot').hidden);assert.equal($('who').innerHTML,'');assert($('app').innerHTML.includes('id="pw"'));assert($('app').innerHTML.includes('別の団員になって試す'));assert(!$('app').innerHTML.includes('出番の合図'));assert.equal(dirty.size,0);
+// 体験版で保存した回答は、別の団員で入り直しても残る。保存していない変更は残らない
+$('pw').value='cue';enter();$('member').value='p1';start();assert.equal(me.id,'p1');assert.equal(view,'plan');assert.equal(D.answers['p0/e1'].s,'遅刻');assert.equal(D.answers['p0/e1'].a,'14:00');
 // 本番の経路: 通信中は二度押しを受け付けず、失敗したら元に戻して再試行できる
 {const calls=[];let ok,ng;const run={withSuccessHandler(f){ok=f;return run},withFailureHandler(f){ng=f;return run},roster:p=>calls.push('roster'),loadData:k=>calls.push('load')};
 const src=[wait,enter,start].join(';').split('trial').join('false');

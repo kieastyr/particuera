@@ -530,6 +530,20 @@
             width: 100%
         }
 
+        #app .wide {
+            width: 100%;
+            margin: 6px 0 10px
+        }
+
+        ol {
+            margin: 12px 0;
+            padding-left: 1.5em
+        }
+
+        li {
+            margin: 8px 0
+        }
+
         #app article>small {
             display: block
         }
@@ -786,7 +800,7 @@
             if (batch.some(x => !x.s || x.a && x.b && x.a >= x.b)) return status('出欠と到着・退出時刻を確認してください');
             busy = true; $('app').inert = true; status('保存中…');
             const done = d => { busy = false; $('app').inert = false; dirty.clear(); ready(d); status('保存しました') };
-            if (typeof google === 'undefined') { batch.forEach(x => D.answers[D.my + '/' + x.id] = x); done(D) }
+            if (typeof google === 'undefined') { batch.forEach(x => { const e = D.events.find(t => t.id === x.id); D.answers[D.my + '/' + x.id] = { ...x, late: e.limit && D.today > e.limit ? '期限後' : '' } }); done(D) }
             else google.script.run.withSuccessHandler(done).withFailureHandler(fail).saveData(key, batch)
         }
         window.onbeforeunload = e => { if (dirty.size) { e.preventDefault(); e.returnValue = '' } };
@@ -802,8 +816,14 @@
         }
         function login() {
             if (trial) $('brand').textContent = 'DEMO';
-            $('app').innerHTML = '<article><h2>団員ログイン</h2><form onsubmit="enter();return false"><label for="pw">共通パスワード</label><div class="pw"><input type="password" autocomplete="current-password" required id="pw"><button type="button" id="eye" aria-label="パスワードを表示" aria-pressed="false" onclick="peek()">' + eye(false) + '</button></div><button class="active" id="go">氏名選択へ</button></form>' + (trial ? '<p>体験版のパスワードは <b>cue</b> です。<br>架空データを使い、再読み込みで初期化します。</p>' : '') + '<p id="err" role="alert" class="warn"></p></article>';
+            // 体験版では、すぐ始められるボタンと試せることを先に見せ、本番と同じログイン欄はパスワードを入れた状態で下に置く
+            if (trial) sampleData = sampleData || demo();
+            const when = id => { const e = sampleData.events.find(t => t.id === id); return day(e) + 'の' + e.title };
+            const intro = !trial ? '' : '<article><h2>PartiCuera を体験する</h2><p>オーケストラの練習予定・出欠・乗り番をまとめるアプリです。架空の楽団の団員「青山 澪」（コントラバス）になって試せます。</p><ol><li><b>出欠を答える</b><br>「自分の出欠」で、' + when('e1') + ' に遅刻と到着時刻を入れて保存する</li><li><b>代奏を引き受ける</b><br>' + when('e4') + ' で、降り番の「組曲」を代奏に変えて保存する</li><li><b>集まり具合を見る</b><br>「全体の出欠」で、セクションや曲ごとの人数と代奏を確かめる</li><li><b>これまでの練習を振り返る</b><br>「自分の出欠」の下の「過去の予定を表示」や、「全体の出欠」の「‹」で過去の練習を見る</li></ol><button class="active wide" onclick="tryout()">体験を始める</button><p class="muted">登録も通信もありません。回答はこの画面の中だけに残り、再読み込みすると元に戻ります。</p></article>';
+            $('app').innerHTML = intro + '<article><h2>' + (trial ? '別の団員になって試す' : '団員ログイン') + '</h2><form onsubmit="enter();return false"><label for="pw">共通パスワード</label><div class="pw"><input type="password" autocomplete="' + (trial ? 'off" value="cue' : 'current-password') + '" required id="pw"><button type="button" id="eye" aria-label="パスワードを表示" aria-pressed="false" onclick="peek()">' + eye(false) + '</button></div><button class="active" id="go">氏名選択へ</button></form>' + (trial ? '<p class="muted">本番と同じログイン画面です。体験版のパスワード <b>cue</b> は入力してあります。保存した回答は、別の団員で入り直しても残ります。</p>' : '') + '<p id="err" role="alert" class="warn"></p></article>';
         }
+        // 体験版: パスワードと氏名の選択を省いて始める
+        function tryout() { names = sampleData.people; key = { pass: 'cue', id: 'p0' }; ready({ ...sampleData, my: 'p0' }); window.scrollTo(0, 0) }
         // 目のマーク。押すと入力中のパスワードを表示し、もう一度押すと隠す
         function eye(open) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + (open ? '' : '<path d="M4 4l16 16"/>') + '</svg>' }
         function peek() { const i = $('pw'), b = $('eye'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'パスワードを隠す' : 'パスワードを表示'); b.innerHTML = eye(show); i.focus() }
@@ -819,7 +839,7 @@
             if (busy) return;
             key = { pass: $('pw').value };
             const next = a => { names = a; pick('') };
-            if (trial) { if (key.pass !== 'cue') $('err').textContent = 'パスワードが違います'; else { sampleData = demo(); next(sampleData.people) } }
+            if (trial) { if (key.pass !== 'cue') $('err').textContent = 'パスワードが違います'; else next(sampleData.people) }
             else { const end = wait('確認しています…'); google.script.run.withSuccessHandler(a => { end(); next(a) }).withFailureHandler(e => { end(); $('err').textContent = loginError(e) }).roster(key.pass) }
         }
         function pick(group) {
@@ -844,16 +864,52 @@
             const cal = D.calendar ? '<a class="cal" target="_blank" rel="noopener noreferrer" href="' + esc(D.calendar) + '" title="Googleカレンダーに追加（全セクションの練習が入り、変更も自動で反映されます）">' + icon + '<span>カレンダーに追加</span></a>' : trial ? '<button class="cal" disabled title="体験版では無効">' + icon + '<span>カレンダーに追加</span></button>' : '';
             return '<div class="planhead"><h2>練習予定</h2>' + cal + '</div>' + layers(true) + cards(a.filter(e => e.d >= D.today)) + '<details><summary>過去の練習</summary>' + cards(a.filter(e => e.d < D.today).reverse()) + '</details>'
         }
+        const localDate = () => { const t = new Date(); return [t.getFullYear(), String(t.getMonth() + 1).padStart(2, '0'), String(t.getDate()).padStart(2, '0')].join('-') };
         login();
-        function demo() {
-            const people = ['青山 澪', '西野 悠', '波多野 凪', '星野 葵', '森川 奏', '浜田 春', '北原 陸', '花井 桃'].map((n, i) => ({ n, id: 'p' + i, p: ['コントラバス', 'コントラバス', 'フルート', 'フルート', 'ホルン', '打楽器', 'ヴィオラ', 'ヴァイオリン'][i], roles: i === 0 ? ['○', '降り番', '○'] : i === 2 ? ['1st', '', 'Picc'] : i === 3 ? ['2nd', '1st', ''] : i === 4 ? ['1st', '1st', '2nd'] : ['○', '○', '○'] }));
+        // 体験版の架空データ。練習日だけは開いた日に合わせて動かし、それ以外は乱数を使わず毎回同じ内容にする
+        function demo(today = localDate()) {
             // 体験版のパートマスタ（GASではパートタブから作る）
             const master = [['フルート', '木管'], ['オーボエ', '木管'], ['クラリネット', '木管'], ['ファゴット', '木管'], ['ホルン', '金管'], ['トランペット', '金管'], ['トロンボーン', '金管'], ['チューバ', '金管'], ['打楽器', '打楽器', true], ['鍵盤', '打楽器'], ['ヴァイオリン', 'ヴァイオリン'], ['ヴィオラ', '中低弦'], ['チェロ', '中低弦'], ['コントラバス', '中低弦']];
-            people.forEach(m => { const r = master.find(x => x[0] === m.p); m.section = r[1]; m.percOff = !!r[2] });
-            const events = ['2026-12-19', '2027-01-11', '2027-01-17', '2027-01-17', '2027-01-24', '2027-02-11'].map((d, i) => ({ id: 'e' + i, d, title: ['合奏 A', '合奏 B', '木管分奏', '金管分奏', '合奏 C', '合奏 D'][i], group: i === 2 ? '木管' : i === 3 ? '金管' : '木管, 金管, 弦, 打楽器', place: '市民文化センター　大ホール', teacher: '団指揮', time: '13:00〜17:00', detail: '13:15　交響曲\n14:45　組曲\n16:00　序曲', slots: [['交響曲', '13:15', '14:30'], ['組曲', '14:45', '15:45'], ['序曲', '16:00', '16:45']], limit: '2027-01-05' }));
-            const answers = {}; events.forEach(e => people.forEach((m, i) => answers[m.id + '/' + e.id] = { ...blank(), s: ['', '出席', '遅刻', '欠席', '出席', '未定', '出席', '出席'][i], a: i === 2 ? '14:00' : '' }));
-            events.forEach((e, i) => { e.phase = i === 1 || i === 5 ? '詳細未定' : '詳細確定'; e.detail = ''; if (e.phase === '詳細未定') e.slots = [] });
-            return { people, parts: master.map(x => x[0]), events, answers, composers: ['ゼッテルティーニ', 'ウェッツェル', 'リューヴィット'], today: '2026-12-23', my: 'p0' }
+            // 氏名、パート、乗り番（序曲・組曲・交響曲）
+            const people = [
+                ['青山 澪', 'コントラバス', '○', '降り番', '○'], ['西野 悠', 'コントラバス', '○', '○', '○'], ['波多野 凪', 'フルート', '1st', '', 'Picc'], ['星野 葵', 'フルート', '2nd', '1st', ''],
+                ['森川 奏', 'ホルン', '1st', '1st', '2nd'], ['浜田 春', '打楽器', '○', '○', '○'], ['北原 陸', 'ヴィオラ', '○', '○', '○'], ['花井 桃', 'ヴァイオリン', '○', '○', '○'],
+                ['水瀬 律', 'オーボエ', '1st', '1st', '2nd'], ['岸本 紬', 'オーボエ', '2nd', '降り番', '1st'], ['藤代 湊', 'クラリネット', '1st', '2nd', '1st'], ['榎本 杏', 'クラリネット', '2nd', '1st', '2nd'],
+                ['瀬尾 樹', 'ファゴット', '1st', '1st', '2nd'], ['柏木 栞', 'ファゴット', '2nd', '降り番', '1st'], ['鳴海 蓮', 'ホルン', '2nd', '降り番', '1st'], ['千石 楓', 'ホルン', '3rd', '2nd', '3rd'],
+                ['日向野 岳', 'トランペット', '1st', '降り番', '1st'], ['結城 茜', 'トランペット', '2nd', '1st', '2nd'], ['大迫 仁', 'トロンボーン', '1st', '降り番', '1st'], ['三雲 梓', 'トロンボーン', '2nd', '降り番', '2nd'],
+                ['熊谷 匠', 'チューバ', '○', '降り番', '○'], ['吉良 望', '打楽器', '○', '降り番', '○'], ['音羽 詩', '鍵盤', '降り番', '○', '降り番'], ['桐島 直', 'ヴァイオリン', '○', '○', '○'],
+                ['早瀬 花', 'ヴァイオリン', '○', '○', '○'], ['白石 朔', 'ヴァイオリン', '○', '降り番', '○'], ['椎名 光', 'ヴァイオリン', '○', '○', '○'], ['小松原 環', 'ヴィオラ', '○', '○', '○'],
+                ['冬木 圭', 'チェロ', '○', '○', '○'], ['有馬 雫', 'チェロ', '○', '降り番', '○']
+            ].map(([n, p, ...roles], i) => { const r = master.find(x => x[0] === p); return { id: 'p' + i, n, p, roles, section: r[1], percOff: !!r[2] } });
+            const tutti = '木管, 金管, 弦, 打楽器', hall = '市民文化センター　大ホール', room = '市民文化センター　練習室', full = [['交響曲', '13:15', '14:30'], ['組曲', '14:45', '15:45'], ['序曲', '16:00', '16:45']];
+            // 練習日は開いた日から決める。基準は4〜10日後の日曜日で、いつ開いても過去3件・今後6件になる
+            const at = n => { const [y, m, d] = today.split('-').map(Number), t = new Date(y, m - 1, d + n, 12); return [t.getFullYear(), String(t.getMonth() + 1).padStart(2, '0'), String(t.getDate()).padStart(2, '0')].join('-') };
+            const sunday = 4 + (7 - new Date(at(4) + 'T12:00:00').getDay()) % 7, on = n => at(sunday + n);
+            const events = [
+                ['h0', on(-42), '合奏（譜読み）', tutti, hall, '団指揮', '13:00〜17:00', '詳細確定', on(-49), full],
+                ['h1', on(-28), '弦分奏', '弦', room, '弦トレーナー', '13:00〜16:00', '詳細確定', on(-35), [['交響曲', '13:15', '14:30'], ['序曲', '14:45', '15:45']]],
+                ['e0', on(-14), '合奏 A', tutti, hall, '団指揮', '13:00〜17:00', '詳細確定', on(-21), full],
+                ['e1', on(0), '合奏 B', tutti, hall, '団指揮', '13:00〜17:00', '詳細未定', on(-3), []],
+                ['e2', on(6), '木管分奏', '木管', room, '木管トレーナー', '13:00〜16:00', '詳細確定', on(0), [['組曲', '13:15', '14:15'], ['交響曲', '14:30', '15:45']]],
+                ['e3', on(6), '金管分奏', '金管', room, '金管トレーナー', '16:30〜19:00', '詳細確定', on(-11), [['交響曲', '16:45', '17:45'], ['序曲', '18:00', '18:45']]],
+                ['e4', on(14), '合奏 C', tutti, hall, '客演指揮', '13:00〜17:00', '詳細確定', on(7), full, '12:30　会場準備\n15:45　休憩\n16:45　連絡・片付け'],
+                ['e5', on(28), '合奏 D', tutti, '', '団指揮', '', '詳細未定', on(21), []],
+                ['e6', on(35), '組曲の集中練習', tutti, room, '団指揮', '18:00〜21:00', '詳細確定', on(28), [['組曲', '18:15', '20:45']]]
+            ].map(([id, d, title, group, place, teacher, time, phase, limit, slots, detail]) => ({ id, d, title, group, place, teacher, time, phase, limit, slots, detail: detail || '', perc: '', url: '' }));
+            // 出席を多めにした回答の並び。先の練習ほど未回答を増やす。青山さんの今後の練習は、試せるように未回答のまま残す
+            const mix = ['出席', '出席', '出席', '遅刻', '出席', '出席', '欠席', '出席', '出席', '未定', '出席', '早退', '出席', '出席', '欠席', '出席', '途中参加', '出席', '未回答'], answers = {};
+            events.forEach((e, j) => people.forEach((m, i) => {
+                if (!eligible_(m, e)) return;
+                const off = e.phase === '詳細確定' && e.slots.every(([s]) => ['', '降り番'].includes(m.roles[songs.indexOf(s)])), s = mix[(i * 7 + j * 5 + i * j) % mix.length], x = blank();
+                if (off || s === '未回答' || i === 0 || j > 6 && (i + j) % 3 === 0) return;
+                const [h, k] = (e.time || '13:00〜17:00').split('〜').map(t => +t.slice(0, 2));
+                x.s = s; if (['遅刻', '途中参加'].includes(s)) x.a = h + 1 + ':' + ['00', '30'][i % 2]; if (['早退', '途中参加'].includes(s)) x.b = k - 1 + ':' + ['00', '30'][i % 2];
+                x.late = e.limit < today && (i + j) % 6 === 0 ? '期限後' : ''; answers[m.id + '/' + e.id] = x
+            }));
+            Object.assign(answers, { 'p0/h0': { ...blank(), s: '出席' }, 'p0/h1': { ...blank(), s: '欠席' }, 'p0/e0': { ...blank(), s: '遅刻', a: '14:30' } });
+            // 合奏 C の組曲: フルートの星野さんが欠席し、降り番の波多野さんが代奏する
+            answers['p3/e4'] = { ...blank(), s: '欠席' }; answers['p2/e4'] = { ...blank(), s: '出席', c: { '組曲': '代奏' } };
+            return { people, parts: master.map(x => x[0]), events, answers, composers: ['ゼッテルティーニ', 'ウェッツェル', 'リューヴィット'], today, my: 'p0' }
         }
     </script>
 </body>
