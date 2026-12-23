@@ -693,12 +693,12 @@
             return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null
         }
         const outside = (e, t) => { const r = span(e); return !!(r && t) && (t <= r[0] || t >= r[1]) };
-        // 到着・退出の入力欄。練習時間が決まっていれば、その間の時刻だけを5分刻みで選ぶ。決まっていなければ自由に入れる
+        // 到着・退出の入力欄。練習時間が決まっていれば、その間の 00・15・30・45 分から選ぶ（13:50 開始なら 14:00 から）。決まっていなければ自由に入れる
         function clock(e, i, k, val) {
             const r = span(e), on = ' oninput="edit(' + i + ').' + k + '=this.value"';
             if (!r) return '<input type="time" value="' + esc(val) + '"' + on + '>';
             const min = t => t.slice(0, 2) * 60 + +t.slice(3), list = [];
-            for (let m = min(r[0]) + 5; m < min(r[1]); m += 5) list.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+            for (let m = (Math.floor(min(r[0]) / 15) + 1) * 15; m < min(r[1]); m += 15) list.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
             // 以前の回答が選択肢にない場合（練習時間の変更など）も、黙って消さずに残して見せる
             if (val && !list.includes(val)) list.push(val), list.sort();
             return '<select' + on + '><option value="">時刻未定</option>' + join(list.map(t => '<option value="' + t + '"' + (t === val ? ' selected' : '') + '>' + t + (outside(e, t) ? '（練習時間外）' : '') + '</option>')) + '</select>'
