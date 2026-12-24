@@ -1,15 +1,23 @@
 // PartiCuera  Copyright 2026 Kai Kudo
 // SPDX-License-Identifier: Apache-2.0
 // 新しい非公開スプレッドシートにバインドして使用
-function sheetId_(k) {
-    const raw = (prop_().getProperty(k) || '').trim();
+function sheetId_(k, raw = prop_().getProperty(k)) {
+    raw = (raw || '').trim();
     if (!raw) return '';
     const m = raw.match(/^(?:https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/)?([a-zA-Z0-9_-]{15,})(?:[/?#].*)?$/);
     if (!m) throw Error(k + ' にスプレッドシートのURLまたはIDを指定してください');
     return m[1];
 }
+// フォームの列の既定値。画面で列を選ぶと（FORM_NAME・FORM_PART があると）、スクリプト プロパティの値を使う
 const CFG = { tab: 'フォームの回答 1', name: '氏名（漢字）', kana: '氏名（ふりがな）', part: '希望パート', stamp: 'タイムスタンプ', action: '', wish: '' };
 const prop_ = () => PropertiesService.getScriptProperties();
+const FORM_KEYS_ = { tab: 'FORM_TAB', name: 'FORM_NAME', part: 'FORM_PART', kana: 'FORM_KANA', wish: 'FORM_WISH' };
+function formCfg_() {
+    const own = Object.fromEntries(Object.entries(FORM_KEYS_).map(([k, p]) => [k, prop_().getProperty(p) || '']));
+    return own.name || own.part ? { ...CFG, ...own } : { ...CFG };
+}
+const formHead_ = sheet => { const n = sheet.getLastColumn(); return n ? sheet.getRange(1, 1, 1, n).getDisplayValues()[0].map(x => x.trim()) : [] };
+const formTab_ = (file, tab) => tab ? file.getSheetByName(tab) : file.getSheets()[0];
 // 曲は1〜3曲。名前のある SONG_n だけを使い、3つとも空なら既定の3曲にする。j は団員タブの曲の列（E〜G）の位置で、使わない曲の列は読まない
 const slots_ = (() => {
     const all = ['序曲', '組曲', '交響曲'].map((name, j) => ({ j, name: prop_().getProperty('SONG_' + (j + 1)) || '', preset: name })), used = all.filter(x => x.name.trim());
@@ -130,11 +138,13 @@ function onOpen() {
     const ui = SpreadsheetApp.getUi(), menu = ui.createMenu('PartiCuera');
     let ready = false;
     try { ready = !!prop_().getProperty('db') } catch (e) { }
-    if (!ready) menu.addSubMenu(ui.createMenu('初期化（最初に1回だけ）').addItem('空の管理表で開始', 'empty_').addItem('初回移行', 'init_')).addSeparator();
+    if (!ready) menu.addItem('初期設定', 'settings_').addSubMenu(ui.createMenu('画面を使わずに初期化').addItem('空の管理表で開始', 'empty_').addItem('初回移行', 'init_')).addSeparator();
     menu.addItem('フォーム差分確認', 'sync_').addItem('エントリーを団員に反映', 'approve_')
         .addSubMenu(ui.createMenu('フォーム送信時の自動取り込み').addItem('設定する', 'formTrigger_').addItem('解除する', 'formTriggerOff_')).addSeparator()
         .addItem('Notion同期', 'syncNotion_').addItem('Googleカレンダー同期', 'calendarSync_').addSeparator()
-        .addItem('曲順検討（運営用）', 'planner_').addToUi();
+        .addItem('曲順検討（運営用）', 'planner_');
+    if (ready) menu.addSeparator().addItem('設定の確認・変更', 'settings_');
+    menu.addToUi();
 }
 // 運営用サイドバー。管理表のメニューからのみ開け、団員向けWebアプリからは呼び出せない（関数名末尾 _）
 // データは開いた時点の写しを埋め込み、google.script.run 用の公開関数は追加しない
@@ -159,6 +169,115 @@ function planner_() {
     const data = JSON.stringify(plannerData_()).replace(/</g, '\\u003c');
     SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutputFromFile('Admin').append('<script>boot(' + data + ')</script>').setTitle('曲順検討'));
 }
+// 初期設定と設定変更のサイドバー（Admin.html の mode: setup）
+// google.script.run から呼ぶ関数は末尾 _ を付けられず、団員向けWebアプリからも呼べてしまう。そこで入口を admin だけにし、
+// 管理表のメニューから開いたときに発行した鍵（6時間有効）がない呼び出しは、何もせずに断る
+const ADMIN_KEY_ = 'admin/';
+const ADMIN_ACTIONS_ = { columns: d => formColumns_(d), save: d => saveSettings_(d), initialize: d => initialize_(d) };
+function adminToken_() { const t = uuid_() + uuid_(); CacheService.getScriptCache().put(ADMIN_KEY_ + t, '1', 21600); return t }
+function admin(token, action, data) {
+    if (typeof token !== 'string' || !/^[\w-]{20,100}$/.test(token) || CacheService.getScriptCache().get(ADMIN_KEY_ + token) !== '1') throw Error('画面を開いてから時間がたったため、操作できません。管理表の「PartiCuera」メニューから開き直してください');
+    if (typeof action !== 'string' || !Object.prototype.hasOwnProperty.call(ADMIN_ACTIONS_, action)) throw Error('操作を確認してください');
+    return ADMIN_ACTIONS_[action](data);
+}
+function settings_() {
+    const data = JSON.stringify({ ...settingsState_(), mode: 'setup', token: adminToken_() }).replace(/</g, '\\u003c');
+    SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutputFromFile('Admin').append('<script>boot(' + data + ')</script>').setTitle('PartiCuera の設定'));
+}
+// 画面に渡す今の設定。共通パスワードは値を渡さず、設定済みかどうかだけを渡す
+function settingsState_() {
+    const get = k => prop_().getProperty(k) || '', db = SpreadsheetApp.getActiveSpreadsheet(), ready = get('db') === db.getId();
+    let block = '';
+    if (!ready) try { blank_(db, '', '') } catch (e) { block = e.message }
+    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
+    return {
+        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
+        composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), leaderFirst: leaderFirst_()
+    };
+}
+// 画面に出すフォームの列。フォームを使っていなければ空
+function formCols_(form) { const c = formCfg_(), pick = k => form ? c[k] : ''; return { name: pick('name'), part: pick('part'), kana: pick('kana'), wish: pick('wish') } }
+// 入力されたURLからスプレッドシートを開く。管理表そのものや、開けないものは理由を添えて止める
+function openInput_(k, name, raw) {
+    let id, file;
+    try { id = sheetId_(k, raw) } catch (e) { throw Error(name + 'は、スプレッドシートのURLを入力してください。フォームの編集画面や回答画面のURLではありません') }
+    if (id === SpreadsheetApp.getActiveSpreadsheet().getId()) throw Error(name + 'に、この管理表が指定されています。別のスプレッドシートのURLを入力してください');
+    try { file = SpreadsheetApp.openById(id) } catch (e) { throw Error(name + 'を開けませんでした。URLと、このアカウントで開けるかを確認してください') }
+    return file;
+}
+// フォームの回答先のタブと見出しを読み、画面で選べるようにする。保存はしない。回答の中身は返さない
+function formColumns_(d) {
+    if (typeof d?.form !== 'string' || !d.form.trim() || typeof d.tab !== 'string') throw Error('フォームの回答先のURLを入力してください');
+    const file = openInput_('FORM_SHEET', 'フォームの回答先', d.form), tabs = file.getSheets().map(s => s.getName());
+    const tab = [d.tab, CFG.tab].find(t => t && tabs.includes(t)) || tabs[0], columns = [...new Set(formHead_(file.getSheetByName(tab)).filter(Boolean))];
+    return { tabs, tab, columns };
+}
+// 設定をスクリプト プロパティに保存する。全項目を先に確かめ、誤りがあれば何も保存しない。曲名は初期化の前だけ変えられる
+// 戻り値: { state: 保存後の設定, notes: 知らせること }
+function saveSettings_(d) {
+    return locked_(() => {
+        const now = settingsState_(), out = {}, notes = [];
+        if (now.block) throw Error(now.block);
+        const text = (v, name, max) => {
+            if (typeof v !== 'string') throw Error(name + 'を確認してください');
+            const t = v.trim();
+            if (t.length > max) throw Error(name + 'は ' + max + ' 文字以内にしてください');
+            if (/[\u0000-\u001f\u007f]/.test(t)) throw Error(name + 'に改行などの使えない文字があります');
+            return t;
+        };
+        const three = (a, name, max) => { if (!Array.isArray(a) || a.length !== 3) throw Error(name + 'を確認してください'); return a.map((v, i) => text(v, name + (i + 1), max)) };
+        if (!d || typeof d !== 'object') throw Error('入力を確認してください');
+        // 空欄なら今のパスワードを残す
+        const pass = text(d.password, '共通パスワード', 100);
+        if (pass !== d.password) throw Error('共通パスワードの前後の空白を消してください');
+        if (!pass && !now.hasPassword) throw Error('共通パスワードを入力してください');
+        if (pass && pass.length < 8) throw Error('共通パスワードは 8 文字以上にしてください');
+        if (pass) out.GROUP_PASSWORD = pass;
+        out.TITLE = text(d.title, '団体名・公演名', 100);
+        const composers = three(d.composers, '作曲者', 60);
+        if (!now.ready) {
+            const songs = three(d.songs, '曲名', 100), used = songs.filter(Boolean);
+            if (!used.length) throw Error('曲名を1曲以上入力してください');
+            if (new Set(used).size !== used.length || used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
+            songs.forEach((s, i) => { if (!s && composers[i]) throw Error('曲' + (i + 1) + ' の曲名を入力するか、作曲者を消してください'); out['SONG_' + (i + 1)] = s });
+            out.SOURCE_SHEET = text(d.source, '旧出欠表', 500);
+        }
+        composers.forEach((c, i) => out['COMPOSER_' + (i + 1)] = c);
+        if (typeof d.leaderFirst !== 'boolean') throw Error('パートリーダーの並び順を確認してください');
+        out.LEADER_FIRST = d.leaderFirst ? '' : 'NO';
+        out.FORM_SHEET = text(d.form, 'フォームの回答先', 500);
+        // フォームの列。見出しには改行も使えるので、長さだけを確かめる
+        const cols = { tab: d.tab, ...d.cols }, use = !!out.FORM_SHEET;
+        for (const [k, p] of Object.entries(FORM_KEYS_)) {
+            if (typeof cols[k] !== 'string' || cols[k].length > 500) throw Error('フォームの列を確認してください');
+            out[p] = use ? cols[k] : '';
+        }
+        // フォームに関わる値を変えたときだけ調べる。回答先が開けなくなっていても、ほかの設定は変えられるようにする
+        if (use && (!now.ready || out.FORM_SHEET !== now.form.trim() || cols.tab !== now.tab || Object.keys(now.cols).some(k => cols[k] !== now.cols[k]))) {
+            if (!cols.name || !cols.part) throw Error('フォームの列を読み込み、氏名とパートの列を選んでください');
+            const picked = [cols.name, cols.part, cols.kana, cols.wish].filter(Boolean);
+            if (new Set(picked).size !== picked.length) throw Error('フォームの列は、項目ごとに別の列を選んでください');
+            const sheet = formTab_(openInput_('FORM_SHEET', 'フォームの回答先', out.FORM_SHEET), cols.tab), head = sheet ? formHead_(sheet) : [], lack = picked.filter(x => !head.includes(x));
+            if (!sheet) throw Error('フォームの回答先に「' + cols.tab + '」タブがありません。列を読み込み直してください');
+            if (lack.length) throw Error('フォームの回答先に' + lack.map(x => '「' + x + '」').join('') + 'の列がありません。列を読み込み直してください');
+        }
+        if (out.SOURCE_SHEET) openInput_('SOURCE_SHEET', '旧出欠表', out.SOURCE_SHEET);
+        if (now.ready && out.FORM_SHEET !== now.form.trim() && formTriggers_().length) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。メニューの「フォーム送信時の自動取り込み」→「設定する」をもう一度実行してください');
+        const keep = Object.fromEntries(Object.entries(out).filter(([, v]) => v));
+        prop_().setProperties(keep, false);
+        for (const k of Object.keys(out)) if (!out[k]) prop_().deleteProperty(k);
+        return { state: settingsState_(), notes };
+    })
+}
+// 保存した設定で管理表を作る。曲名は起動時に読むので、保存とは別の呼び出しで行う
+function initialize_(d) {
+    if (typeof d?.empty !== 'boolean') throw Error('始め方を選んでください');
+    if (!prop_().getProperty('GROUP_PASSWORD')) throw Error('先に設定を保存してください');
+    setup_(d.empty);
+    return { state: settingsState_(), notes: [] };
+}
+// 初期化で作るタブ（左からの順）
+const TABS_ = [ENTRY_, '団員', 'パート', '練習', '履歴', '曲枠'];
 // 初期化してよい表か。当てはまった理由ごとに、直し方を添えて止める
 function blank_(db, SRC, FORM) {
     const known = prop_().getProperty('db'), again = '新しい空のスプレッドシートを作り、Apps Script を入れて手順1からやり直してください';
@@ -166,9 +285,9 @@ function blank_(db, SRC, FORM) {
     if (known) throw Error('このスクリプトは別の管理表で初期化済みです（スクリプト プロパティ db に別の表のIDがあります）。' + again + '。db を消すと、元の管理表の団員画面が動かなくなります');
     if (db.getId() === SRC) throw Error('この表は SOURCE_SHEET（旧出欠表）に指定されています。管理表には旧出欠表とは別の、新しい空のスプレッドシートを使ってください');
     if (db.getId() === FORM) throw Error('この表は FORM_SHEET（フォームの回答先）に指定されています。管理表にはフォームの回答先とは別の、新しい空のスプレッドシートを使ってください');
-    const sheets = db.getSheets();
-    if (sheets.length !== 1) throw Error('タブが ' + sheets.length + ' 個あります（' + sheets.map(s => '「' + s.getName() + '」').join('') + '）。初期化前の表はタブを1つだけにします。途中でエラーになりタブが一部できた表なら、' + again);
-    if (sheets[0].getLastRow()) throw Error('タブ「' + sheets[0].getName() + '」に入力があります（' + sheets[0].getLastRow() + ' 行目まで）。初期化前の表は空にします。書式だけでなく、空白に見えるセルの値も消してください');
+    // ほかのタブがあっても、作るタブと名前が重ならなければよい。既存のタブには書き込まない
+    const same = db.getSheets().map(s => s.getName()).filter(n => TABS_.includes(n));
+    if (same.length) throw Error('これから作るタブと同じ名前のタブがあります（' + same.map(n => '「' + n + '」').join('') + '）。そのタブの名前を変えるか、' + again);
 }
 function init_() { setup_(false) }
 function empty_() { setup_(true) }
@@ -259,18 +378,22 @@ const norm_ = s => String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerC
 function sync_() {
     return locked_(() => {
         const FORM = sheetId_('FORM_SHEET'); if (!FORM || FORM === prop_().getProperty('db')) throw Error('FORM_SHEET を確認してください');
-        const src = SpreadsheetApp.openById(FORM), sheet = CFG.tab ? src.getSheetByName(CFG.tab) : src.getSheets()[0];
-        if (!sheet) throw Error('タブ名を確認');
-        const h = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(x => x.trim());
-        const ix = ['name', 'kana', 'part', 'stamp', 'action', 'wish'].map(k => CFG[k] ? h.indexOf(CFG[k]) : -1);
-        if (ix.some((x, i) => x < 0 && (i < 4 || i === 4 && CFG.action || i === 5 && CFG.wish))) throw Error('CFGの見出しを確認');
+        const cfg = formCfg_(), sheet = formTab_(SpreadsheetApp.openById(FORM), cfg.tab), again = '。メニューの「設定の確認・変更」で、フォームの列を選び直してください';
+        if (!sheet) throw Error('フォームの回答先に「' + cfg.tab + '」タブがありません' + again);
+        const h = formHead_(sheet), keys = ['name', 'kana', 'part', 'stamp', 'action', 'wish'];
+        // 必須は氏名とパート。ほかは指定したときだけ探す。回答日時はフォームが自動で付ける列なので、なければ空にする
+        cfg.stamp = [cfg.stamp, 'タイムスタンプ', 'Timestamp'].find(x => x && h.includes(x)) || '';
+        const lack = keys.filter(k => cfg[k] ? !h.includes(cfg[k]) : k === 'name' || k === 'part').map(k => '「' + (cfg[k] || { name: '氏名', part: 'パート' }[k]) + '」');
+        if (lack.length) throw Error('フォームの回答先に' + lack.join('') + 'の列がありません' + again);
+        const ix = keys.map(k => cfg[k] ? h.indexOf(cfg[k]) : -1);
         if (sheet.getLastRow() < 2) return 0;
         const cols = ix.map(x => x < 0 ? [] : sheet.getRange(2, x + 1, sheet.getLastRow() - 1, 1).getDisplayValues());
-        const q = rows_(ENTRY_), seen = new Set(q.map(r => r[0])), people = rows_('団員'), out = [];
+        // 読む列を後から変えるとエントリーIDも変わるので、元行と回答日時が同じ回答も取り込み済みとみなす
+        const q = rows_(ENTRY_), seen = new Set(q.map(r => r[0])), taken = new Set(q.filter(r => r[9]).map(r => r[1] + '/' + r[9])), people = rows_('団員'), out = [];
         cols[0].forEach((_, i) => {
             const [n, k, p, t, a, w] = cols.map(col => col[i]?.[0] || ''); if (!n) return;
             const id = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([t, n, k, p, a, w]), Utilities.Charset.UTF_8));
-            if (seen.has(id)) return; seen.add(id);
+            if (seen.has(id) || t && taken.has(i + 2 + '/' + t)) return; seen.add(id);
             const hits = people.filter(m => norm_(m[1]) === norm_(n) || k && norm_(m[2]) === norm_(k)).map(m => m[0]);
             const repeat = q.concat(out).some(m => norm_(m[2]) === norm_(n) || k && norm_(m[3]) === norm_(k));
             out.push([id, i + 2, n, k, p, a, hits.join(','), hits.length || repeat ? ENTRY_STATE_.check : ENTRY_STATE_.todo, uuid_(), t, w]);
