@@ -251,6 +251,8 @@ function initialize_(d) {
     setup_(d.empty);
     return { state: settingsState_(), notes: [] };
 }
+// 初期化で作るタブ（左からの順）
+const TABS_ = [ENTRY_, '団員', 'パート', '練習', '履歴', '曲枠'];
 // 初期化してよい表か。当てはまった理由ごとに、直し方を添えて止める
 function blank_(db, SRC, FORM) {
     const known = prop_().getProperty('db'), again = '新しい空のスプレッドシートを作り、Apps Script を入れて手順1からやり直してください';
@@ -258,9 +260,9 @@ function blank_(db, SRC, FORM) {
     if (known) throw Error('このスクリプトは別の管理表で初期化済みです（スクリプト プロパティ db に別の表のIDがあります）。' + again + '。db を消すと、元の管理表の団員画面が動かなくなります');
     if (db.getId() === SRC) throw Error('この表は SOURCE_SHEET（旧出欠表）に指定されています。管理表には旧出欠表とは別の、新しい空のスプレッドシートを使ってください');
     if (db.getId() === FORM) throw Error('この表は FORM_SHEET（フォームの回答先）に指定されています。管理表にはフォームの回答先とは別の、新しい空のスプレッドシートを使ってください');
-    const sheets = db.getSheets();
-    if (sheets.length !== 1) throw Error('タブが ' + sheets.length + ' 個あります（' + sheets.map(s => '「' + s.getName() + '」').join('') + '）。初期化前の表はタブを1つだけにします。途中でエラーになりタブが一部できた表なら、' + again);
-    if (sheets[0].getLastRow()) throw Error('タブ「' + sheets[0].getName() + '」に入力があります（' + sheets[0].getLastRow() + ' 行目まで）。初期化前の表は空にします。書式だけでなく、空白に見えるセルの値も消してください');
+    // ほかのタブがあっても、作るタブと名前が重ならなければよい。既存のタブには書き込まない
+    const same = db.getSheets().map(s => s.getName()).filter(n => TABS_.includes(n));
+    if (same.length) throw Error('これから作るタブと同じ名前のタブがあります（' + same.map(n => '「' + n + '」').join('') + '）。そのタブの名前を変えるか、' + again);
 }
 function init_() { setup_(false) }
 function empty_() { setup_(true) }

@@ -25,8 +25,9 @@ for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal
 assert.throws(()=>rows_('練習'),/管理表が初期化されていません/);assert.throws(()=>merge_([]),/管理表が初期化されていません/);
 // 初期化できない表は、理由ごとに分けて止める
 const S0=book.sheets;
-book.sheets=[S0[0],{getName:()=>'シート2',getLastRow:()=>0}];assert.throws(()=>empty_(),/タブが 2 個あります（「シート1」「シート2」）/);
-book.sheets=[{getName:()=>'メモ',getLastRow:()=>3}];assert.throws(()=>empty_(),/タブ「メモ」に入力があります（3 行目まで）/);book.sheets=S0;
+book.sheets=[S0[0],{getName:()=>'練習'},{getName:()=>'団員'}];assert.throws(()=>empty_(),/同じ名前のタブがあります（「練習」「団員」）/);assert(settingsState_().block.includes('同じ名前のタブ'));
+// ほかのタブは、いくつあっても入力があってもよい
+book.sheets=[S0[0],{getName:()=>'メモ',getLastRow:()=>3},{getName:()=>'練習予定'}];blank_(book,'','');assert.equal(settingsState_().block,'');book.sheets=S0;
 book.id='abcdefghijklmnop';assert.throws(()=>init_(),/SOURCE_SHEET（旧出欠表）に指定されています/);
 props.SOURCE_SHEET='qrstuvwxyzabcdefg';assert.throws(()=>empty_(),/FORM_SHEET（フォームの回答先）に指定されています/);props.SOURCE_SHEET='https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit';book.id=1;
 assert.equal(Object.keys(tables).length,0);
@@ -54,7 +55,7 @@ assert.equal(phase_('保留'),'開催未定');assert.equal(phase_('募集'),'詳
 assert.equal(Object.keys(tables.練習.rules).length,1);
 onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['フォーム差分確認','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）','-','設定の確認・変更']);
 sync_();sync_();
-assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.エントリー.length,3);assert.equal(tables.エントリー[2][7],'要確認（重複の疑い）');
+assert.deepEqual(Object.keys(tables),Array.from(TABS_));assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.エントリー.length,3);assert.equal(tables.エントリー[2][7],'要確認（重複の疑い）');
 tables.エントリー[1][7]='登録する';approve_();approve_();assert.equal(tables.団員.length,7);
 // フォーム送信時の自動取り込み: 設定は1つだけ。登録済みトリガーのIDがある呼び出しだけ取り込む
 assert.equal(formTriggerOff_(),0);assert.equal(formTrigger_(),0);assert.equal(formTrigger_(),0);assert.equal(triggers.length,1);assert.equal(triggers[0].h,'onFormResponse');assert.equal(triggers[0].src,'abcdefghijklmnop');
