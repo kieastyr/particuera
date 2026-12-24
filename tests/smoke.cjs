@@ -16,11 +16,11 @@ const props={GROUP_PASSWORD:'test',SOURCE_SHEET:'https://docs.google.com/spreads
 // 架空のカレンダー。タグ・終日・削除だけを模擬する
 function calEvent(title,start,end,o,allDay){const tags={},ev={title,start,end,allDay,location:o?.location,description:o?.description,getTag:k=>tags[k]??null,setTag(k,v){tags[k]=v;return ev},isAllDayEvent:()=>allDay,setTitle(t){ev.title=t},setLocation(t){ev.location=t},setDescription(t){ev.description=t},setTime(a,b){ev.start=a;ev.end=b},setAllDayDate(d){ev.start=d},deleteEvent(){calEvents.splice(calEvents.indexOf(ev),1)}};calEvents.push(ev);return ev}
 const notion={results:[],next_cursor:null};
-const ctx={assert,console,tables,triggers,book:db,form,shown,props,calEvents,calEvent,notion,UrlFetchApp:{fetch:()=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(notion)})},CalendarApp:{getCalendarById:id=>id==='demo@group.calendar.google.com'?{getEvents:()=>calEvents.slice(),createEvent:(t,a,b,o)=>calEvent(t,a,b,o,false),createAllDayEvent:(t,d,o)=>calEvent(t,d,null,o,true)}:null},HtmlService:{createHtmlOutputFromFile:f=>({file:f,content:'',append(s){this.content+=s;return this},setTitle(t){this.title=t;return this}})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>k==='db'?dbID:(props[k]||null),setProperty:(k,v)=>dbID=v,deleteProperty:()=>dbID=undefined})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{newConditionalFormatRule:()=>{const r={},b={whenFormulaSatisfied(f){r.formula=f;return b},setBackground(c){r.bg=c;return b},setFontColor(c){r.color=c;return b},setRanges(x){r.ranges=x;return b},build:()=>r};return b},newDataValidation:()=>{const r={},b={requireValueInList(l,d){r.list=l;r.dropdown=d;return b},setAllowInvalid(x){r.allowInvalid=x;return b},setHelpText(t){r.help=t;return b},build:()=>r};return b},getUi:()=>({showSidebar:h=>shown.sidebar=h,createMenu:name=>{const m={name,items:[],addItem(l,f){m.items.push([l,f]);return m},addSeparator(){m.items.push('-');return m},addSubMenu(x){m.items.push({sub:x.name,items:x.items});return m},addToUi(){shown.menu=m}};return m}}),getActiveSpreadsheet:()=>db,openById:id=>id===1?stale():{getSheetByName:n=>sheet(sample[n]||form),getSheets:()=>[sheet(form)]},flush(){}},Utilities:{sleep(){},getUuid:crypto.randomUUID,formatDate:()=>'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>s,DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'}),getProjectTriggers:()=>triggers.slice(),deleteTrigger:t=>triggers.splice(triggers.indexOf(t),1),newTrigger:h=>({forSpreadsheet:src=>({onFormSubmit:()=>({create:()=>{const t={h,src,id:'uid'+(++trigSeq),getHandlerFunction:()=>h,getUniqueId:()=>t.id};triggers.push(t);return t}})})})}};
+const ctx={assert,console,tables,triggers,book:db,form,shown,props,calEvents,calEvent,notion,UrlFetchApp:{fetch:()=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(notion)})},CalendarApp:{getCalendarById:id=>id==='demo@group.calendar.google.com'?{getEvents:()=>calEvents.slice(),createEvent:(t,a,b,o)=>calEvent(t,a,b,o,false),createAllDayEvent:(t,d,o)=>calEvent(t,d,null,o,true)}:null},HtmlService:{createHtmlOutputFromFile:f=>({file:f,content:'',append(s){this.content+=s;return this},setTitle(t){this.title=t;return this}})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>k==='db'?dbID:(props[k]||null),setProperty:(k,v)=>dbID=v,deleteProperty:()=>dbID=undefined})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{newConditionalFormatRule:()=>{const r={},b={whenFormulaSatisfied(f){r.formula=f;return b},setBackground(c){r.bg=c;return b},setFontColor(c){r.color=c;return b},setRanges(x){r.ranges=x;return b},build:()=>r};return b},newDataValidation:()=>{const r={},b={requireValueInList(l,d){r.list=l;r.dropdown=d;return b},setAllowInvalid(x){r.allowInvalid=x;return b},setHelpText(t){r.help=t;return b},build:()=>r};return b},getUi:()=>({ButtonSet:{OK_CANCEL:'oc'},Button:{OK:'ok',CANCEL:'cancel'},alert:(t,m)=>{shown.alert=m;return shown.answer||'ok'},showSidebar:h=>shown.sidebar=h,createMenu:name=>{const m={name,items:[],addItem(l,f){m.items.push([l,f]);return m},addSeparator(){m.items.push('-');return m},addSubMenu(x){m.items.push({sub:x.name,items:x.items});return m},addToUi(){shown.menu=m}};return m}}),getActiveSpreadsheet:()=>db,openById:id=>id===1?stale():{getSheetByName:n=>sheet(sample[n]||form),getSheets:()=>[sheet(form)]},flush(){}},Utilities:{sleep(){},getUuid:crypto.randomUUID,formatDate:()=>'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>s,DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'}),getProjectTriggers:()=>triggers.slice(),deleteTrigger:t=>triggers.splice(triggers.indexOf(t),1),newTrigger:h=>({forSpreadsheet:src=>({onFormSubmit:()=>({create:()=>{const t={h,src,id:'uid'+(++trigSeq),getHandlerFunction:()=>h,getUniqueId:()=>t.id};triggers.push(t);return t}})})})}};
 vm.runInNewContext(fs.readFileSync('src/Code.gs','utf8')+`
 // メニューは作業の流れの順。初期化前だけ初期化のサブメニューを出す
 const flat=m=>m.items.map(x=>x==='-'?'-':x.sub?{sub:x.sub,items:x.items.map(y=>y[0])}:x[0]);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),[{sub:'初期化（最初に1回だけ）',items:['空の管理表で開始','初回移行']},'-','フォーム差分確認','「登録する」を団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）']);
+onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),[{sub:'初期化（最初に1回だけ）',items:['空の管理表で開始','初回移行']},'-','フォーム差分確認','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）']);
 for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal(typeof this[x[1]],'function',x[1]);
 assert.throws(()=>rows_('練習'),/管理表が初期化されていません/);assert.throws(()=>merge_([]),/管理表が初期化されていません/);
 // 初期化できない表は、理由ごとに分けて止める
@@ -52,7 +52,7 @@ tables.練習.rules[12]=old;tables.練習[1][11]='確定';merge_([]);assert.equa
 tables.練習.forEach((r,k)=>{if(k)r[11]=P[k]});}
 assert.equal(phase_('保留'),'開催未定');assert.equal(phase_('募集'),'詳細未定');assert.equal(phase_(' 確定 '),'詳細確定');assert.equal(phase_('中止'),'中止');assert.equal(phase_('詳細確定'),'詳細確定');
 assert.equal(Object.keys(tables.練習.rules).length,1);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['フォーム差分確認','「登録する」を団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）']);
+onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['フォーム差分確認','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）']);
 sync_();sync_();
 assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.エントリー.length,3);assert.equal(tables.エントリー[2][7],'要確認（重複の疑い）');
 tables.エントリー[1][7]='登録する';approve_();approve_();assert.equal(tables.団員.length,7);
@@ -74,13 +74,13 @@ assert.equal(tables.パート[11][0],'ヴァイオリン');tables.パート[11][
 tables.エントリー.push(['r1','9','架空 甲','かくう こう','13. 打楽器','','','登録する','m-a','',''],['r2','10','架空 乙','かくう おつ','１．ヴァイオリン','','','登録する','m-b','','']);
 approve_();assert.equal(tables.団員.find(r=>r[0]==='m-a')[3],'打楽器');assert.equal(tables.団員.find(r=>r[0]==='m-b')[3],'1. ヴァイオリン');
 tables.エントリー.push(['r3','11','架空 丙','かくう へい','エレキギター','','','登録する','m-c','','']);assert.throws(()=>approve_(),/パート「エレキギター」がパートタブにありません/);tables.エントリー.pop();
-// 「登録する」を団員に反映: 結果を表示する。I列が空ならIDを作る。誤りが1行でもあれば何も書き込まない
+// エントリーを団員に反映: 結果を表示する。I列が空ならIDを作る。誤りが1行でもあれば何も書き込まない
 {const n=tables.団員.length,before=tables.団員.slice();let r=approve_();assert.deepEqual([r.added,r.known],[0,0]);assert(shown.toast.includes('「登録する」の行はありませんでした'));
 tables.エントリー.push(['r4','12','架空 丁','かくう てい','ホルン','','','登録する','','','']);r=approve_();assert.equal(r.added,1);assert.deepEqual(Array.from(r.rows),[3]);assert(shown.toast.includes('1 人を追加しました（3 行目）'));
 const q4=tables.エントリー.at(-1);assert(q4[8]);assert.equal(q4[7],'登録済（自動）');assert.equal(tables.団員[2][0],q4[8]);assert.equal(tables.団員[2][1],'架空 丁');
 tables.エントリー.push(['r5','13','架空 戊','かくう ぼ','フルート','','','登録する','m-e','',''],['r6','14','架空 己','かくう き','ハープ','','','登録する','m-f','','']);
 assert.throws(()=>approve_(),/パート「ハープ」がパートタブにありません.*どの行も登録していません/);assert.equal(tables.団員.length,n+1);assert.equal(tables.エントリー.at(-2)[7],'登録する');
-tables.エントリー.at(-1)[2]='架空 戊';tables.エントリー.at(-1)[3]='';tables.エントリー.at(-1)[4]='チェロ';assert.throws(()=>approve_(),/同じ氏名かかなの団員がいます（団員ID m-e）/);assert.equal(tables.団員.length,n+1);
+tables.エントリー.at(-1)[2]='架空 戊';tables.エントリー.at(-1)[3]='';tables.エントリー.at(-1)[4]='チェロ';shown.answer='cancel';assert(approve_().canceled);shown.answer='ok';assert(shown.alert.includes('今回いっしょに登録する人: 架空 戊（フルート）'));assert.equal(tables.団員.length,n+1);assert.equal(tables.エントリー.at(-1)[7],'登録する');
 tables.エントリー.pop();r=approve_();assert.equal(r.added,1);assert.equal(tables.団員[1][0],'m-e');
 tables.エントリー.push(['r7','15','架空 戊','かくう ぼ','フルート','','','登録する','m-e','','']);r=approve_();assert.deepEqual([r.added,r.known],[0,1]);assert(shown.toast.includes('既に団員にいる 1 人'));
 // 「登録済（自動）」なのに団員にいない行（手で選んだ誤操作）は登録せずに知らせる
@@ -88,6 +88,33 @@ tables.エントリー.push(['r8','16','架空 庚','かくう こう2','ホル�
 assert(shown.toast.includes('「登録済（自動）」ですが団員タブにいません'));assert(!tables.団員.some(x=>x[0]==='m-g'));
 tables.エントリー.at(-1)[7]='登録する';r=approve_();assert.equal(r.added,1);assert.equal(r.stray.length,0);
 tables.エントリー.splice(-4);tables.団員.splice(0,tables.団員.length,...before);}
+// 退団・休団・復帰: 登録済の人を「登録しない」にすると辞退日に実行日、「登録する」に戻すと空になる。行とIDは残す
+{const T=tables.団員,E=tables.エントリー,keepT=T.map(r=>r.slice()),keepE=E.map(r=>r.slice()),day=today_();
+E.push(['w1','20','架空 退','かくう たい','ホルン','','','登録する','m-w','','']);approve_();const m=()=>T.find(r=>r[0]==='m-w'),n=T.length,q=E.at(-1),gone=()=>T.filter(x=>x[8]===day).length,g=gone();m()[4]='1st';
+assert(roster('test').some(p=>p.id==='m-w'));q[7]='登録しない';
+shown.alert='';shown.answer='cancel';let r=approve_();assert(r.canceled);assert.equal(m()[8],'');assert(shown.alert.includes('架空 退（ホルン）'));
+// 退団と新規登録が同時でも、行がずれずに正しい人へ入る
+shown.answer='ok';E.push(['w2','21','架空 新','あ','フルート','','','登録する','m-n','','']);r=approve_();assert.deepEqual([r.added,Array.from(r.left).join()],[1,'架空 退']);
+assert.equal(m()[8],day);assert.equal(m()[4],'1st');assert.equal(T.length,n+1);assert.equal(gone(),g+1);assert.equal(q[7],'登録しない');assert(!roster('test').some(p=>p.id==='m-w'));assert(shown.toast.includes('退団・休団: 架空 退（1 人'));
+// もう一度実行しても確認は出ず、手で直した辞退日も変わらない
+m()[8]='2026-01-05';shown.alert='';r=approve_();assert.equal(shown.alert,'');assert.equal(r.left.length,0);assert.equal(m()[8],'2026-01-05');
+// 退団中の人がフォームを再送信したら、復帰の手順を知らせる
+E.push(['w3','22','架空 退','かくう たい','ホルン','','','登録する','m-x','','']);shown.answer='cancel';assert(approve_().canceled);assert(shown.alert.includes('退団・休団の日が入っている団員: 架空 退（ホルン）'));E.at(-1)[7]='登録しない';shown.alert='';shown.answer='ok';approve_();assert.equal(shown.alert,'');E.pop();
+q[7]='登録する';r=approve_();assert.deepEqual([r.added,r.known,Array.from(r.back).join()],[0,0,'架空 退']);assert.equal(m()[8],'');assert.equal(q[7],'登録済（自動）');assert(roster('test').some(p=>p.id==='m-w'));
+// 同姓同名の別人: 確認して登録でき、以後はIDで別々に扱う。同じ人の再回答を「登録しない」にしても本人は退団にならない
+E.push(['w4','23','架空 退','かくう たい','フルート','','','登録する','m-y','','']);shown.alert='';r=approve_();assert.equal(r.added,1);assert(shown.alert.includes('既にいる団員: 架空 退（ホルン）'));assert.equal(T.filter(x=>x[1]==='架空 退').length,2);
+shown.alert='';approve_();assert.equal(shown.alert,'');
+E.push(['w5','24','架空 退','かくう たい','ホルン','','','登録しない','m-z','','']);assert.equal(approve_().left.length,0);E.pop();
+E.at(-1)[7]='登録しない';approve_();assert.equal(T.find(x=>x[0]==='m-y')[8],day);assert.equal(m()[8],'');
+// 確認している間に同じ氏名の人が増えたら、登録せずに止める
+E.push(['w6','25','架空 間','あいだ','ホルン','','','登録する','m-p','','']);E.push(['w7','26','架空 間','あいだ','チェロ','','','登録する','m-q','','']);
+{const ui=SpreadsheetApp.getUi,k=T.length;SpreadsheetApp.getUi=()=>({...ui(),alert:()=>{T.push(['m-r','架空 間','あいだ','フルート','','','','','','','']);return 'ok'}});
+assert.throws(()=>approve_(),/確認している間に、エントリーか団員が変わりました/);SpreadsheetApp.getUi=ui;assert.equal(T.length,k+1);T.pop();}
+// 同じ団員IDの行を2つ登録しない
+E.at(-1)[8]='m-p';assert.throws(()=>approve_(),/団員ID（I列）が、ほかの「登録する」の行と同じです/);assert(!T.some(x=>x[0]==='m-p'));E.splice(-2);
+// 手で入れた日付は「/」や1桁の月日でも読む
+const [y,mo,d]=day.split('-').map(Number);m()[8]=y+'/'+mo+'/'+d;assert(!roster('test').some(p=>p.id==='m-w'));assert.equal(day_('2027/1/5'),'2027-01-05');
+T.splice(0,T.length,...keepT);E.splice(0,E.length,...keepE);}
 // 団員に反映するときの並び: パートタブの順、同じパートはかな順（濁点・小書き・カタカナ・空白を区別しない、空は最後）
 {const T=tables.団員,E=tables.エントリー,keepT=T.slice(),keepE=E.slice();
 const run=(old,add)=>{T.splice(1,T.length,...old.map(([n,k,p])=>[n&&'id-'+n,n,k,p,'○','','','','','','']));E.splice(1,E.length,...add.map(([n,k,p],i)=>['z'+i,'',n,k,p,'','','登録する','id-'+n,'','']));const r=approve_();return {names:T.slice(1).map(x=>x[1]).join(''),rows:Array.from(r.rows)}};
