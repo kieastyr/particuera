@@ -98,6 +98,14 @@ function upgradeLeader_(sh) {
     sh.getRange(1, LEADER_COL_).setValue(LEADER_);
     return true;
 }
+// 団員タブに交互の背景色を付ける。セルの色ではなくシートの機能を使うので、並べ替えても縞が崩れない
+// 既に付いていれば（運営が色を変えたものも）触らない。見た目だけなので、付けられなくても処理は止めない
+function stripe_(sh) {
+    try {
+        if (sh.getBandings().length) return;
+        sh.getRange(2, 1, sh.getMaxRows() - 1, 11).applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false).setFirstRowColor('#ffffff').setSecondRowColor('#f8eeec');
+    } catch (e) { console.warn('交互の背景色を付けられませんでした: ' + e.message) }
+}
 // 団員タブ全体を、パートタブの順、（パトリ）、かな順に並べ替える。パートが不明の行、IDのない行の順で最後に置く
 // 書式やメモも行と一緒に動くように、右端に順位の列を一時的に足してシートの並べ替えを使う。戻り値: 並びが変わったか
 function sortMembers_(parts, leader) {
@@ -214,6 +222,7 @@ function setup_(empty) {
                 sh.getRange(2, 1, sh.getMaxRows() - 1, head.length).setNumberFormat('@'); append_(name, data, db);
             }
             dropdowns_(db);
+            stripe_(db.getSheetByName('団員'));
             entryFormat_(db);
         } catch (e) {
             try { made.reverse().forEach(sh => db.deleteSheet(sh)); prop_().deleteProperty('db') } catch (x) { throw Error('初期化に失敗し、元に戻せませんでした（' + e.message + '）。この表は使わず、新しい空のスプレッドシートでやり直してください') }
@@ -372,6 +381,7 @@ function approve_() {
         for (const t of todo) q.getRange(t.i + 1, 8).setValue(ENTRY_STATE_.done);
         // 登録する人がいなくても、名簿全体を毎回並べ替える（かなやパトリの印を直した後にも使える）
         const members = book_().getSheetByName('団員'), leader = upgradeLeader_(members), sorted = sortMembers_(parts, leader && leaderFirst_());
+        stripe_(members);
         const added = new Set(fresh.map(m => m[0])), rows = members.getDataRange().getDisplayValues().flatMap((r, i) => i && added.has(r[0]) ? [i + 1] : []);
         // 続いた行は「3〜5」のようにまとめる
         const runs = rows.reduce((a, x) => { const z = a.at(-1); if (z && z[1] === x - 1) z[1] = x; else a.push([x, x]); return a }, []).map(([a, b]) => a === b ? a : a + '〜' + b);
