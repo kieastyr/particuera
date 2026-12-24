@@ -86,34 +86,35 @@ function byKana_(a, b) {
     const i = x.findIndex((v, j) => v !== y[j]);
     return i < 0 ? 0 : x[i] < y[i] ? -1 : 1;
 }
-// 団員をパートタブの順・かな順の位置に挿入する。既にいる団員どうしの並びは変えない（手で直した並びを残す）
-// 戻り値: 追加した行番号（昇順）
-function insertMembers_(parts, fresh) {
-    if (!fresh.length) return [];
-    const order = r => parts.indexOf(partOf_(parts, r[3])), add = fresh.slice().sort((a, b) => order(a) - order(b) || byKana_(a, b));
-    const sh = book_().getSheetByName('団員'), old = sh.getDataRange().getDisplayValues().map((r, i) => ({ r, row: i + 1, part: order(r) })).slice(1).filter(x => x.r[0]);
-    if (!old.length) { const row = append_('団員', add); return add.map((_, i) => row + i) }
-    // after: この行の直後に入れる。0 なら最初の団員の前
-    const after = m => {
-        const part = order(m), same = old.filter(x => x.part === part);
-        if (!same.length) return old.filter(x => x.part >= 0 && x.part < part).at(-1)?.row || 0;
-        // 下から、かな順に並んでいる範囲だけをさかのぼる。先頭に置いた首席などは追い越さない
-        let i = same.length;
-        while (i && byKana_(same[i - 1].r, m) > 0 && (i === same.length || byKana_(same[i - 1].r, same[i].r) <= 0)) i--;
-        return i ? same[i - 1].row : old.filter(x => x.row < same[0].row).at(-1)?.row || 0;
-    };
-    const groups = new Map();
-    for (const m of add) { const at = after(m); groups.set(at, [...(groups.get(at) || []), m]) }
-    const list = [...groups].sort((a, b) => a[0] - b[0]), rows = [];
-    // 行番号がずれないように、下の行から挿入する
-    for (const [at, g] of list.slice().reverse()) {
-        const row = at ? at + 1 : old[0].row;
-        if (at) sh.insertRowsAfter(at, g.length); else sh.insertRowsBefore(row, g.length);
-        put_(sh, row, g);
-    }
-    let shift = 0;
-    for (const [at, g] of list) { g.forEach((_, i) => rows.push((at ? at + 1 : old[0].row) + shift + i)); shift += g.length }
-    return rows;
+// 団員タブJ列のパートリーダー（パトリ）の印。○の人をパートの先頭に置く。スクリプト プロパティ LEADER_FIRST が NO なら、印があってもかな順のままにする
+const LEADER_ = 'パトリ', LEADER_COL_ = 10;
+const leaderFirst_ = () => String(prop_().getProperty('LEADER_FIRST') || '').trim().toUpperCase() !== 'NO';
+// 旧版の「予備1」列を「パトリ」列に切り替える。何か入力されていれば変えずに false を返す
+function upgradeLeader_(sh) {
+    const [head, ...rows] = sh.getDataRange().getDisplayValues(), now = String(head[LEADER_COL_ - 1] || '').trim();
+    if (now === LEADER_) return true;
+    if (now !== '予備1' || rows.some(r => String(r[LEADER_COL_ - 1] || '').trim())) return false;
+    dropdown_(sh, DROPDOWNS_.find(x => x[0] === '団員'));
+    sh.getRange(1, LEADER_COL_).setValue(LEADER_);
+    return true;
+}
+// 団員タブ全体を、パートタブの順、（パトリ）、かな順に並べ替える。パートが不明の行、IDのない行の順で最後に置く
+// 書式やメモも行と一緒に動くように、右端に順位の列を一時的に足してシートの並べ替えを使う。戻り値: 並びが変わったか
+function sortMembers_(parts, leader) {
+    const sh = book_().getSheetByName('団員'), rows = sh.getDataRange().getDisplayValues().slice(1);
+    const list = rows.map((r, i) => {
+        const part = parts.indexOf(partOf_(parts, r[3]));
+        return { r, i, at: [r[0] ? 0 : 1, part < 0 ? parts.length : part, leader && String(r[LEADER_COL_ - 1] || '').trim() === '○' ? 0 : 1] };
+    }).sort((a, b) => a.at[0] - b.at[0] || (a.at[0] ? 0 : a.at[1] - b.at[1] || a.at[2] - b.at[2] || byKana_(a.r, b.r)) || a.i - b.i);
+    if (list.every((x, i) => x.i === i)) return false;
+    const rank = []; list.forEach((x, i) => rank[x.i] = [String(i).padStart(6, '0')]);
+    const col = sh.getMaxColumns() + 1;
+    sh.insertColumnAfter(col - 1);
+    try {
+        sh.getRange(2, col, rank.length, 1).setNumberFormat('@').setValues(rank);
+        sh.getRange(2, 1, rank.length, col).sort([{ column: col, ascending: true }]);
+    } finally { sh.deleteColumn(col) }
+    return true;
 }
 function locked_(f) { const l = LockService.getScriptLock(); l.waitLock(15000); try { return f() } finally { try { SpreadsheetApp.flush() } finally { l.releaseLock() } } }
 // メニューは作業の流れの順に並べる。初期化は済むまでの間だけ表示する
@@ -201,7 +202,7 @@ function setup_(empty) {
         try {
             for (const [name, head, data] of [
                 [ENTRY_, ['エントリーID', '元行', '氏名', 'かな', 'パート', '申請内容', '候補ID', '処理', '団員ID', '回答日時', '乗り番・持ち替え希望'], []],
-                ['団員', ['ID', '氏名', 'かな', 'パート', ...columns_().map((s, j) => s || '曲' + (j + 1) + '（未使用）'), '参加開始日', '辞退日(当日から除外)', '予備1', '予備2'], members],
+                ['団員', ['ID', '氏名', 'かな', 'パート', ...columns_().map((s, j) => s || '曲' + (j + 1) + '（未使用）'), '参加開始日', '辞退日(当日から除外)', LEADER_, '予備2'], members],
                 ['パート', ['パート名', 'セクション', '打楽器なしの練習で除外'], PART_DEFAULTS_],
                 ['練習', ['ID', '日付', '名称', '時間', '会場', '指導', '対象', '打楽器', '詳細', 'アクセス', '締切日', '段階', 'Notion ID', '同期状態'], events.map(r => [...r, '詳細未定', '', ''])],
                 ['履歴', ['団員ID', '練習ID', '回答', '到着', '退出', '運営保管欄', '曲別JSON', '更新日時', '版', '期限後'], log],
@@ -223,9 +224,10 @@ function setup_(empty) {
 // 段階・処理の列を、決まった値だけを選べるプルダウンにする（初期化時に実行）
 const DROPDOWNS_ = [
     ['練習', 12, PHASES_, '開催未定・中止: 団員に表示しない／詳細未定: 表示して出欠を集める／詳細確定: 曲枠と曲ごとの出欠も表示'],
-    [ENTRY_, 8, Object.values(ENTRY_STATE_), '登録・復帰する人は「登録する」、登録しない人と退団・休団する人は「登録しない」にして、メニューの「エントリーを団員に反映」を実行。「登録済（自動）」はスクリプトが入れる値で、選ばない'],
+    [ENTRY_, 8, Object.values(ENTRY_STATE_), '登録・復帰する人と、氏名・かな・パートを直した人は「登録する」、登録しない人と退団・休団する人は「登録しない」にして、メニューの「エントリーを団員に反映」を実行。「登録済（自動）」はスクリプトが入れる値で、選ばない'],
     ['パート', 2, SECTIONS_, '団員画面の絞り込みと、練習タブG列（対象）の判定に使うセクション'],
-    ['パート', 3, ['○'], '練習タブH列が「無」の練習で対象外にするパートに○']
+    ['パート', 3, ['○'], '練習タブH列が「無」の練習で対象外にするパートに○'],
+    ['団員', LEADER_COL_, ['○'], 'パートリーダーに○。「エントリーを団員に反映」で、名簿のパートの先頭に並ぶ']
 ];
 // 処理が済んだ行（登録済（自動）・登録しない）を灰色にし、未処理の行を目立たせる
 function entryFormat_(b) {
@@ -233,11 +235,14 @@ function entryFormat_(b) {
     sh.setConditionalFormatRules(sh.getConditionalFormatRules().concat(SpreadsheetApp.newConditionalFormatRule()
         .whenFormulaSatisfied('=OR($H2="' + ENTRY_STATE_.done + '",$H2="' + ENTRY_STATE_.no + '")').setBackground('#f3eeed').setFontColor('#9a8a88').setRanges([range]).build()));
 }
+function dropdown_(sh, [, col, list, help]) {
+    sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).setHelpText(help).build());
+}
 function dropdowns_(b) {
-    for (const [tab, col, list, help] of DROPDOWNS_) {
-        const sh = b.getSheetByName(tab);
-        if (!sh) throw Error(tab + ' タブがありません');
-        sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).setHelpText(help).build());
+    for (const x of DROPDOWNS_) {
+        const sh = b.getSheetByName(x[0]);
+        if (!sh) throw Error(x[0] + ' タブがありません');
+        dropdown_(sh, x);
     }
 }
 const norm_ = s => String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerCase();
@@ -295,13 +300,14 @@ function formTriggerOff_() {
 // エントリーと団員を読み、反映する内容を決める。書き込みはしない。誤りがあれば止める
 // 団員とはエントリーI列（団員ID）だけで結び付ける。twins: 新しく登録する人のうち、同じ氏名かかなの人がいる行
 function approvePlan_() {
-    const people = rows_('団員'), parts = parts_(), q = book_().getSheetByName(ENTRY_), todo = [], fresh = [], stray = [], back = [], twins = [], no = new Set();
+    const people = rows_('団員'), parts = parts_(), q = book_().getSheetByName(ENTRY_), todo = [], fresh = [], stray = [], back = [], twins = [], changed = [], no = new Set(), yes = new Set(), done = new Set();
     const at = i => 'エントリー ' + (i + 1) + ' 行目';
     q.getDataRange().getDisplayValues().forEach((r, i) => {
         const state = String(r[7]).trim(), given = String(r[8]).trim();
         if (!i) return;
         if (state === ENTRY_STATE_.no) { no.add(given); return }
         if (state === ENTRY_STATE_.done && !people.some(m => m[0] === given)) { stray.push(i + 1); return }
+        if (state === ENTRY_STATE_.done) done.add(given);
         if (state !== ENTRY_STATE_.yes) return;
         // 先頭の番号や空白の違いは無視してパートタブと照合し、パートタブの名前で登録する
         const part = partOf_(parts, r[4])?.name;
@@ -309,59 +315,77 @@ function approvePlan_() {
         if (!String(r[2]).trim()) throw Error(at(i) + 'の氏名が空です。どの行も登録していません');
         // 団員ID（I列）が空の行（手入力・貼り付けなど）は、ここでIDを作る
         const id = given || uuid_(), member = people.find(m => m[0] === id);
-        todo.push({ i, id, set: id !== r[8] });
-        if (member) { if (String(member[8]).trim()) back.push(member); return }
-        if (fresh.some(m => m[0] === id)) throw Error(at(i) + 'の団員ID（I列）が、ほかの「' + ENTRY_STATE_.yes + '」の行と同じです。同じ人なら片方を「' + ENTRY_STATE_.no + '」に、別人ならこの行のI列を空にしてください。どの行も登録していません');
-        const m = [id, r[2], r[3], part, '', '', '', today_(), '', '', ''], hit = x => norm_(x[1]) === norm_(r[2]) || r[3] && norm_(x[2]) === norm_(r[3]);
+        if (yes.has(id)) throw Error(at(i) + 'の団員ID（I列）が、ほかの「' + ENTRY_STATE_.yes + '」の行と同じです。同じ人なら片方を「' + ENTRY_STATE_.no + '」に、別人ならこの行のI列を空にしてください。どの行も登録していません');
+        yes.add(id); todo.push({ i, id, set: id !== r[8] });
+        const hit = x => norm_(x[1]) === norm_(r[2]) || r[3] && norm_(x[2]) === norm_(r[3]);
+        if (member) {
+            if (String(member[8]).trim()) back.push(member);
+            // 氏名・かな・パートはエントリーに合わせる。かなが空なら団員のかなを残し、パートは番号や空白だけの違いなら変えない
+            const to = [id, r[2], String(r[3]).trim() ? r[3] : member[2], partKey_(member[3]) === partKey_(part) ? member[3] : part];
+            const diff = [1, 2, 3].filter(c => String(to[c]).trim() !== String(member[c]).trim());
+            if (diff.length) changed.push({ row: i + 1, from: member, to, diff, same: diff.some(c => c < 3) ? people.filter(x => x[0] !== id && hit(x)) : [], key: JSON.stringify([i, member.slice(0, 4), to]) });
+            return;
+        }
+        const m = [id, r[2], r[3], part, '', '', '', today_(), '', '', ''];
         const same = [...people.filter(hit).map(m => ({ m })), ...fresh.filter(hit).map(m => ({ m, fresh: true }))];
         // key: 確認画面に出した内容。確認後に相手や行が変わっていないかを見る
         if (same.length) twins.push({ row: i + 1, m, same, key: JSON.stringify([i, m.slice(1, 4), same.map(x => [x.fresh ? '' : x.m[0], ...x.m.slice(1, 4), x.m[8]])]) });
         fresh.push(m);
     });
-    // 同じIDの行に「登録する」もあれば、登録するほうを優先する。辞退日が入っている人はそのままにする
-    todo.forEach(t => no.delete(t.id));
-    return { parts, q, todo, fresh, stray, back, twins, left: people.filter(m => no.has(m[0]) && !String(m[8]).trim()) };
+    // 同じIDの行に「登録する」「登録済（自動）」もあれば（行のコピーなど）、そちらを優先する。辞退日が入っている人はそのままにする
+    [...yes, ...done].forEach(id => no.delete(id));
+    return { parts, q, todo, fresh, stray, back, twins, changed, left: people.filter(m => no.has(m[0]) && !String(m[8]).trim()) };
 }
 // エントリーの「登録する」「登録しない」を団員に反映する。全行を先に確かめ、誤りがあれば何も書き込まずに止める
-// 登録する: 団員にいなければ追加し、辞退日が入っている人は空に戻す（復帰）
+// 登録する: 団員にいなければ追加する。いれば氏名・かな・パートをエントリーに合わせ、辞退日が入っている人は空に戻す（復帰）
 // 登録しない: 団員にいれば辞退日に実行した日を入れる（退団・休団）。行は消さない。既に入っている辞退日は変えない
 // 「登録済（自動）」なのに団員にいない行（手で選んだ誤操作など）は、登録せずに知らせる
 // 同じ氏名・かなの人がいる行は、同じ人の再回答か別人かを機械では決められないので、運営に確かめてから別人として登録する。登録後はIDだけで見分ける
-// 戻り値: { added: 追加した人数, known: 既に団員にいて登録済にした人数（復帰を除く）, back: 復帰した人の氏名, left: 退団・休団にした人の氏名, rows: 追加した行番号, stray: 誤りの疑いがある行番号 }
+// 戻り値: { added: 追加した人数, known: 既に団員にいて登録済にした人数（復帰・内容の更新を除く）, changed: 内容を更新した人の氏名, back: 復帰した人の氏名, left: 退団・休団にした人の氏名, rows: 追加した行番号, stray: 誤りの疑いがある行番号 }
 function approve_() {
     // 確認は、画面を開いている間に団員の保存を待たせないよう、ロックの外で行う。ロックの中で読み直し、確認した分だけを反映する
-    const ask = approvePlan_(), named = new Set(ask.twins.map(t => t.key)), agreed = new Set(ask.left.map(m => m[0]));
+    const ask = approvePlan_(), named = new Set([...ask.twins, ...ask.changed].map(t => t.key)), agreed = new Set(ask.left.map(m => m[0]));
     const who = m => m[1] + '（' + m[3] + '）', stop = '\n\nキャンセルすると、ほかの人も含めて何も反映しません。';
-    const canceled = { added: 0, known: 0, back: [], left: [], rows: [], stray: [], canceled: true };
+    const canceled = { added: 0, known: 0, changed: [], back: [], left: [], rows: [], stray: [], canceled: true };
     const ok = (title, text) => { const ui = SpreadsheetApp.getUi(); return ui.alert(title, text + stop, ui.ButtonSet.OK_CANCEL) === ui.Button.OK };
     if (ask.twins.length && !ok('同じ氏名・かなの人の確認', '同じ氏名かかなの人がいます。次の ' + ask.twins.length + ' 人を、別人として新しく登録しますか？\n\n'
         + ask.twins.map(t => 'エントリー ' + t.row + ' 行目 ' + who(t.m) + '\n' + t.same.map(x => '　← ' + (x.fresh ? '今回いっしょに登録する人' : String(x.m[8]).trim() ? '退団・休団の日が入っている団員' : '既にいる団員') + ': ' + who(x.m)).join('\n')).join('\n')
-        + '\n\n別人なら「OK」を押し、登録後に団員タブの氏名を「山田 花子（Vn）」のように直して見分けられるようにします。\n同じ人の再回答なら「キャンセル」を押し、その行を「' + ENTRY_STATE_.no + '」にします。退団・休団からの復帰なら、さらに元のエントリーを「' + ENTRY_STATE_.yes + '」にします（元のエントリーがなければ、団員タブの辞退日を空にします）。')) return canceled;
+        + '\n\n別人なら「OK」を押します。団員画面で見分けられるよう、エントリーの氏名（C列）を「山田 花子（Vn）」のように直しておきます。\n同じ人の再回答なら「キャンセル」を押し、その行を「' + ENTRY_STATE_.no + '」にします。退団・休団からの復帰なら、さらに元のエントリーを「' + ENTRY_STATE_.yes + '」にします（元のエントリーがなければ、団員タブの辞退日を空にします）。')) return canceled;
+    if (ask.changed.length && !ok('団員の内容を変える確認', '次の ' + ask.changed.length + ' 人の内容を、エントリーに合わせて変えます。\n\n'
+        + ask.changed.map(t => 'エントリー ' + t.row + ' 行目 ' + who(t.from) + '\n' + t.diff.map(c => '　' + ['', '氏名', 'かな', 'パート'][c] + ': ' + (t.from[c] || '（空）') + ' → ' + t.to[c]).join('\n') + t.same.map(x => '\n　※ 同じ氏名かかなの団員がいます: ' + who(x)).join('')).join('\n')
+        + '\n\n出欠の記録と乗り番はそのまま残ります。パートを変えた人は、団員タブの乗り番も確認してください。\n団員タブの内容が正しいときは「キャンセル」を押し、エントリーを同じ内容に直します。')) return canceled;
     if (ask.left.length && !ok('退団・休団にする団員の確認', 'エントリーが「' + ENTRY_STATE_.no + '」になっている次の ' + ask.left.length + ' 人を、今日（' + today_() + '）から退団・休団にします。\n\n' + ask.left.map(who).join('\n') + '\n\n違う人がいるときは「キャンセル」を押し、その人のエントリーを「' + ENTRY_STATE_.yes + '」に直してください。')) return canceled;
     return locked_(() => {
-        const { parts, q, todo, fresh, stray, back, twins, left: leaving } = approvePlan_();
-        if (twins.some(t => !named.has(t.key))) throw Error('確認している間に、エントリーか団員が変わりました。もう一度実行してください。どの行も登録していません');
+        const { parts, q, todo, fresh, stray, back, twins, changed, left: leaving } = approvePlan_();
+        if ([...twins, ...changed].some(t => !named.has(t.key))) throw Error('確認している間に、エントリーか団員が変わりました。もう一度実行してください。どの行も登録していません');
         // IDを先に書く。団員への追加が途中で止まっても、やり直したときに同じ人とわかる
         for (const t of todo) if (t.set) q.getRange(t.i + 1, 9).setNumberFormat('@').setValue(t.id);
-        // 辞退日は、行がずれないよう新しい人を挿入する前に書く。確認画面に出した人だけを退団・休団にする
+        // 既にいる団員の内容と辞退日は、行の位置が変わる並べ替えの前に書く。確認画面に出した人だけを退団・休団にする
         const left = leaving.filter(m => agreed.has(m[0]));
-        if (left.length || back.length) {
+        if (left.length || back.length || changed.length) {
             const sh = book_().getSheetByName('団員'), ids = sh.getDataRange().getDisplayValues().map(r => r[0]);
             const end = (m, v) => sh.getRange(ids.indexOf(m[0]) + 1, 9).setNumberFormat('@').setValue(v);
             left.forEach(m => end(m, today_())); back.forEach(m => end(m, ''));
+            changed.forEach(t => put_(sh, ids.indexOf(t.to[0]) + 1, [t.to]));
         }
-        const rows = insertMembers_(parts, fresh);
+        append_('団員', fresh);
         for (const t of todo) q.getRange(t.i + 1, 8).setValue(ENTRY_STATE_.done);
+        // 登録する人がいなくても、名簿全体を毎回並べ替える（かなやパトリの印を直した後にも使える）
+        const members = book_().getSheetByName('団員'), leader = upgradeLeader_(members), sorted = sortMembers_(parts, leader && leaderFirst_());
+        const added = new Set(fresh.map(m => m[0])), rows = members.getDataRange().getDisplayValues().flatMap((r, i) => i && added.has(r[0]) ? [i + 1] : []);
         // 続いた行は「3〜5」のようにまとめる
         const runs = rows.reduce((a, x) => { const z = a.at(-1); if (z && z[1] === x - 1) z[1] = x; else a.push([x, x]); return a }, []).map(([a, b]) => a === b ? a : a + '〜' + b);
         const where = runs.slice(0, 5).join('、') + (runs.length > 5 ? ' ほか' : '') + ' 行目';
-        const known = todo.length - fresh.length - back.length, names = a => a.slice(0, 5).map(m => m[1]).join('、') + (a.length > 5 ? ' ほか' : '');
+        const known = todo.length - fresh.length - new Set([...back.map(m => m[0]), ...changed.map(t => t.to[0])]).size, names = a => a.slice(0, 5).map(m => m[1]).join('、') + (a.length > 5 ? ' ほか' : '');
         const msg = [!todo.length && !left.length ? 'エントリータブH列が「' + ENTRY_STATE_.yes + '」の行はありませんでした' : '団員タブに ' + fresh.length + ' 人を追加しました' + (fresh.length ? '（' + where + '）' : '') + (known ? '。既に団員にいる ' + known + ' 人は「' + ENTRY_STATE_.done + '」にしました' : '')];
+        if (changed.length) msg.push('内容を更新: ' + names(changed.map(t => t.to)) + '（' + changed.length + ' 人）');
         if (back.length) msg.push('復帰: ' + names(back) + '（' + back.length + ' 人）');
         if (left.length) msg.push('退団・休団: ' + names(left) + '（' + left.length + ' 人、' + today_() + ' から）');
+        if (sorted) msg.push('名簿を並べ替えました');
+        if (!leader) msg.push('団員タブJ列に入力があるか、見出しが違うため、パトリの印は使えません。J列を空にして見出しを「予備1」にし、もう一度実行してください');
         if (stray.length) msg.push('エントリー ' + stray.slice(0, 5).join('・') + (stray.length > 5 ? ' ほか' : '') + ' 行目は「' + ENTRY_STATE_.done + '」ですが団員タブにいません。登録するなら H列を「' + ENTRY_STATE_.yes + '」にして、もう一度実行してください');
         try { SpreadsheetApp.getActiveSpreadsheet()?.toast(msg.join('。'), 'PartiCuera', 20) } catch (e) { }
-        return { added: fresh.length, known, back: back.map(m => m[1]), left: left.map(m => m[1]), rows, stray };
+        return { added: fresh.length, known, changed: changed.map(t => t.to[1]), back: back.map(m => m[1]), left: left.map(m => m[1]), rows, stray };
     })
 }
 function check_(pass) {
