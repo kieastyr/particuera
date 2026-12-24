@@ -1,3 +1,5 @@
+// PartiCuera  Copyright 2026 Kai Kudo
+// SPDX-License-Identifier: Apache-2.0
 // 新しい非公開スプレッドシートにバインドして使用
 function sheetId_(k) {
     const raw = (prop_().getProperty(k) || '').trim();
@@ -8,9 +10,18 @@ function sheetId_(k) {
 }
 const CFG = { tab: 'フォームの回答 1', name: '氏名（漢字）', kana: '氏名（ふりがな）', part: '希望パート', stamp: 'タイムスタンプ', action: '', wish: '' };
 const prop_ = () => PropertiesService.getScriptProperties();
-const songs_ = [1, 2, 3].map((i, j) => prop_().getProperty('SONG_' + i) || ['序曲', '組曲', '交響曲'][j]);
+// 曲は1〜3曲。名前のある SONG_n だけを使い、3つとも空なら既定の3曲にする。j は団員タブの曲の列（E〜G）の位置で、使わない曲の列は読まない
+const slots_ = (() => {
+    const all = ['序曲', '組曲', '交響曲'].map((name, j) => ({ j, name: prop_().getProperty('SONG_' + (j + 1)) || '', preset: name })), used = all.filter(x => x.name.trim());
+    return used.length ? used : all.map(x => ({ j: x.j, name: x.preset }));
+})();
+const songs_ = slots_.map(x => x.name);
 // 作曲者は表示専用。曲名を照合キーとする履歴・曲枠・団員列には影響しない
-const composers_ = [1, 2, 3].map(i => String(prop_().getProperty('COMPOSER_' + i) || '').trim().slice(0, 60));
+const composers_ = slots_.map(x => String(prop_().getProperty('COMPOSER_' + (x.j + 1)) || '').trim().slice(0, 60));
+// 団員タブの E〜G の3列から、使う曲の列だけを songs_ と同じ順で取り出す
+const roles_ = cols => slots_.map(x => cols[x.j]);
+// E〜G の3列ぶんの曲名。使わない曲は空文字
+const columns_ = () => [0, 1, 2].map(j => slots_.find(x => x.j === j)?.name || '');
 // パートマスタ。初期化時の値で、運営がパートタブで名前・並び・セクションを変えられる
 // 列: パート名、セクション、打楽器なしの練習で除外（○）
 const SECTIONS_ = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
@@ -118,7 +129,7 @@ function onOpen() {
 // データは開いた時点の写しを埋め込み、google.script.run 用の公開関数は追加しない
 function plannerData_() {
     // 集計に使う列だけを渡す（氏名・かな・メモは含めない）
-    const parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, p, roles: [a, b, c], start, end }));
+    const parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, p, roles: roles_([a, b, c]), start, end }));
     const events = rows_('練習').map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, phase]) => ({ id, d, title, time, group, perc, phase: phase_(phase) })).filter(e => e.phase === '詳細未定').sort((a, b) => a.d.localeCompare(b.d));
     return { today: today_(), people, events, answers: latest_((m, e) => events.some(t => t.id === e)), songs: songs_, composers: composers_, label: prop_().getProperty('TITLE') || '' };
 }
@@ -154,7 +165,7 @@ function setup_(empty) {
     locked_(() => {
         const db = SpreadsheetApp.getActiveSpreadsheet(), SRC = sheetId_('SOURCE_SHEET'), FORM = sheetId_('FORM_SHEET');
         if (!empty && !SRC) throw Error('SOURCE_SHEET を設定してください');
-        if (new Set(songs_).size !== 3 || songs_.some(s => !s.trim() || s in Object.prototype)) throw Error('異なる3曲の名前を指定してください');
+        if (new Set(songs_).size !== songs_.length || songs_.some(s => s in Object.prototype)) throw Error('曲名（スクリプト プロパティ SONG_1〜3）は、それぞれ別の名前にしてください');
         blank_(db, SRC, FORM);
         const events = [], members = [], log = [], map = new Map(), defaults = partRows_(PART_DEFAULTS_);
         if (!empty) {
@@ -168,7 +179,7 @@ function setup_(empty) {
             });
             for (const tab of ['木管', '金管', '打楽器・鍵盤', 'ヴァイオリン', '中低弦']) {
                 const g = src.getSheetByName(tab).getDataRange(), v = g.getDisplayValues(), notes = g.getNotes();
-                if (v[1].slice(3, 6).join() != songs_.join()) throw Error(tab + ' 曲名を確認');
+                if (v[1].slice(3, 6).join() != columns_().join()) throw Error(tab + ' 曲名を確認');
                 const keys = v[0].slice(6).map(h => map.get(h));
                 if (keys.some((k, i) => !k && v[0][i + 6])) throw Error(tab + ' 日程見出し不一致');
                 v.forEach((r, i) => {
@@ -188,7 +199,7 @@ function setup_(empty) {
         try {
             for (const [name, head, data] of [
                 [ENTRY_, ['エントリーID', '元行', '氏名', 'かな', 'パート', '申請内容', '候補ID', '処理', '新規用ID', '回答日時', '乗り番・持ち替え希望'], []],
-                ['団員', ['ID', '氏名', 'かな', 'パート', ...songs_, '参加開始日', '辞退日(当日から除外)', '予備1', '予備2'], members],
+                ['団員', ['ID', '氏名', 'かな', 'パート', ...columns_().map((s, j) => s || '曲' + (j + 1) + '（未使用）'), '参加開始日', '辞退日(当日から除外)', '予備1', '予備2'], members],
                 ['パート', ['パート名', 'セクション', '打楽器なしの練習で除外'], PART_DEFAULTS_],
                 ['練習', ['ID', '日付', '名称', '時間', '会場', '指導', '対象', '打楽器', '詳細', 'アクセス', '締切日', '段階', 'Notion ID', '同期状態'], events.map(r => [...r, '詳細未定', '', ''])],
                 ['履歴', ['団員ID', '練習ID', '回答', '到着', '退出', '運営保管欄', '曲別JSON', '更新日時', '版', '期限後'], log],
@@ -329,7 +340,7 @@ function roster(pass) {
 function doGet() { return HtmlService.createHtmlOutputFromFile('Index').setTitle('PartiCuera｜練習出欠').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL) }
 function state_(key) {
     check_(key?.pass);
-    const today = today_(), parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, n, p, roles: [a, b, c], start, end }));
+    const today = today_(), parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, n, p, roles: roles_([a, b, c]), start, end }));
     const me = people.filter(m => m.id === key.id && (!m.end || m.end > today));
     if (me.length !== 1) throw Error('氏名を選択し直してください');
     const my = me[0].id;
