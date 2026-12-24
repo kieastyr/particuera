@@ -60,8 +60,47 @@ function append_(s, a, b) {
     if (!a.length) return 0;
     const sh = (b || book_()).getSheetByName(s), n = sh.getLastRow();
     if (n + a.length > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), a.length);
-    sh.getRange(n + 1, 1, a.length, a[0].length).setNumberFormat('@').setValues(a.map(r => r.map(x => String(x ?? '').replace(/^=/, "'="))));
+    put_(sh, n + 1, a);
     return n + 1;
+}
+function put_(sh, row, a) { sh.getRange(row, 1, a.length, a[0].length).setNumberFormat('@').setValues(a.map(r => r.map(x => String(x ?? '').replace(/^=/, "'=")))) }
+// かなの並べ替え用の鍵。カタカナとひらがな、空白の有無は区別しない。清音・濁音・小書きは同じ文字として並べ、同順なら元の文字で決める
+const kana_ = s => String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const kanaKey_ = s => kana_(s).normalize('NFD').replace(/[\u3099\u309aー]/g, '').replace(/[ぁぃぅぇぉっゃゅょゎ]/g, c => String.fromCharCode(c.charCodeAt(0) + 1));
+// 同じパートの2人の並び。かなが空の人は最後
+function byKana_(a, b) {
+    const x = [kana_(a[2]) ? 0 : 1, kanaKey_(a[2]), kana_(a[2])], y = [kana_(b[2]) ? 0 : 1, kanaKey_(b[2]), kana_(b[2])];
+    const i = x.findIndex((v, j) => v !== y[j]);
+    return i < 0 ? 0 : x[i] < y[i] ? -1 : 1;
+}
+// 団員をパートタブの順・かな順の位置に挿入する。既にいる団員どうしの並びは変えない（手で直した並びを残す）
+// 戻り値: 追加した行番号（昇順）
+function insertMembers_(parts, fresh) {
+    if (!fresh.length) return [];
+    const order = r => parts.indexOf(partOf_(parts, r[3])), add = fresh.slice().sort((a, b) => order(a) - order(b) || byKana_(a, b));
+    const sh = book_().getSheetByName('団員'), old = sh.getDataRange().getDisplayValues().map((r, i) => ({ r, row: i + 1, part: order(r) })).slice(1).filter(x => x.r[0]);
+    if (!old.length) { const row = append_('団員', add); return add.map((_, i) => row + i) }
+    // after: この行の直後に入れる。0 なら最初の団員の前
+    const after = m => {
+        const part = order(m), same = old.filter(x => x.part === part);
+        if (!same.length) return old.filter(x => x.part >= 0 && x.part < part).at(-1)?.row || 0;
+        // 下から、かな順に並んでいる範囲だけをさかのぼる。先頭に置いた首席などは追い越さない
+        let i = same.length;
+        while (i && byKana_(same[i - 1].r, m) > 0 && (i === same.length || byKana_(same[i - 1].r, same[i].r) <= 0)) i--;
+        return i ? same[i - 1].row : old.filter(x => x.row < same[0].row).at(-1)?.row || 0;
+    };
+    const groups = new Map();
+    for (const m of add) { const at = after(m); groups.set(at, [...(groups.get(at) || []), m]) }
+    const list = [...groups].sort((a, b) => a[0] - b[0]), rows = [];
+    // 行番号がずれないように、下の行から挿入する
+    for (const [at, g] of list.slice().reverse()) {
+        const row = at ? at + 1 : old[0].row;
+        if (at) sh.insertRowsAfter(at, g.length); else sh.insertRowsBefore(row, g.length);
+        put_(sh, row, g);
+    }
+    let shift = 0;
+    for (const [at, g] of list) { g.forEach((_, i) => rows.push((at ? at + 1 : old[0].row) + shift + i)); shift += g.length }
+    return rows;
 }
 function locked_(f) { const l = LockService.getScriptLock(); l.waitLock(15000); try { return f() } finally { try { SpreadsheetApp.flush() } finally { l.releaseLock() } } }
 // メニューは作業の流れの順に並べる。初期化は済むまでの間だけ表示する
@@ -242,7 +281,7 @@ function formTriggerOff_() {
 }
 // エントリーで「登録する」の行を団員に登録する。全行を先に確かめ、誤りがあれば何も書き込まずに止める
 // 「登録済（自動）」なのに団員にいない行（手で選んだ誤操作など）は、登録せずに知らせる
-// 戻り値: { added: 追加した人数, known: 既に団員にいて登録済にした人数, row: 追加した最初の行, stray: 誤りの疑いがある行番号 }
+// 戻り値: { added: 追加した人数, known: 既に団員にいて登録済にした人数, rows: 追加した行番号, stray: 誤りの疑いがある行番号 }
 function approve_() {
     return locked_(() => {
         const people = rows_('団員'), parts = parts_(), q = book_().getSheetByName(ENTRY_), todo = [], fresh = [], stray = [];
@@ -264,16 +303,18 @@ function approve_() {
             fresh.push([id, r[2], r[3], part, '', '', '', today_(), '', '', '']);
             todo.push({ i, id, set: id !== r[8] });
         });
-        const row = append_('団員', fresh);
-        for (const t of todo) {
-            if (t.set) q.getRange(t.i + 1, 9).setNumberFormat('@').setValue(t.id);
-            q.getRange(t.i + 1, 8).setValue(ENTRY_STATE_.done);
-        }
+        // IDを先に書く。団員への追加が途中で止まっても、やり直したときに同じ人とわかる
+        for (const t of todo) if (t.set) q.getRange(t.i + 1, 9).setNumberFormat('@').setValue(t.id);
+        const rows = insertMembers_(parts, fresh);
+        for (const t of todo) q.getRange(t.i + 1, 8).setValue(ENTRY_STATE_.done);
+        // 続いた行は「3〜5」のようにまとめる
+        const runs = rows.reduce((a, x) => { const z = a.at(-1); if (z && z[1] === x - 1) z[1] = x; else a.push([x, x]); return a }, []).map(([a, b]) => a === b ? a : a + '〜' + b);
+        const where = runs.slice(0, 5).join('、') + (runs.length > 5 ? ' ほか' : '') + ' 行目';
         const known = todo.length - fresh.length;
-        const msg = [!todo.length ? 'エントリータブH列が「' + ENTRY_STATE_.yes + '」の行はありませんでした' : '団員タブに ' + fresh.length + ' 人を追加しました' + (fresh.length ? '（' + row + '〜' + (row + fresh.length - 1) + ' 行目）' : '') + (known ? '。既に団員にいる ' + known + ' 人は「' + ENTRY_STATE_.done + '」にしました' : '')];
+        const msg = [!todo.length ? 'エントリータブH列が「' + ENTRY_STATE_.yes + '」の行はありませんでした' : '団員タブに ' + fresh.length + ' 人を追加しました' + (fresh.length ? '（' + where + '）' : '') + (known ? '。既に団員にいる ' + known + ' 人は「' + ENTRY_STATE_.done + '」にしました' : '')];
         if (stray.length) msg.push('エントリー ' + stray.slice(0, 5).join('・') + (stray.length > 5 ? ' ほか' : '') + ' 行目は「' + ENTRY_STATE_.done + '」ですが団員タブにいません。登録するなら H列を「' + ENTRY_STATE_.yes + '」にして、もう一度実行してください');
         try { SpreadsheetApp.getActiveSpreadsheet()?.toast(msg.join('。'), 'PartiCuera', 20) } catch (e) { }
-        return { added: fresh.length, known, row, stray };
+        return { added: fresh.length, known, rows, stray };
     })
 }
 function check_(pass) {
