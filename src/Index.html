@@ -552,16 +552,30 @@
             color: #6e5754
         }
 
+        /* セクションの数は団体ごとに違う。3個ずつ並べ、余りが出るときは最初の1〜2行を2個ずつにして、行の端までそろえる（下の行のほうが多くなる） */
         .layers {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(6, minmax(0, 1fr));
             gap: 5px;
             margin: 12px 0
         }
 
         .layers button {
+            grid-column: span 2;
             padding: 3px;
-            font-size: 14px
+            font-size: 14px;
+            overflow-wrap: anywhere
+        }
+
+        /* 3で割って2余るとき（最初の2個） */
+        .layers button:first-child:nth-last-child(3n+2),
+        .layers button:nth-child(2):nth-last-child(3n+1),
+        /* 1余るとき（最初の4個） */
+        .layers button:first-child:nth-last-child(3n+1),
+        .layers button:nth-child(2):nth-last-child(3n),
+        .layers button:nth-child(3):nth-last-child(3n+2),
+        .layers button:nth-child(4):nth-last-child(3n+1) {
+            grid-column: span 3
         }
 
         nav button {
