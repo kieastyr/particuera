@@ -106,11 +106,11 @@ function saveSettings_(d) {
         }
         // Notion は初期化の後に設定する
         if (now.ready && d.notion !== undefined) Object.assign(out, notionSettings_(d.notion));
-        if (now.ready && out.FORM_SHEET !== now.form.trim() && formTriggers_().length) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。メニューの「フォーム送信時の自動取り込み」→「設定する」をもう一度実行してください');
+        if (now.ready && out.FORM_SHEET !== now.form.trim() && formTriggers_().length) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。運営パネルで「自動取り込みを解除する」を押してから、「フォーム送信時に自動で取り込む」を押し直してください');
         const keep = Object.fromEntries(Object.entries(out).filter(([, v]) => v));
         prop_().setProperties(keep, false);
         for (const k of Object.keys(out)) if (!out[k]) prop_().deleteProperty(k);
-        if (now.ready) { keepSettings_(book_()); refreshMenu_() }
+        if (now.ready) keepSettings_(book_());
         return { state: settingsState_(), notes };
     })
 }

@@ -33,7 +33,6 @@ function calendarNew_() {
         const name = (get('TITLE') || 'PartiCuera') + ' 練習予定', cal = CalendarApp.createCalendar(name, { timeZone: 'Asia/Tokyo' });
         prop_().setProperties({ CALENDAR_ID: cal.getId() }, false);
         keepSettings_(book_());
-        refreshMenu_();
         notify_('Google カレンダー「' + name + '」を作りました。まだ非公開です', 10);
     });
 }

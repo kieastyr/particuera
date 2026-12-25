@@ -242,26 +242,18 @@ function upgradePhases_(sh) {
 }
 
 // ==== server/menu.gs ====
-// メニューは作業の流れの順に並べる。初期化が済むまでは「初期設定」だけを出し、Notion とカレンダーの項目は、使う設定になっているときだけ出す
+// メニューは入口だけを出す。初期化が済むまでは「初期設定」、済んだ後は「運営パネル」と、練習のたびに使う「曲順検討」
+// ほかの操作は、件数や説明を見てから押せるように運営パネルにまとめる
 function onOpen() {
-    const ui = SpreadsheetApp.getUi(), menu = ui.createMenu('PartiCuera');
-    // 設定を読めないときは、使えるはずの項目を隠さないよう、すべて出す
-    let ready = false, notion = true, calendar = true, known = false;
-    try { ready = !!prop_().getProperty('db'); notion = prop_().getProperty('NOTION_ENABLED') === 'YES'; calendar = !!(prop_().getProperty('CALENDAR_ID') || '').trim(); known = true } catch (e) { }
-    if (!ready) menu.addItem('初期設定', 'settings_');
-    if (known && !ready) return menu.addToUi();
-    if (!ready) menu.addSeparator();
-    else menu.addItem('運営パネル', 'panel_').addSeparator();
-    menu.addItem('フォームの新しい回答を取り込む', 'sync_').addItem('エントリーを団員に反映', 'approve_')
-        .addSubMenu(ui.createMenu('フォーム送信時の自動取り込み').addItem('設定する', 'formTrigger_').addItem('解除する', 'formTriggerOff_')).addSeparator();
-    if (notion) menu.addItem('Notion から練習予定を取り込む', 'syncNotion_');
-    if (calendar) menu.addItem('Google カレンダーに上書きする', 'calendarSync_');
-    if (notion || calendar) menu.addSeparator();
-    menu.addItem('曲順検討（運営用）', 'planner_');
-    if (ready) menu.addSeparator().addItem('設定の確認・変更', 'settings_');
+    const menu = SpreadsheetApp.getUi().createMenu('PartiCuera');
+    // 設定を読めないときは、入口をなくさないよう、すべて出す
+    let ready = true, known = false;
+    try { ready = !!prop_().getProperty('db'); known = true } catch (e) { }
+    if (!ready || !known) menu.addItem('初期設定', 'settings_');
+    if (ready) menu.addItem('運営パネル', 'panel_').addItem('曲順検討', 'planner_');
     menu.addToUi();
 }
-// 設定が変わって項目が増えたときに、再読み込みを待たずにメニューを作り直す。できなくても、次に開いたときに変わる
+// 初期化の後に、再読み込みを待たずにメニューを作り直す。できなくても、次に開いたときに変わる
 function refreshMenu_() { try { onOpen() } catch (e) { console.warn('メニューを作り直せませんでした', e) } }
 
 // ==== server/panel.gs ====
@@ -496,11 +488,11 @@ function saveSettings_(d) {
         }
         // Notion は初期化の後に設定する
         if (now.ready && d.notion !== undefined) Object.assign(out, notionSettings_(d.notion));
-        if (now.ready && out.FORM_SHEET !== now.form.trim() && formTriggers_().length) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。メニューの「フォーム送信時の自動取り込み」→「設定する」をもう一度実行してください');
+        if (now.ready && out.FORM_SHEET !== now.form.trim() && formTriggers_().length) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。運営パネルで「自動取り込みを解除する」を押してから、「フォーム送信時に自動で取り込む」を押し直してください');
         const keep = Object.fromEntries(Object.entries(out).filter(([, v]) => v));
         prop_().setProperties(keep, false);
         for (const k of Object.keys(out)) if (!out[k]) prop_().deleteProperty(k);
-        if (now.ready) { keepSettings_(book_()); refreshMenu_() }
+        if (now.ready) keepSettings_(book_());
         return { state: settingsState_(), notes };
     })
 }
@@ -624,7 +616,7 @@ function setup_(empty) {
 // 段階・処理の列を、決まった値だけを選べるプルダウンにする（初期化時に実行）
 const DROPDOWNS_ = [
     ['練習', 12, PHASES_, '開催未定・中止: 団員に表示しない／詳細未定: 表示して出欠を集める／詳細確定: 時間割と曲ごとの出欠も表示'],
-    [ENTRY_, 8, Object.values(ENTRY_STATE_), '登録・復帰する人と、氏名・かな・パートを直した人は「登録する」、登録しない人と退団・休団する人は「登録しない」にして、メニューの「エントリーを団員に反映」を実行。「登録済（自動）」はスクリプトが入れる値で、選ばない'],
+    [ENTRY_, 8, Object.values(ENTRY_STATE_), '登録・復帰する人と、氏名・かな・パートを直した人は「登録する」、登録しない人と退団・休団する人は「登録しない」にして、運営パネルの「エントリーを団員に反映」を実行。「登録済（自動）」はスクリプトが入れる値で、選ばない'],
     ['パート', 2, SECTIONS_, '団員画面の絞り込みと、練習タブG列（対象）の判定に使うセクション'],
     ['パート', 3, ['○'], '練習タブH列が「無」の練習で対象外にするパートに○'],
     ['パート', 4, STYLES_.map(x => x[0]), '運営パネルでの乗り番の入力方法。「Vn（1st or 2nd）」のパートは、全体の出欠も曲ごとの1st・2ndで分かれる']
@@ -653,7 +645,7 @@ const norm_ = s => String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerC
 function sync_() {
     return locked_(() => {
         const FORM = sheetId_('FORM_SHEET'); if (!FORM || FORM === prop_().getProperty('db')) throw Error('FORM_SHEET を確認してください');
-        const cfg = formCfg_(), sheet = formTab_(SpreadsheetApp.openById(FORM), cfg.tab), again = '。メニューの「設定の確認・変更」で、フォームの列を選び直してください';
+        const cfg = formCfg_(), sheet = formTab_(SpreadsheetApp.openById(FORM), cfg.tab), again = '。運営パネルの「設定の確認・変更」で、フォームの列を選び直してください';
         if (!sheet) throw Error('フォームの回答先に「' + cfg.tab + '」タブがありません' + again);
         const h = formHead_(sheet), keys = ['name', 'kana', 'part', 'stamp', 'action', 'wish'];
         // 必須は氏名とパート。ほかは指定したときだけ探す。回答日時はフォームが自動で付ける列なので、なければ空にする
@@ -918,7 +910,6 @@ function calendarNew_() {
         const name = (get('TITLE') || 'PartiCuera') + ' 練習予定', cal = CalendarApp.createCalendar(name, { timeZone: 'Asia/Tokyo' });
         prop_().setProperties({ CALENDAR_ID: cal.getId() }, false);
         keepSettings_(book_());
-        refreshMenu_();
         notify_('Google カレンダー「' + name + '」を作りました。まだ非公開です', 10);
     });
 }
