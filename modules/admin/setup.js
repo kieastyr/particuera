@@ -7,7 +7,7 @@ function bootSetup(d) {
     D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
     step = 0; notes = []; error = ''; fill(d); show()
 }
-function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source } }
+function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false } }
 // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
 const get = path => path.split('.').reduce((o, k) => o[k], F);
 function set(path, v) { const [k, i] = path.split('.'); if (i === undefined) F[k] = v; else F[k][i] = v }
@@ -52,9 +52,9 @@ function wizard() {
     const body = [
         () => field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。例: ○○交響楽団 第10回定期演奏会') + passwordField(),
         () => '<fieldset><label><input type="radio" name="from"' + (F.empty ? ' checked' : '') + ' onchange="F.empty=true;show()">新しく始める</label><label><input type="radio" name="from"' + (F.empty ? '' : ' checked') + ' onchange="F.empty=false;show()">前の管理表から引き継ぐ</label></fieldset>' +
-            (F.empty ? '' : field('source', '前の管理表のURL', 'PartiCuera で作った同じ版の管理表から、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前の管理表の「運営パネル」→「新しい管理表への移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField(),
+            (F.empty ? '' : field('source', '前の管理表のURL', 'PartiCuera で作った同じ版の管理表から、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前の管理表の「運営パネル」→「新しい管理表への移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField() + (F.empty ? '<label><input type="checkbox"' + (F.calendar ? ' checked' : '') + ' onchange="F.calendar=this.checked">練習予定用の Google カレンダーを作る（任意）<small style="display:block">このアカウントに新しいカレンダーを作り、練習予定を書き出せるようにします。団員に見せる設定は後で行います。後からでも作れます。</small></label>' : ''),
         () => (F.empty ? '<p class="note"><b>曲名は、管理表を作った後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前の管理表のものをそのまま使います。</small>') + composerFields(),
-        () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前の管理表から引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
+        () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前の管理表から引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ...(F.empty ? [['Google カレンダー', F.calendar ? '新しく作る' : '作らない']] : []), ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
             .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、管理表に6つのタブを作ります。</p>'
     ][step]();
     return '<small>' + (step + 1) + ' / ' + STEPS.length + '</small><h2>' + STEPS[step] + '</h2>' + body + notices() + '<div class="row">' + back + (step < 3 ? button('次へ', 'move(1)', true) : button('管理表を作る', 'create()', true)) + '</div>'
@@ -102,7 +102,7 @@ function save() { call('save', values(), '保存しています…', r => { D = 
 function create() {
     call('save', values(), '設定を保存しています…', saved => {
         D = { ...D, ...saved.state };
-        call('initialize', { empty: F.empty }, '管理表を作っています… 1分ほどかかることがあります。', r => { D = { ...D, ...r.state, created: true }; notes = saved.notes })
+        call('initialize', { empty: F.empty, calendar: F.empty && F.calendar }, '管理表を作っています… 1分ほどかかることがあります。', r => { D = { ...D, ...r.state, created: true }; notes = [...saved.notes, ...r.notes] })
     })
 }
 function call(action, data, text, done) {

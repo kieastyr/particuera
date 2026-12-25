@@ -3,7 +3,10 @@ function initialize_(d) {
     if (typeof d?.empty !== 'boolean') throw Error('始め方を選んでください');
     if (!prop_().getProperty('GROUP_PASSWORD')) throw Error('先に設定を保存してください');
     setup_(d.empty);
-    return { state: settingsState_(), notes: [] };
+    // カレンダーは管理表ができてから作る。失敗しても管理表はそのまま使えるので、知らせるだけにする
+    const notes = [];
+    if (d.calendar === true && !prop_().getProperty('CALENDAR_ID')) try { calendarNew_(); notes.push(notice_ + '。練習予定を入れた後、運営パネルで書き出しと団員への案内をします') } catch (e) { notes.push('Google カレンダーは作れませんでした（' + e.message + '）。管理表はできています。カレンダーは、後から運営パネルで作れます') }
+    return { state: settingsState_(), notes };
 }
 // 初期化で作るタブ（左からの順）
 const TABS_ = [ENTRY_, '団員', 'パート', '練習', '履歴', SLOTS_];

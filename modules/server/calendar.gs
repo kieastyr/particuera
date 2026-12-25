@@ -24,6 +24,30 @@ function calendarItems_() {
 function calendarHash_(x) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(x), Utilities.Charset.UTF_8)) }
 // 終日予定の日付。スクリプトのタイムゾーンが日本時間でなくても日付がずれにくいよう正午を使う
 const calendarDay_ = d => new Date(d + 'T12:00:00+09:00');
+// 練習予定用のカレンダーを新しく作り、IDを登録する。公開範囲は CalendarApp では変えられないので、運営がカレンダーの設定で決める
+function calendarNew_() {
+    locked_(() => {
+        const get = k => (prop_().getProperty(k) || '').trim();
+        if (get('CALENDAR_ID')) throw Error('カレンダーは登録済みです（スクリプト プロパティ CALENDAR_ID）。新しく作る必要はありません');
+        if (get('CALENDAR_LINK')) throw Error('CALENDAR_LINK が登録されています。同じカレンダーのIDを CALENDAR_ID に登録してください。新しいカレンダーを作るときは、先に CALENDAR_LINK を消します');
+        const name = (get('TITLE') || 'PartiCuera') + ' 練習予定', cal = CalendarApp.createCalendar(name, { timeZone: 'Asia/Tokyo' });
+        prop_().setProperties({ CALENDAR_ID: cal.getId() }, false);
+        keepSettings_(book_());
+        notify_('Google カレンダー「' + name + '」を作りました。まだ非公開です', 10);
+    });
+}
+// 共有リンクの cid は、カレンダーIDを base64 にして末尾の = を除いたもの
+const calendarCid_ = id => Utilities.base64EncodeWebSafe(id).replace(/=+$/, '');
+// 公開範囲を決めた後に、団員画面へ「カレンダーに追加」を出す
+function calendarShow_() {
+    locked_(() => {
+        const id = (prop_().getProperty('CALENDAR_ID') || '').trim();
+        if (!id) throw Error('先に CALENDAR_ID を登録してください');
+        prop_().setProperties({ CALENDAR_LINK: 'https://calendar.google.com/calendar/u/0?cid=' + calendarCid_(id) }, false);
+        keepSettings_(book_());
+        notify_('団員画面の練習予定に「カレンダーに追加」を出しました', 10);
+    });
+}
 function calendarSync_() {
     return locked_(() => {
         const id = (prop_().getProperty('CALENDAR_ID') || '').trim();

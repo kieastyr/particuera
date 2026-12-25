@@ -29,8 +29,8 @@ function state_(key) {
         for (const t of Object.keys(x.c)) { const i = songs_.indexOf(t); if (i < 0 || !allowed_(m, e, i, x.c[t])) delete x.c[t] }
         return x;
     });
-    // 団員が共有カレンダーを追加するためのリンク。Googleカレンダーの共有リンク以外は渡さない
-    const link = (prop_().getProperty('CALENDAR_LINK') || '').trim(), calendar = /^https:\/\/calendar\.google\.com\/[^\s"'<>]*$/.test(link) ? link : '';
+    // 団員が共有カレンダーを追加するためのリンク。Googleカレンダーの共有リンク以外は渡さない。書き出し先がなければ中身が空のままなので、出さない
+    const link = (prop_().getProperty('CALENDAR_LINK') || '').trim(), calendar = (prop_().getProperty('CALENDAR_ID') || '').trim() && /^https:\/\/calendar\.google\.com\/[^\s"'<>]*$/.test(link) ? link : '';
     return { today, my, people, parts: parts.map(p => p.name), events, answers, songs: songs_, composers: composers_, calendar, label: prop_().getProperty('TITLE') || '練習出欠' };
 }
 function loadData(key) { return state_(key) }
