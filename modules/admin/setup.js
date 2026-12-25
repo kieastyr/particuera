@@ -34,11 +34,13 @@ function columns() {
     if (!F.form.trim()) { error = 'フォームの回答先のURLを入力してください'; return show() }
     call('columns', { form: F.form, tab: F.tab }, 'フォームの列を読み込んでいます…', r => {
         F.sheet = r; F.tab = r.tab;
-        for (const [k] of COLUMNS) if (!r.columns.includes(F.cols[k])) F.cols[k] = guess(k, r.columns)
+        // 推測するのは、選んだ列が1つもないときだけ。「使わない」にした項目を、読み込み直しで選び直さない
+        const first = !COLUMNS.some(([k]) => r.columns.includes(F.cols[k]));
+        for (const [k] of COLUMNS) if (!r.columns.includes(F.cols[k])) F.cols[k] = first ? guess(k, r.columns) : ''
     })
 }
 // Notion 連携。列はデータベースから読み込んで選ぶ。シークレットは画面に戻ってこないので、変えるときだけ入れる
-const NOTION_COLUMNS = [['title', '名称（任意）', /^name$|名称|名前|タイトル/i, ['title']], ['date', '日付（必須）', /日付|日時|date/i, ['date']], ['time', '時間（任意）', /時間|時刻/], ['place', '会場（任意）', /会場|場所/], ['teacher', '練習形態（任意）', /形態|指揮|指導|講師|トレーナー/], ['perc', '打楽器の有無（任意）', /打楽器/], ['url', 'アクセスのURL（任意）', /アクセス|地図|url/i]];
+const NOTION_COLUMNS = [['title', '名称（任意）'], ['date', '日付（必須）'], ['time', '時間（任意）'], ['place', '会場（任意）'], ['teacher', '練習形態（任意）'], ['perc', '打楽器の有無（任意）'], ['url', 'アクセスのURL（任意）']];
 function notionFields() {
     const n = F.notion, pick = (value, list, action) => '<select onchange="' + action + '">' + options(list, value) + '</select></label>';
     return '<label><input type="checkbox"' + (n.on ? ' checked' : '') + ' onchange="F.notion.on=this.checked;show()">Notion から練習予定を取り込む</label>' + (!n.on ? '<small>練習予定を Notion のデータベースで管理しているときだけ使います。Notion には書き込みません。</small>' :
@@ -66,12 +68,10 @@ function notionColumns() {
     const n = F.notion;
     call('notionColumns', { token: n.token, url: n.url, source: n.source }, 'Notion の列を読み込んでいます…', r => {
         n.sheet = r; n.source = r.source;
-        const names = r.columns.map(c => c.name), used = NOTION_COLUMNS.map(([k]) => n.cols[k]).filter(x => names.includes(x));
-        // 今の列がなければ、種類と列名から推測する。同じ列は2度選ばない
-        for (const [k, , re, types] of NOTION_COLUMNS) if (!names.includes(n.cols[k])) {
-            const free = r.columns.filter(c => !used.includes(c.name)), kind = types ? free.filter(c => types.includes(c.type)) : free;
-            n.cols[k] = (kind.find(c => re.test(c.name)) || types && kind[0] || {}).name || ''; if (n.cols[k]) used.push(n.cols[k])
-        }
+        // 列は推測しない。「使わない」にした項目に、別の列が選ばれてしまうため。なくなった列は、使っている連携のときだけ知らせる
+        const lost = NOTION_COLUMNS.filter(([k]) => n.cols[k] && !r.columns.some(c => c.name === n.cols[k]));
+        if (n.on && D.notion?.on && lost.length) notes = ['Notion に' + lost.map(([k]) => '「' + n.cols[k] + '」').join('') + 'の列がありません。' + lost.map(([, t]) => t.replace(/（.*/, '')).join('・') + 'の列を選び直してください'];
+        for (const [k] of lost) n.cols[k] = ''
     })
 }
 const composerFields = () => [0, 1, 2].map(i => (D.ready || !F.empty) && !F.songs[i] ? '' : D.ready || !F.empty ? field('composers.' + i, '「' + esc(F.songs[i]) + '」の作曲者（任意）') :
