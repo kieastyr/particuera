@@ -467,12 +467,12 @@ assert.throws(()=>admin(shown.token,'initialize',{empty:true}),/初期化済み/
 // 初期化後: 曲名は変わらず、ほかは変えられる。画面に埋め込む値でスクリプトが閉じない
 run(`settings_();assert.equal(shown.sidebar.content.split('</'+'script>').length,2);formTrigger_();
 const r=admin(shown.token,'save',{...input,password:'',title:'',songs:['別の曲','',''],composers:['新作者','',''],form:''});
-assert.equal(props.SONG_1,'第一');assert.equal(props.COMPOSER_1,'新作者');assert(!('TITLE' in props)&&!('FORM_SHEET' in props));assert.equal(dbID_(),1);assert(r.notes[0].includes('前の回答先のまま'));formTriggerOff_();
+assert.equal(props.SONG_1,'第一');assert.equal(props.COMPOSER_1,'新作者');assert(!('TITLE' in props)&&!('FORM_SHEET' in props));assert.equal(dbID_(),1);assert(r.notes[0].includes('自動取り込みも解除しました'));assert.equal(triggers.length,0);
 admin(shown.token,'save',{...input,password:''});function dbID_(){return prop_().getProperty('db')}`);
 // 取り込み: ふりがなを使わない設定でも動く。後から列を足しても、取り込み済みの回答は増えない
 run(String.raw`const n=form.length;tables.エントリー.splice(1);assert.equal(sync_(),n-1);assert.equal(tables.エントリー[1][3],'');assert.equal(tables.エントリー[1][9],'1');assert.equal(sync_(),0);
 admin(shown.token,'save',{...input,password:'',cols:{...input.cols,kana:'氏名（ふりがな）'}});assert.equal(sync_(),0);form.push(['架空 新','かくう しん','ホルン','99']);assert.equal(sync_(),1);assert.equal(tables.エントリー.at(-1)[3],'かくう しん');form.pop();
-const h=form[0][2];form[0][2]='変わった';assert.throws(()=>sync_(),/「希望パート」の列がありません.*設定の確認・変更/);
+const h=form[0][2];form[0][2]='変わった';assert.throws(()=>sync_(),/「希望パート」の列がありません.*フォームの設定を変える/);
 // 見出しが変わっていても、フォームに関わらない設定は変えられる
 const same={...input,password:'',cols:{...input.cols,kana:'氏名（ふりがな）'}};admin(shown.token,'save',{...same,title:'新しい名前'});assert.equal(props.TITLE,'新しい名前');assert.throws(()=>admin(shown.token,'save',{...same,cols:input.cols}),/「希望パート」の列がありません/);form[0][2]=h;
 // フォームを使わない設定に戻すと、列の設定も消える。未設定なら既定の列名を使う
@@ -604,7 +604,7 @@ create();assert.equal(calls.length,1);assert.deepEqual(calls[0].slice(0,2),['T',
 create();ok({state:{hasPassword:true},notes:['お知らせ']});assert.equal(calls.length,3);assert.equal(calls[2][1],'initialize');assert.equal(calls[2][2].empty,true);assert.equal(calls[2][2].calendar,false);{const k=step,e=F.empty;busy='';D.ready=D.created=false;step=1;F.empty=true;show();assert(out().includes('Google カレンダーを作る（任意）'));F.calendar=true;step=3;show();assert(out().includes('新しく作る'));F.empty=false;show();assert(!out().includes('新しく作る'));F.empty=e;F.calendar=false;step=k;busy='タブを作っています…';show()}assert(out().includes('作っています'));ok({state:{ready:true},notes:[]});assert(out().includes('タブができました'));assert(out().includes('お知らせ'));assert(out().includes('運営パネルを開く'));assert(out().includes('Notion で管理している場合は'));{const n=calls.length,keep=D;openView('panel');assert.equal(calls[n][1],'panel');assert.equal(calls[n][0],'T');ok({state:{...demoPanel(),demo:false},notes:[]});assert.equal($('title').textContent,'運営パネル');assert(out().includes('曲順検討を開く'));calls.length=n;D=keep;notes=[];}F.empty=false;show();assert(out().includes('運営パネルを開く'));assert(out().includes('新しいスプレッドシートへの移転'));assert(out().indexOf('再読み込みします')>out().indexOf('新しいURL'));
 // 初期化後は曲名を編集できない。別の表で初期化済みなら理由だけを出す
 boot({...live,ready:true,hasPassword:true,songs:['甲','','丙']});assert.equal($('title').textContent,'設定の確認・変更');assert(!out().includes("set('songs."));assert(out().includes('「丙」の作曲者'));assert(!out().includes("composers.1"));
-assert(!out().includes('Notion'));part='notion';show();assert(!out().includes('保存する'));D.notion={on:true};show();assert(out().includes('保存する'));assert(!out().includes('保存して取り込む'));D.notion={on:false};assert(!out().includes('共通パスワード'));assert(out().includes('Notion から練習予定を取り込む'));assert(!out().includes('データベースのURL'));F.notion.on=true;F.notion.token='tok"en';F.notion.url='u';show();assert(!out().includes('保存する'));assert(out().includes('type="password"'));assert(!out().includes('tok"en'));
+assert(!out().includes('Notion'));assert(!out().includes('フォームの回答先'));part='notion';show();assert(!out().includes('保存する'));D.notion={on:true};show();assert(out().includes('保存する'));assert(!out().includes('保存して取り込む'));D.notion={on:false};assert(!out().includes('共通パスワード'));assert(out().includes('Notion から練習予定を取り込む'));assert(!out().includes('データベースのURL'));F.notion.on=true;F.notion.token='tok"en';F.notion.url='u';show();assert(!out().includes('保存する'));assert(out().includes('type="password"'));assert(!out().includes('tok"en'));
 notionColumns();assert.equal(calls.at(-1)[1],'notionColumns');assert.equal(calls.at(-1)[2].token,'tok"en');ok({source:'s',sources:[{id:'s',name:'一'}],columns:[['タイトル','title'],['開催日','date'],['会場名','rollup'],['会場の地図','url'],['締切日','date']].map(([name,type])=>({name,type}))});
 // 列は推測しない。「使わない」は読み込み直しても空のまま、選んだ列は残り、なくなった列は知らせる
 assert(!Object.values(F.notion.cols).some(Boolean));
@@ -614,9 +614,9 @@ D.notion={on:true};notionColumns();ok(cs(['タイトル','開催日','会場の�
 D.notion={on:false};F.notion.cols.place='会場名';notionColumns();ok(cs(['タイトル','開催日']));assert(!out().includes('選び直してください'));
 F.notion.cols={title:'タイトル',date:'開催日',time:'',place:'会場名',teacher:'',perc:'',url:'会場の地図'};notionColumns();ok(cs(['タイトル','開催日','会場名','会場の地図']));D.notion=d}
 assert(!out().includes('データソース'));assert(out().includes('保存して取り込む'));assert(out().includes('保存する'));
-{const kD=D,kF=F,n=calls.length;saveImport();assert.equal(calls[n][1],'save');assert.equal(calls[n][2].notion.cols.date,'開催日');ng(new Error('保存できません'));assert.equal(calls.length,n+1);assert(out().includes('保存できません'));assert(!out().includes('設定は保存しましたが'));
-saveImport();ok({state:{notion:{on:true,hasToken:true,url:'u',source:'s',cols:{date:'開催日'}}},notes:[]});assert.equal(calls.at(-1)[1],'notion');ng(new Error('Notion取得失敗 500'));assert(out().includes('設定は保存しましたが、取り込めませんでした。Notion取得失敗 500'));assert(!out().includes('保存して取り込む'));
-F=kF;D=kD;show();saveImport();ok({state:{},notes:[]});ok({state:{...demoPanel(),demo:false,notion:true},notes:['3 件']});assert.equal(D.mode,'panel');assert(out().includes('設定を保存しました'));assert(out().includes('3 件'));D=kD;F=kF;part='notion';notes=[];calls.length=n;show()}
+{const kD=D,kF=F,n=calls.length;saveImport('notion','…');assert.equal(calls[n][1],'save');assert.equal(calls[n][2].notion.cols.date,'開催日');ng(new Error('保存できません'));assert.equal(calls.length,n+1);assert(out().includes('保存できません'));assert(!out().includes('設定は保存しましたが'));
+saveImport('notion','…');ok({state:{notion:{on:true,hasToken:true,url:'u',source:'s',cols:{date:'開催日'}}},notes:[]});assert.equal(calls.at(-1)[1],'notion');ng(new Error('Notion取得失敗 500'));assert(out().includes('設定は保存しましたが、取り込めませんでした。Notion取得失敗 500'));assert(!out().includes('保存して取り込む'));
+F=kF;D=kD;show();saveImport('notion','…');ok({state:{},notes:[]});ok({state:{...demoPanel(),demo:false,notion:true},notes:['3 件']});assert.equal(D.mode,'panel');assert(out().includes('設定を保存しました'));assert(out().includes('3 件'));D=kD;F=kF;part='notion';notes=[];calls.length=n;show()}
 assert.deepEqual({...values().notion.cols},{...F.notion.cols});assert(!('sheet' in values().notion));part='';show();
 save();ok({state:{title:'新'},notes:[]});assert(out().includes('保存しました'));assert(out().includes('value="新"'));
 boot({...live,block:'使えません'});assert(out().includes('使えません'));assert(!out().includes('<button'));console.log('setup UI OK')
@@ -625,15 +625,24 @@ boot({...live,block:'使えません'});assert(out().includes('使えません')
 {const els={},ls=[],timers=[],calls=[];let ok,ng;const chain={withSuccessHandler(f){ok=f;return chain},withFailureHandler(f){ng=f;return chain},admin:(...a)=>calls.push(a)};
 vm.runInNewContext(adminHtml.split('<script>')[1].split('</script>')[0]+`
 ls.forEach(f=>f());const out=()=>$('app').innerHTML,flush=()=>{while(timers.length)timers.shift()()};
-assert(!out().includes('対象の確認待ち'));boot({...demoPanel(),fresh:2});assert(out().includes('対象の確認待ち 2 件'));boot({...demoPanel(),form:false,auto:true});assert(out().includes('自動取り込みを解除する'));boot({...demoPanel(),form:false,auto:false});assert(!out().includes('自動で取り込む'));
+assert(!out().includes('対象の確認待ち'));boot({...demoPanel(),fresh:2});assert(out().includes('対象の確認待ち 2 件'));// フォーム: 取り込みと設定は外部連携から。自動取り込みと利用をやめる操作は、フォームの設定画面で行う
+{const n0=calls.length,box=()=>out().split('<details').find(x=>x.includes('Google フォーム → エントリー')),form={form:'u',tab:'t',cols:{name:'氏名',part:'楽器',kana:'',wish:''}};
+boot({...demoPanel(),form:false,auto:false});assert(box().includes('使っていません'));assert(!out().includes("run('sync'"));assert(out().includes("run('approve'"));
+boot({...demoPanel(),form:true,auto:true,demo:false,token:'T'});assert(/^[^>]* open/.test(box()));assert(box().includes("run('sync'"));assert(!out().includes('自動取り込みを解除する'));
+openPart('form');ok({state:{...demoSetup(),...form,demo:false,ready:true,auto:false}});assert.equal($('title').textContent,'Google フォームの設定');assert(out().includes('フォーム送信時に自動で取り込む'));assert(!out().includes('保存する'));assert(!out().includes('共通パスワード'));
+columns();ok({tabs:['t'],tab:'t',columns:['氏名','楽器','かな']});assert.equal(F.cols.kana,'');assert(out().includes('保存して取り込む'));
+toggleAuto();assert.equal(calls.at(-1)[1],'autoOn');ok({state:{auto:true},notes:['設定しました']});assert(out().includes('自動取り込みを解除する'));assert(out().includes('設定しました'));assert(F.sheet);toggleAuto();assert.equal(calls.at(-1)[1],'autoOff');ok({state:{auto:false},notes:[]});
+let n=calls.length;stopForm();assert.equal(calls.length,n);assert(out().includes('もう一度押すと'));stopForm();assert.equal(calls.at(-1)[1],'save');assert.equal(calls.at(-1)[2].form,'');ok({state:{form:'',tab:'',cols:{name:'',part:'',kana:'',wish:''},auto:false},notes:[]});assert(!out().includes('自動取り込み'));
+F.form='u2';columns();ok({tabs:['t'],tab:'t',columns:['氏名','パート']});saveImport('sync','…');ok({state:{},notes:[]});assert.equal(calls.at(-1)[1],'sync');ok({state:{...demoPanel(),demo:false},notes:['2 件']});assert.equal(D.mode,'panel');assert(out().includes('2 件'));calls.length=n0;boot(demoPanel())}
+
 for(const [calendar,calendarLink,btn,note] of [[true,true,true,false],[true,false,true,false],[false,true,false,true],[false,false,false,false]]){boot({...demoPanel(),calendar,calendarLink});assert.equal(out().includes('Google カレンダーに上書きする'),btn);assert.equal(out().includes('CALENDAR_ID が未登録'),note);assert.equal(out().includes('カレンダーを作る'),!calendar&&!calendarLink);assert.equal(out().includes('calendarShow'),calendar&&!calendarLink)}boot(demoPanel());
 assert.equal($('title').textContent,'運営パネル');assert(out().includes('確認待ち 3 件'));assert(out().includes('タブを新しい版に合わせる'));assert(!out().includes('版が違います'));
 sendTo();assert(out().includes('URLを入力してください'));run('move','x',{to:'PAUSE'});flush();assert(out().includes('団員画面を止めています'));assert(!out().includes('>団員画面を止める<'));moveTo='https://x"';sendTo();flush();assert(out().includes('案内先: https://x&#34;'));assert.equal(moveTo,'');run('move','x',{to:''});flush();assert(out().includes('>団員画面を止める<'));
 {const d=D;D={...d,version:'0.0.1'};show();assert(out().includes('版が違います'));D=d;show();}assert(out().includes('乗り番が未入力 2 人'));
 // 外部連携: 使っているものだけ開いておく。Notion の設定はここから開く
-{const n0=calls.length,box=n=>out().split('<details').find(x=>x.includes('<b>'+n+'</b>'));boot({...demoPanel(),notion:false,calendar:false,calendarLink:false});for(const n of ['Notion','Google カレンダー']){assert(!/^[^>]* open/.test(box(n)));assert(box(n).includes('使っていません'))}assert(!out().includes("run('notion'"));
-boot({...demoPanel(),notion:true,calendar:true,calendarLink:false,demo:false,token:'T'});assert(/^[^>]* open/.test(box('Notion')));assert(box('Notion').includes("run('notion'"));assert(box('Google カレンダー').includes('団員に未案内'));
-openNotion();assert.equal(calls.at(-1)[1],'settings');ok({state:{...demoSetup(),demo:false,ready:true}});assert.equal(part,'notion');assert(out().includes('データベースのURL'));assert.equal($('title').textContent,'Notion 連携');assert(out().includes('運営パネルに戻る'));assert(!out().includes('共通パスワード'));
+{const n0=calls.length,box=n=>out().split('<details').find(x=>x.includes('<b>'+n+'</b>'));boot({...demoPanel(),notion:false,calendar:false,calendarLink:false});for(const n of ['Notion → 練習','練習 → Google カレンダー']){assert(!/^[^>]* open/.test(box(n)));assert(box(n).includes('使っていません'))}assert(!out().includes("run('notion'"));
+boot({...demoPanel(),notion:true,calendar:true,calendarLink:false,demo:false,token:'T'});assert(/^[^>]* open/.test(box('Notion → 練習')));assert(box('Notion → 練習').includes("run('notion'"));assert(box('練習 → Google カレンダー').includes('団員に未案内'));
+openPart('notion');assert.equal(calls.at(-1)[1],'settings');ok({state:{...demoSetup(),demo:false,ready:true}});assert.equal(part,'notion');assert(out().includes('データベースのURL'));assert.equal($('title').textContent,'Notion の設定');assert(out().includes('運営パネルに戻る'));assert(!out().includes('共通パスワード'));
 openView('panel');ok({state:{...demoPanel(),demo:false}});openView('settings');ok({state:{...demoSetup(),demo:false,ready:true}});assert.equal(part,'');assert(out().includes('共通パスワード'));calls.length=n0;boot(demoPanel())}
 openView('planner');flush();assert.equal($('title').textContent,'曲順検討');assert(out().includes('運営パネルに戻る'));assert(out().includes('13:00 – 13:30'));
 // 下書きは残り、確定すると一覧から消える。保存前に戻ろうとすると一度止める

@@ -319,13 +319,12 @@
             display: inline-block
         }
 
-        /* 外部連携の開閉。閉じていても、使っているかどうかが分かるようにする */
+        /* 外部連携の開閉。閉じていても、名前の下で使っているかどうかが分かるようにする */
         summary {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            min-height: 32px;
+            display: grid;
+            justify-items: start;
+            gap: 2px;
+            padding-left: 18px;
             cursor: pointer
         }
 
@@ -337,6 +336,7 @@
             content: "▶";
             display: inline-block;
             width: 18px;
+            margin-left: -18px;
             font-size: 10px;
             color: #a51f19
         }
@@ -542,12 +542,12 @@
         // ---- 初期設定と設定変更（D.mode が setup のとき）。入力は F に持ち、確認の段で一度に保存する ----
         // アプリの版。Code.gs の VERSION_ と比べる
         const VERSION = '0.6.1';
-        // part: 設定変更のうち、一部だけを見せるとき（'notion'）
-        let F, part = '', step = 0, notes = [], error = '', busy = '';
+        // part: 設定変更のうち、一部だけを見せるとき（'form'・'notion'）。stopping: フォームの利用をやめるボタンを1回押したか
+        let F, part = '', stopping = false, step = 0, notes = [], error = '', busy = '';
         const STEPS = ['公演と共通パスワード', '始め方', '曲', '確認'];
         function bootSetup(d) {
             D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
-            part = ''; step = 0; notes = []; error = ''; fill(d); show()
+            part = ''; stopping = false; step = 0; notes = []; error = ''; fill(d); show()
         }
         function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false, notion: { on: false, hasToken: false, url: '', source: '', ...d.notion, token: '', cols: { ...d.notion?.cols }, sheet: null } } }
         // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
@@ -556,7 +556,7 @@
         const field = (path, name, hint = '', more = '') => '<label>' + name + '<input type="text" autocomplete="off" spellcheck="false" value="' + esc(get(path)) + '" oninput="set(\'' + path + '\',this.value)"' + more + '>' + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
         const passwordField = () => field('password', '共通パスワード', D.hasPassword ? '設定済みです。空欄なら今のパスワードのままです。変えると、すぐに新しいものへ切り替わります。' : '8文字以上。団員全員に配るので、ほかで使っているものは避けます。', D.hasPassword ? ' placeholder="変えるときだけ入力"' : '') +
             '<div class="note"><b>共通パスワードでは本人確認ができません。</b>知っている人は、他の団員の名前を選んで出欠を見たり変えたりできます。</div>';
-        const formField = () => field('form', 'フォームの回答先（任意）', 'フォームから名簿を取り込むときだけ、回答先スプレッドシートのURLを入れます。後からでも設定できます。') + '<p>' + button('列を読み込む', 'columns()') + '</p>' + columnFields();
+        const formField = () => (part === 'form' ? field('form', 'フォームの回答先', '回答が入るスプレッドシートのURLです。フォームの編集画面のURLではありません。') : field('form', 'フォームの回答先（任意）', 'フォームから名簿を取り込むときだけ、回答先スプレッドシートのURLを入れます。後からでも設定できます。')) + '<p>' + button('列を読み込む', 'columns()') + '</p>' + columnFields();
         // 読み込んだ見出しから、どの列を名簿に使うかを選ぶ。読み込む前は、保存済みの列だけを見せる
         const COLUMNS = [['name', '氏名（必須）'], ['part', 'パート（必須）'], ['kana', 'ふりがな（任意）'], ['wish', '乗り番・持ち替えの希望（任意）']];
         function columnFields() {
@@ -565,6 +565,24 @@
             return '<div class="box"><label>タブ' + pick(F.tab, F.sheet.tabs.map(t => [t, t]), 'F.tab=this.value;columns()') +
                 COLUMNS.map(([k, t]) => '<label>' + t + pick(F.cols[k], [['', k === 'name' || k === 'part' ? '選んでください' : '使わない'], ...F.sheet.columns.map(c => [c, c])], "set('cols." + k + "',this.value)")).join('') +
                 '<small>ふりがなを使わないと、名簿ではパートごとに登録した順に並びます。</small></div>'
+        }
+        // フォームの設定画面。自動取り込みの切り替えは、保存した回答先に対して行うので、保存してから出す
+        function formPart() {
+            return formField() + notices() + (F.sheet ? saveRow('sync', 'フォームの回答を確認しています…') : '') + (D.form ? '<h2>自動取り込み</h2><div class="box menu"><small>' + (D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : 'フォームが送信されるたびに、エントリーへ自動で追加できます。') + '団員への反映は、これまでどおり手で行います。</small>' +
+                button(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', 'toggleAuto()') + '</div><h2>連携をやめる</h2><div class="box menu"><small>回答先の設定を消し、自動取り込みも解除します。取り込んだエントリーと団員は残ります。</small>' + button(stopping ? 'もう一度押すと、連携をやめます' : 'フォームとの連携をやめる', 'stopForm()') + '</div>' : '')
+        }
+        function toggleAuto() { call(D.auto ? 'autoOff' : 'autoOn', {}, D.auto ? '解除しています…' : '設定しています…', r => { D.auto = r.state.auto; notes = r.notes }); window.scrollTo?.(0, 0) }
+        function stopForm() {
+            if (!stopping) { stopping = true; return show() }
+            F.form = ''; stopping = false; save()
+        }
+        // 列を選べるようになってから出す保存ボタン。取り込まずに保存だけもできる
+        const saveRow = (action, text) => '<div class="row">' + button('保存して取り込む', "saveImport('" + action + "','" + text + "')", true) + button('保存する', 'save()') + '</div>';
+        function saveImport(action, text) {
+            call('save', values(), '保存しています…', saved => {
+                D = { ...D, ...saved.state }; fill(D);
+                call(action, {}, text, r => { enter(r.state); notes = ['設定を保存しました', ...saved.notes, ...r.notes] }, () => { error = '設定は保存しましたが、取り込めませんでした。' + error })
+            })
         }
         // 見出しの文字から列を推測する。選び直せるので、当てはまらなければ空のままにする
         function guess(k, list) {
@@ -597,13 +615,7 @@
         // 取り込むと日時の変わった練習が「開催未定」に戻るので、保存だけのボタンも残す
         function notionSave() {
             if (!F.notion.on) return D.notion?.on ? '<p>' + button('保存する', 'save()', true) + '</p>' : '';
-            return F.notion.sheet ? '<div class="row">' + button('保存して取り込む', 'saveImport()', true) + button('保存する', 'save()') + '</div>' : ''
-        }
-        function saveImport() {
-            call('save', values(), '保存しています…', saved => {
-                D = { ...D, ...saved.state }; fill(D);
-                call('notion', {}, 'Notion から取り込んでいます…', r => { enter(r.state); notes = ['設定を保存しました', ...saved.notes, ...r.notes] }, () => { error = '設定は保存しましたが、取り込めませんでした。' + error })
-            })
+            return F.notion.sheet ? saveRow('notion', 'Notion から取り込んでいます…') : ''
         }
         function notionColumns() {
             const n = F.notion;
@@ -666,9 +678,9 @@
             if (!error) step += n; show()
         }
         function editing() {
+            if (part === 'form') return backLink() + formPart();
             if (part === 'notion') return backLink() + notionFields() + notices() + notionSave();
             return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。</small>' + composerFields() +
-                '<h2>名簿</h2>' + formField() +
                 notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
         }
         function created() {
@@ -719,22 +731,24 @@
             const q = D.entries, wait = q.todo + q.check;
             return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>このスプレッドシートの団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
                 act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
-                (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
-                act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
-                (D.form || D.auto ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
+                act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) + '</div>' +
                 '<h2>練習</h2><div class="box menu">' + (D.fresh ? '<div><span class="tag">対象の確認待ち ' + D.fresh + ' 件</span></div><small>Notion から取り込んだ練習です。分奏などは、練習タブのG列（対象）を参加するセクションだけに直してから、L列（段階）を「詳細未定」にします。</small>' : '') + act('曲順検討を開く', "openView('planner')") + '</div>' +
-                '<h2>外部連携</h2>' + linkBox('Notion', D.notion ? '使用中' : '', notionBox()) + linkBox('Google カレンダー', D.calendar ? D.calendarLink ? '使用中' : '団員に未案内' : D.calendarLink ? 'ID が未登録' : '', calendarBox()) +
+                '<h2>外部連携</h2>' + linkBox('Google フォーム → エントリー', D.auto ? '自動で取り込み中' : D.form ? '使用中' : '', formBox()) + linkBox('Notion → 練習', D.notion ? '使用中' : '', notionBox()) + linkBox('練習 → Google カレンダー', D.calendar ? D.calendarLink ? '使用中' : '団員に未案内' : D.calendarLink ? 'ID が未登録' : '', calendarBox()) +
                 '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
                 act('タブを新しい版に合わせる', "run('upgrade','タブを確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
         }
-        // 外部連携の1つ分。使っているものは開いておき、使っていないものは閉じて名前だけを見せる
+        // 外部連携の1つ分。名前は、データが「どこから → どこへ」動くかで書く。使っているものは開いておき、使っていないものは閉じて名前だけを見せる
         const linkBox = (name, state, body) => '<details class="box menu"' + (state ? ' open' : '') + '><summary><b>' + name + '</b><span class="' + (state ? 'tag' : 'muted') + '">' + (state || '使っていません') + '</span></summary>' + body + '</details>';
-        function notionBox() {
-            return D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')", 'Notion には書き込みません。新しい練習は「開催未定」で入ります。') + act('Notion の設定を変える', 'openNotion()') :
-                act('Notion 連携を設定する', 'openNotion()', '練習予定を Notion のデータベースで管理しているときに使います。')
+        function formBox() {
+            return D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')", D.auto ? 'フォームが送信されるたびに、自動でも取り込んでいます。' : '') + act('フォームの設定を変える', "openPart('form')", '使う列と、自動取り込みを変えられます。') :
+                act('フォームとの連携を設定する', "openPart('form')", '入団フォームなどの回答から名簿を作るときに使います。')
         }
-        // 設定しに来た画面なので、印は付けた状態で始める。やめるときに外して保存する
-        function openNotion() { call('settings', {}, '読み込んでいます…', r => { enter(r.state); part = 'notion'; F.notion.on = true; $('title').textContent = 'Notion 連携' }) }
+        function notionBox() {
+            return D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')", 'Notion には書き込みません。新しい練習は「開催未定」で入ります。') + act('Notion の設定を変える', "openPart('notion')") :
+                act('Notion との連携を設定する', "openPart('notion')", '練習予定を Notion のデータベースで管理しているときに使います。')
+        }
+        // 連携ごとの設定画面。Notion は設定しに来た画面なので、印は付けた状態で始める。やめるときに外して保存する
+        function openPart(name) { call('settings', {}, '読み込んでいます…', r => { enter(r.state); part = name; if (name === 'notion') F.notion.on = true; $('title').textContent = name === 'form' ? 'Google フォームの設定' : 'Notion の設定' }) }
         // カレンダー連携。作る → 書き出す → 公開範囲を決めて団員に案内する、の順に出す。書き出し先がなければ書き出しのボタンは出さない
         function calendarBox() {
             if (!D.calendar) return D.calendarLink ? '<p class="error">CALENDAR_ID が未登録のため、Google カレンダーに書き出せません</p><small>団員画面の「カレンダーに追加」も出していません。スクリプト プロパティ CALENDAR_ID に、CALENDAR_LINK と同じカレンダーのIDを登録して開き直してください。</small>' :
@@ -794,8 +808,8 @@
 
         // ==== admin/demo.js ====
         // 体験版の運営パネル。架空の名簿だけを使い、保存した乗り番はページを開いている間だけ残る
-        let demoRoles, demoMoved = '', demoSlots = {}, demoFixed = [];
-        function demoPanel() { return { mode: 'panel', demo: true, label: '', members: 9, unset: demoList().people.filter(empty).length, entries: { todo: 2, check: 1, yes: 0 }, form: true, auto: false, notion: false, calendar: true, calendarLink: true, calendarSettings: '', version: VERSION, moved: demoMoved } }
+        let demoRoles, demoMoved = '', demoSlots = {}, demoFixed = [], demoAuto = false;
+        function demoPanel() { return { mode: 'panel', demo: true, label: '', members: 9, unset: demoList().people.filter(empty).length, entries: { todo: 2, check: 1, yes: 0 }, form: true, auto: demoAuto, notion: false, calendar: true, calendarLink: true, calendarSettings: '', version: VERSION, moved: demoMoved } }
         function demoList() {
             return demoRoles ||= {
                 mode: 'roles', songs: ['序曲', '組曲', '交響曲'], parts: [['フルート', '自由入力'], ['ホルン', '自由入力'], ['ヴァイオリン', '1st・2nd'], ['ヴィオラ', '○'], ['コントラバス', '○']].map(([name, style]) => ({ name, style })),
@@ -805,7 +819,8 @@
         function demoReply(action, data) {
             if (action === 'planner') return { state: demo() };
             if (action === 'saveSlots') { demoSlots[data.id] = [...data.rows].sort((x, y) => x[1].localeCompare(y[1])); if (data.final) demoFixed.push(data.id); return { state: demo(), notes: [data.final ? '確定しました（体験版では、この画面の表示だけが変わります）' : '下書きを保存しました（体験版では、ページを開いている間だけ残ります）'] } }
-            if (action === 'settings') return { state: { ...demoSetup(), ready: true, hasPassword: true, songs: ['序曲', '組曲', '交響曲'] } };
+            if (action === 'settings') return { state: { ...demoSetup(), ready: true, hasPassword: true, songs: ['序曲', '組曲', '交響曲'], form: 'https://docs.google.com/spreadsheets/d/demo/edit', tab: 'フォームの回答 1', cols: { name: '氏名（漢字）', part: '希望パート', kana: '氏名（ふりがな）', wish: '' }, auto: demoAuto } };
+            if (action === 'autoOn' || action === 'autoOff') { demoAuto = action === 'autoOn'; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }
             if (action === 'notionColumns') return { source: 'demo', sources: [{ id: 'demo', name: '練習予定' }], columns: [['Name', 'title'], ['日付', 'date'], ['時間', 'rich_text'], ['会場名', 'rollup'], ['指揮者', 'rollup'], ['打楽器', 'checkbox'], ['アクセス', 'url']].map(([name, type]) => ({ name, type })) };
             if (action === 'roles') return { state: demoList() };
             if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }

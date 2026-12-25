@@ -391,7 +391,7 @@ function settingsState_() {
     // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
     return {
         ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
-        composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), notion: notionState_()
+        composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), auto: ready && formTriggers_().length > 0, notion: notionState_()
     };
 }
 // 画面に出すフォームの列。フォームを使っていなければ空
@@ -491,10 +491,13 @@ function saveSettings_(d) {
         }
         // Notion は初期化の後に設定する
         if (now.ready && d.notion !== undefined) Object.assign(out, notionSettings_(d.notion));
-        if (now.ready && out.FORM_SHEET !== now.form.trim() && formTriggers_().length) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。運営パネルで「自動取り込みを解除する」を押してから、「フォーム送信時に自動で取り込む」を押し直してください');
+        const auto = now.ready && out.FORM_SHEET !== now.form.trim() ? formTriggers_() : [];
+        if (auto.length && use) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。運営パネルの「外部連携」→「フォームの設定を変える」で「自動取り込みを解除する」を押してから、「フォーム送信時に自動で取り込む」を押し直してください');
         const keep = Object.fromEntries(Object.entries(out).filter(([, v]) => v));
         prop_().setProperties(keep, false);
         for (const k of Object.keys(out)) if (!out[k]) prop_().deleteProperty(k);
+        // フォームを使わなくなったら、送信のたびに失敗しないよう自動取り込みも止める
+        if (auto.length && !use) { auto.forEach(t => ScriptApp.deleteTrigger(t)); notes.push('フォーム送信時の自動取り込みも解除しました') }
         if (now.ready) keepSettings_(book_());
         return { state: settingsState_(), notes };
     })
@@ -648,7 +651,7 @@ const norm_ = s => String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerC
 function sync_() {
     return locked_(() => {
         const FORM = sheetId_('FORM_SHEET'); if (!FORM || FORM === prop_().getProperty('db')) throw Error('FORM_SHEET を確認してください');
-        const cfg = formCfg_(), sheet = formTab_(SpreadsheetApp.openById(FORM), cfg.tab), again = '。運営パネルの「設定の確認・変更」で、フォームの列を選び直してください';
+        const cfg = formCfg_(), sheet = formTab_(SpreadsheetApp.openById(FORM), cfg.tab), again = '。運営パネルの「外部連携」→「フォームの設定を変える」で、フォームの列を選び直してください';
         if (!sheet) throw Error('フォームの回答先に「' + cfg.tab + '」タブがありません' + again);
         const h = formHead_(sheet), keys = ['name', 'kana', 'part', 'stamp', 'action', 'wish'];
         // 必須は氏名とパート。ほかは指定したときだけ探す。回答日時はフォームが自動で付ける列なので、なければ空にする

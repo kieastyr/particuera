@@ -1,12 +1,12 @@
 // ---- 初期設定と設定変更（D.mode が setup のとき）。入力は F に持ち、確認の段で一度に保存する ----
 // アプリの版。Code.gs の VERSION_ と比べる
 const VERSION = '{{VERSION}}';
-// part: 設定変更のうち、一部だけを見せるとき（'notion'）
-let F, part = '', step = 0, notes = [], error = '', busy = '';
+// part: 設定変更のうち、一部だけを見せるとき（'form'・'notion'）。stopping: フォームの利用をやめるボタンを1回押したか
+let F, part = '', stopping = false, step = 0, notes = [], error = '', busy = '';
 const STEPS = ['公演と共通パスワード', '始め方', '曲', '確認'];
 function bootSetup(d) {
     D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
-    part = ''; step = 0; notes = []; error = ''; fill(d); show()
+    part = ''; stopping = false; step = 0; notes = []; error = ''; fill(d); show()
 }
 function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false, notion: { on: false, hasToken: false, url: '', source: '', ...d.notion, token: '', cols: { ...d.notion?.cols }, sheet: null } } }
 // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
@@ -15,7 +15,7 @@ function set(path, v) { const [k, i] = path.split('.'); if (i === undefined) F[k
 const field = (path, name, hint = '', more = '') => '<label>' + name + '<input type="text" autocomplete="off" spellcheck="false" value="' + esc(get(path)) + '" oninput="set(\'' + path + '\',this.value)"' + more + '>' + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
 const passwordField = () => field('password', '共通パスワード', D.hasPassword ? '設定済みです。空欄なら今のパスワードのままです。変えると、すぐに新しいものへ切り替わります。' : '8文字以上。団員全員に配るので、ほかで使っているものは避けます。', D.hasPassword ? ' placeholder="変えるときだけ入力"' : '') +
     '<div class="note"><b>共通パスワードでは本人確認ができません。</b>知っている人は、他の団員の名前を選んで出欠を見たり変えたりできます。</div>';
-const formField = () => field('form', 'フォームの回答先（任意）', 'フォームから名簿を取り込むときだけ、回答先スプレッドシートのURLを入れます。後からでも設定できます。') + '<p>' + button('列を読み込む', 'columns()') + '</p>' + columnFields();
+const formField = () => (part === 'form' ? field('form', 'フォームの回答先', '回答が入るスプレッドシートのURLです。フォームの編集画面のURLではありません。') : field('form', 'フォームの回答先（任意）', 'フォームから名簿を取り込むときだけ、回答先スプレッドシートのURLを入れます。後からでも設定できます。')) + '<p>' + button('列を読み込む', 'columns()') + '</p>' + columnFields();
 // 読み込んだ見出しから、どの列を名簿に使うかを選ぶ。読み込む前は、保存済みの列だけを見せる
 const COLUMNS = [['name', '氏名（必須）'], ['part', 'パート（必須）'], ['kana', 'ふりがな（任意）'], ['wish', '乗り番・持ち替えの希望（任意）']];
 function columnFields() {
@@ -24,6 +24,24 @@ function columnFields() {
     return '<div class="box"><label>タブ' + pick(F.tab, F.sheet.tabs.map(t => [t, t]), 'F.tab=this.value;columns()') +
         COLUMNS.map(([k, t]) => '<label>' + t + pick(F.cols[k], [['', k === 'name' || k === 'part' ? '選んでください' : '使わない'], ...F.sheet.columns.map(c => [c, c])], "set('cols." + k + "',this.value)")).join('') +
         '<small>ふりがなを使わないと、名簿ではパートごとに登録した順に並びます。</small></div>'
+}
+// フォームの設定画面。自動取り込みの切り替えは、保存した回答先に対して行うので、保存してから出す
+function formPart() {
+    return formField() + notices() + (F.sheet ? saveRow('sync', 'フォームの回答を確認しています…') : '') + (D.form ? '<h2>自動取り込み</h2><div class="box menu"><small>' + (D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : 'フォームが送信されるたびに、エントリーへ自動で追加できます。') + '団員への反映は、これまでどおり手で行います。</small>' +
+        button(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', 'toggleAuto()') + '</div><h2>連携をやめる</h2><div class="box menu"><small>回答先の設定を消し、自動取り込みも解除します。取り込んだエントリーと団員は残ります。</small>' + button(stopping ? 'もう一度押すと、連携をやめます' : 'フォームとの連携をやめる', 'stopForm()') + '</div>' : '')
+}
+function toggleAuto() { call(D.auto ? 'autoOff' : 'autoOn', {}, D.auto ? '解除しています…' : '設定しています…', r => { D.auto = r.state.auto; notes = r.notes }); window.scrollTo?.(0, 0) }
+function stopForm() {
+    if (!stopping) { stopping = true; return show() }
+    F.form = ''; stopping = false; save()
+}
+// 列を選べるようになってから出す保存ボタン。取り込まずに保存だけもできる
+const saveRow = (action, text) => '<div class="row">' + button('保存して取り込む', "saveImport('" + action + "','" + text + "')", true) + button('保存する', 'save()') + '</div>';
+function saveImport(action, text) {
+    call('save', values(), '保存しています…', saved => {
+        D = { ...D, ...saved.state }; fill(D);
+        call(action, {}, text, r => { enter(r.state); notes = ['設定を保存しました', ...saved.notes, ...r.notes] }, () => { error = '設定は保存しましたが、取り込めませんでした。' + error })
+    })
 }
 // 見出しの文字から列を推測する。選び直せるので、当てはまらなければ空のままにする
 function guess(k, list) {
@@ -56,13 +74,7 @@ function notionFields() {
 // 取り込むと日時の変わった練習が「開催未定」に戻るので、保存だけのボタンも残す
 function notionSave() {
     if (!F.notion.on) return D.notion?.on ? '<p>' + button('保存する', 'save()', true) + '</p>' : '';
-    return F.notion.sheet ? '<div class="row">' + button('保存して取り込む', 'saveImport()', true) + button('保存する', 'save()') + '</div>' : ''
-}
-function saveImport() {
-    call('save', values(), '保存しています…', saved => {
-        D = { ...D, ...saved.state }; fill(D);
-        call('notion', {}, 'Notion から取り込んでいます…', r => { enter(r.state); notes = ['設定を保存しました', ...saved.notes, ...r.notes] }, () => { error = '設定は保存しましたが、取り込めませんでした。' + error })
-    })
+    return F.notion.sheet ? saveRow('notion', 'Notion から取り込んでいます…') : ''
 }
 function notionColumns() {
     const n = F.notion;
@@ -125,9 +137,9 @@ function move(n) {
     if (!error) step += n; show()
 }
 function editing() {
+    if (part === 'form') return backLink() + formPart();
     if (part === 'notion') return backLink() + notionFields() + notices() + notionSave();
     return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。</small>' + composerFields() +
-        '<h2>名簿</h2>' + formField() +
         notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
 }
 function created() {

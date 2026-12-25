@@ -308,13 +308,12 @@ small {
     display: inline-block
 }
 
-/* 外部連携の開閉。閉じていても、使っているかどうかが分かるようにする */
+/* 外部連携の開閉。閉じていても、名前の下で使っているかどうかが分かるようにする */
 summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 32px;
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    padding-left: 18px;
     cursor: pointer
 }
 
@@ -326,6 +325,7 @@ summary b::before {
     content: "▶";
     display: inline-block;
     width: 18px;
+    margin-left: -18px;
     font-size: 10px;
     color: #a51f19
 }
