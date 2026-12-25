@@ -7,25 +7,26 @@ const songHead=['序曲','組曲','交響曲'],sample={
  パート:[['パート名','セクション','打楽器なしの練習で除外','乗り番の入力'],...[['フルート','木管'],['オーボエ','木管'],['クラリネット','木管'],['ファゴット','木管'],['ホルン','金管'],['トランペット','金管'],['トロンボーン','金管'],['チューバ','金管'],['打楽器','打楽器','○'],['鍵盤','打楽器'],['ヴァイオリン','ヴァイオリン','','Vn（1st or 2nd）'],['ヴィオラ','中低弦','','中低弦（○）'],['チェロ','中低弦','','中低弦（○）'],['コントラバス','中低弦','','中低弦（○）']].map(([n,s,x='',y='管打（自由入力）'])=>[n,s,x,y])],
  練習:[['ID','日付','名称','時間','会場','指導','対象','打楽器','詳細','アクセス','締切日','段階','Notion ID','同期状態'],['ev1','2027-01-10','合奏 A','13:00-17:00','ホール','指揮','木管, 金管, 弦, 打楽器','有','13:00-14:00 序曲\n14:15-15:00 組曲','','','詳細未定','','']],
  履歴:[['団員ID','練習ID','回答','到着','退出','運営保管欄','曲別JSON','更新日時','版','期限後'],...[0,1,2,3,4].map(i=>['s'+i,'ev1','出席','','','','{}','移行','v'+i,''])],
- 曲枠:[['練習ID','曲名','開始','終了'],['ev1','序曲','13:00','14:00'],['ev1','組曲','14:15','15:00']]};
+ 時間割詳細:[['練習ID','曲名','開始','終了'],['ev1','序曲','13:00','14:00'],['ev1','組曲','14:15','15:00']]};
 const tables={},db={toast:m=>shown.toast=m,id:1,getId:()=>db.id,sheets:[{getName:()=>'シート1',getLastRow:()=>0}],getSheets:()=>db.sheets,insertSheet:(n,at)=>{tables[n]=[];tables[n].at0=at;const sh=sheet(tables[n]);sh.name=n;return sh},deleteSheet:sh=>{delete tables[sh.name]},getSheetByName:n=>tables[n]?sheet(tables[n]):null};
 // 同じ実行中に開き直した表は、開いた時点のタブしか見えない（初期化中だけ再現）
 let opened=null;function stale(){if(!book.setup)return db;const names=opened??=Object.keys(tables);return {...db,getSheetByName:n=>names.includes(n)?sheet(tables[n]):null}}
 const book=db;
-function sheet(a){return {hideSheet(){a.hidden=true},getBandings:()=>a.bands||[],getConditionalFormatRules:()=>a.formats||[],setConditionalFormatRules(x){a.formats=x},getDataRange(){return this},getDisplayValues:()=>a,getRichTextValues:()=>a.map(r=>r.map(()=>null)),getFormulas:()=>a.map(r=>r.map(()=>'')),setFrozenRows(){},getNotes:()=>a.map(r=>r.map(()=>'')),getLastRow:()=>a.length,getMaxRows:()=>5000,insertRowsAfter(i,n){a.splice(i,0,...Array.from({length:n},()=>a[0].map(()=>'')))},insertRowsBefore(i,n){this.insertRowsAfter(i-1,n)},getLastColumn:()=>a[0].length,getMaxColumns:()=>Math.max(...a.map(r=>r.length)),insertColumnAfter(c){a.inserted=c+1},deleteColumn(c){assert.equal(c,a.inserted);a.forEach(r=>r.splice(c-1,1))},getRange(i,j,h,w){return {sort(spec){const part=a.slice(i-1,i-1+h).sort((x,y)=>{for(const {column:c,ascending:up} of spec){const k=String(x[c-1]??'').localeCompare(String(y[c-1]??''));if(k)return up?k:-k}return 0});a.splice(i-1,h,...part);return this},getDisplayValues:()=>a.slice(i-1,i-1+h).map(r=>r.slice(j-1,j-1+w)),setValues(v){v.forEach((r,k)=>r.forEach((x,h)=>{const rule=a.rules?.[j+h];if(rule&&rule.allowInvalid===false&&i+k>=rule.from&&x!==''&&!rule.list.includes(x))throw Error(rule.help)}));v.forEach((r,k)=>{a[i+k-1]??=[];r.forEach((x,h)=>a[i+k-1][j+h-1]=x)});return this},setValue(x){return this.setValues([[x]])},setBackground(){return this},applyRowBanding(t,head,foot){if(a.bands?.length)throw Error('既に交互の背景色があります');const b={t,head,foot,from:i,rows:h,cols:w,setFirstRowColor(c){b.first=c;return b},setSecondRowColor(c){b.second=c;return b}};a.bands=[b];return b},setFontColor(){},setNumberFormat(){return this},getDataValidation(){const r=a.rules?.[j];return r?{getCriteriaValues:()=>[r.list,r.dropdown]}:null},setDataValidation(v){(a.rules??={})[j]={...v,from:i,rows:h};return this}}}}}
+function sheet(a){return {deleteRow(i){assert(i>1&&i<=a.length);a.splice(i-1,1)},hideSheet(){a.hidden=true},getBandings:()=>a.bands||[],getConditionalFormatRules:()=>a.formats||[],setConditionalFormatRules(x){a.formats=x},getDataRange(){return this},getDisplayValues:()=>a,getRichTextValues:()=>a.map(r=>r.map(()=>null)),getFormulas:()=>a.map(r=>r.map(()=>'')),setFrozenRows(){},getNotes:()=>a.map(r=>r.map(()=>'')),getLastRow:()=>a.length,getMaxRows:()=>5000,insertRowsAfter(i,n){a.splice(i,0,...Array.from({length:n},()=>a[0].map(()=>'')))},insertRowsBefore(i,n){this.insertRowsAfter(i-1,n)},getLastColumn:()=>a[0].length,getMaxColumns:()=>Math.max(...a.map(r=>r.length)),insertColumnAfter(c){a.inserted=c+1},deleteColumn(c){assert.equal(c,a.inserted);a.forEach(r=>r.splice(c-1,1))},getRange(i,j,h,w){return {sort(spec){const part=a.slice(i-1,i-1+h).sort((x,y)=>{for(const {column:c,ascending:up} of spec){const k=String(x[c-1]??'').localeCompare(String(y[c-1]??''));if(k)return up?k:-k}return 0});a.splice(i-1,h,...part);return this},getDisplayValues:()=>a.slice(i-1,i-1+h).map(r=>r.slice(j-1,j-1+w)),setValues(v){v.forEach((r,k)=>r.forEach((x,h)=>{const rule=a.rules?.[j+h];if(rule&&rule.allowInvalid===false&&i+k>=rule.from&&x!==''&&!rule.list.includes(x))throw Error(rule.help)}));v.forEach((r,k)=>{a[i+k-1]??=[];r.forEach((x,h)=>a[i+k-1][j+h-1]=x)});return this},setValue(x){return this.setValues([[x]])},setBackground(){return this},applyRowBanding(t,head,foot){if(a.bands?.length)throw Error('既に交互の背景色があります');const b={t,head,foot,from:i,rows:h,cols:w,setFirstRowColor(c){b.first=c;return b},setSecondRowColor(c){b.second=c;return b}};a.bands=[b];return b},setFontColor(){},setNumberFormat(){return this},getDataValidation(){const r=a.rules?.[j];return r?{getCriteriaValues:()=>[r.list,r.dropdown]}:null},setDataValidation(v){(a.rules??={})[j]={...v,from:i,rows:h};return this}}}}}
 const form=[['氏名（漢字）','氏名（ふりがな）','希望パート','タイムスタンプ','希望'],['追加','ついか','ホルン','1'],['追 加','ついか','ホルン','2']];
 let dbID,trigSeq=0;const triggers=[];const shown={},calEvents=[];
 const props={GROUP_PASSWORD:'test',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit',FORM_SHEET:'abcdefghijklmnop',SONG_1:'序曲',SONG_2:'組曲',SONG_3:'交響曲',COMPOSER_2:' ウェッツェル ',CALENDAR_ID:'demo@group.calendar.google.com',CALENDAR_LINK:'https://calendar.google.com/calendar/u/0?cid=ZGVtbw'};
 // 架空のカレンダー。タグ・終日・削除だけを模擬する
 function calEvent(title,start,end,o,allDay){const tags={},ev={title,start,end,allDay,location:o?.location,description:o?.description,getTag:k=>tags[k]??null,setTag(k,v){tags[k]=v;return ev},isAllDayEvent:()=>allDay,setTitle(t){ev.title=t},setLocation(t){ev.location=t},setDescription(t){ev.description=t},setTime(a,b){ev.start=a;ev.end=b},setAllDayDate(d){ev.start=d},deleteEvent(){calEvents.splice(calEvents.indexOf(ev),1)}};calEvents.push(ev);return ev}
 const notion={results:[],next_cursor:null};
-const ctx={assert,console,tables,triggers,book:db,form,shown,props,calEvents,calEvent,notion,UrlFetchApp:{fetch:()=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(notion)})},CalendarApp:{getCalendarById:id=>id==='demo@group.calendar.google.com'?{getEvents:()=>calEvents.slice(),createEvent:(t,a,b,o)=>calEvent(t,a,b,o,false),createAllDayEvent:(t,d,o)=>calEvent(t,d,null,o,true)}:null},HtmlService:{createHtmlOutputFromFile:f=>({file:f,content:'',append(s){this.content+=s;return this},setTitle(t){this.title=t;return this},addMetaTag(){return this},setXFrameOptionsMode(){return this}}),createHtmlOutput:c=>({content:c,setTitle(){return this},addMetaTag(){return this},setXFrameOptionsMode(){return this}}),XFrameOptionsMode:{ALLOWALL:1}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>k==='db'?dbID:(props[k]||null),setProperty:(k,v)=>dbID=v,setProperties:o=>{assert(!('db' in o));Object.assign(props,o)},deleteProperty:k=>{if(k==='db')dbID=undefined;else delete props[k]}})},CacheService:{getScriptCache:()=>({put:(k,v,t)=>{shown.cache={...shown.cache,[k]:v};shown.ttl=t},get:k=>shown.cache?.[k]??null})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{BandingTheme:{LIGHT_GREY:'grey'},newConditionalFormatRule:()=>{const r={},b={whenFormulaSatisfied(f){r.formula=f;return b},setBackground(c){r.bg=c;return b},setFontColor(c){r.color=c;return b},setRanges(x){r.ranges=x;return b},build:()=>r};return b},newDataValidation:()=>{const r={},b={requireValueInList(l,d){r.list=l;r.dropdown=d;return b},requireFormulaSatisfied(f){const m=new RegExp(f.match(/"(.*)"/)[1]);r.formula=f;r.list={includes:x=>m.test(x)};return b},setAllowInvalid(x){r.allowInvalid=x;return b},setHelpText(t){r.help=t;return b},build:()=>r};return b},getUi:()=>({ButtonSet:{OK_CANCEL:'oc'},Button:{OK:'ok',CANCEL:'cancel'},alert:(t,m)=>{shown.alert=m;return shown.answer||'ok'},showSidebar:h=>shown.sidebar=h,createMenu:name=>{const m={name,items:[],addItem(l,f){m.items.push([l,f]);return m},addSeparator(){m.items.push('-');return m},addSubMenu(x){m.items.push({sub:x.name,items:x.items});return m},addToUi(){shown.menu=m}};return m}}),getActiveSpreadsheet:()=>db,openById:id=>id===1?stale():{getSheetByName:n=>sample[n]?sheet(sample[n]):n==='フォームの回答 1'?sheet(form):null,getSheets:()=>[Object.assign(sheet(form),{getName:()=>'フォームの回答 1'})]},flush(){}},Utilities:{sleep(){},getUuid:crypto.randomUUID,formatDate:()=>'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>s,DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'}),getProjectTriggers:()=>triggers.slice(),deleteTrigger:t=>triggers.splice(triggers.indexOf(t),1),newTrigger:h=>({forSpreadsheet:src=>({onFormSubmit:()=>({create:()=>{const t={h,src,id:'uid'+(++trigSeq),getHandlerFunction:()=>h,getUniqueId:()=>t.id};triggers.push(t);return t}})})})}};
+const ctx={assert,console,tables,triggers,book:db,form,shown,props,calEvents,calEvent,notion,UrlFetchApp:{fetch:()=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(notion)})},CalendarApp:{createCalendar:(n,o)=>{if(shown.calFail)throw Error('上限です');shown.newCal=[n,o.timeZone];return {getId:()=>'new@group.calendar.google.com'}},getCalendarById:id=>id==='demo@group.calendar.google.com'?{getEvents:()=>calEvents.slice(),createEvent:(t,a,b,o)=>calEvent(t,a,b,o,false),createAllDayEvent:(t,d,o)=>calEvent(t,d,null,o,true)}:null},HtmlService:{createHtmlOutputFromFile:f=>({file:f,content:'',append(s){this.content+=s;return this},setTitle(t){this.title=t;return this},addMetaTag(){return this},setXFrameOptionsMode(){return this}}),createHtmlOutput:c=>({content:c,setTitle(){return this},addMetaTag(){return this},setXFrameOptionsMode(){return this}}),XFrameOptionsMode:{ALLOWALL:1}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>k==='db'?dbID:(props[k]||null),setProperty:(k,v)=>dbID=v,setProperties:o=>{assert(!('db' in o));Object.assign(props,o)},deleteProperty:k=>{if(k==='db')dbID=undefined;else delete props[k]}})},CacheService:{getScriptCache:()=>({put:(k,v,t)=>{shown.cache={...shown.cache,[k]:v};shown.ttl=t},get:k=>shown.cache?.[k]??null})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{BandingTheme:{LIGHT_GREY:'grey'},newConditionalFormatRule:()=>{const r={},b={whenFormulaSatisfied(f){r.formula=f;return b},setBackground(c){r.bg=c;return b},setFontColor(c){r.color=c;return b},setRanges(x){r.ranges=x;return b},build:()=>r};return b},newDataValidation:()=>{const r={},b={requireValueInList(l,d){r.list=l;r.dropdown=d;return b},requireFormulaSatisfied(f){const m=new RegExp(f.match(/"(.*)"/)[1]);r.formula=f;r.list={includes:x=>m.test(x)};return b},setAllowInvalid(x){r.allowInvalid=x;return b},setHelpText(t){r.help=t;return b},build:()=>r};return b},getUi:()=>({ButtonSet:{OK_CANCEL:'oc'},Button:{OK:'ok',CANCEL:'cancel'},alert:(t,m)=>{shown.alert=m;return shown.answer||'ok'},showSidebar:h=>shown.sidebar=h,createMenu:name=>{const m={name,items:[],addItem(l,f){m.items.push([l,f]);return m},addSeparator(){m.items.push('-');return m},addSubMenu(x){m.items.push({sub:x.name,items:x.items});return m},addToUi(){shown.menu=m}};return m}}),getActiveSpreadsheet:()=>db,openById:id=>id===1?stale():{getSheetByName:n=>sample[n]?sheet(sample[n]):n==='フォームの回答 1'?sheet(form):null,getSheets:()=>[Object.assign(sheet(form),{getName:()=>'フォームの回答 1'})]},flush(){}},Utilities:{sleep(){},getUuid:crypto.randomUUID,formatDate:(d,tz,f)=>tz==='Asia/Tokyo'&&f.endsWith('HH:mm:ss')?'2026-12-22 21:05:09':'2026-12-22',computeDigest:(x,s)=>s,base64EncodeWebSafe:s=>Buffer.from(String(s)).toString('base64').replace(/\+/g,'-').replace(/\//g,'_'),DigestAlgorithm:{},Charset:{}},ScriptApp:{getService:()=>({getUrl:()=>'https://example.org'}),getProjectTriggers:()=>triggers.slice(),deleteTrigger:t=>triggers.splice(triggers.indexOf(t),1),newTrigger:h=>({forSpreadsheet:src=>({onFormSubmit:()=>({create:()=>{const t={h,src,id:'uid'+(++trigSeq),getHandlerFunction:()=>h,getUniqueId:()=>t.id};triggers.push(t);return t}})})})}};
 vm.runInNewContext(fs.readFileSync('src/Code.gs','utf8')+`
 // メニューは作業の流れの順。初期化前だけ初期化のサブメニューを出す
 const flat=m=>m.items.map(x=>x==='-'?'-':x.sub?{sub:x.sub,items:x.items.map(y=>y[0])}:x[0]);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['初期設定','-','フォーム差分確認','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）']);
+onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['初期設定']);
+{const real=PropertiesService.getScriptProperties;PropertiesService.getScriptProperties=()=>{throw Error('x')};onOpen();PropertiesService.getScriptProperties=real;assert.equal(flat(shown.menu)[0],'初期設定');assert(flat(shown.menu).includes('曲順検討（運営用）'));assert(flat(shown.menu).includes('Google カレンダーに上書きする'));}
 for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal(typeof this[x[1]],'function',x[1]);
-assert.throws(()=>rows_('練習'),/管理表が初期化されていません/);assert.throws(()=>merge_([]),/管理表が初期化されていません/);
+assert.throws(()=>rows_('練習'),/スプレッドシートの初期設定が済んでいません/);assert.throws(()=>merge_([]),/スプレッドシートの初期設定が済んでいません/);
 // 初期化できない表は、理由ごとに分けて止める
 const S0=book.sheets;
 book.sheets=[S0[0],{getName:()=>'練習'},{getName:()=>'団員'}];assert.throws(()=>setup_(true),/同じ名前のタブがあります（「練習」「団員」）/);assert(settingsState_().block.includes('同じ名前のタブ'));
@@ -33,7 +34,7 @@ book.sheets=[S0[0],{getName:()=>'練習'},{getName:()=>'団員'}];assert.throws(
 book.sheets=[S0[0],{getName:()=>'メモ',getLastRow:()=>3},{getName:()=>'練習予定'}];blank_(book,'','');assert.equal(settingsState_().block,'');book.sheets=S0;
 // 前に使った表の「設定の控え」だけが残っていても止めない。別の用途の同名タブなら止める
 tables.設定の控え=[['項目','値'],['TITLE','前の団体']];blank_(book,'','');assert.equal(settingsState_().block,'');tables.設定の控え=[['自分のメモ']];assert.throws(()=>blank_(book,'',''),/「設定の控え」/);delete tables.設定の控え;
-book.id='abcdefghijklmnop';assert.throws(()=>setup_(false),/SOURCE_SHEET（前の管理表）に指定されています/);
+book.id='abcdefghijklmnop';assert.throws(()=>setup_(false),/SOURCE_SHEET（前のスプレッドシート）に指定されています/);
 props.SOURCE_SHEET='qrstuvwxyzabcdefg';assert.throws(()=>setup_(true),/FORM_SHEET（フォームの回答先）に指定されています/);props.SOURCE_SHEET='https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit';book.id=1;
 assert.equal(Object.keys(tables).length,0);
 // 途中で失敗したら、作ったタブと db を消して戻す
@@ -41,7 +42,7 @@ const DV=SpreadsheetApp.newDataValidation;SpreadsheetApp.newDataValidation=()=>{
 assert.throws(()=>setup_(true),/作ったタブを消して元に戻しました.*模擬の失敗/);assert.equal(Object.keys(tables).length,0);assert(!prop_().getProperty("db"));
 SpreadsheetApp.newDataValidation=DV;
 book.setup=true;setup_(false);book.setup=false;
-assert.throws(()=>setup_(true),/この管理表は初期化済みです/);book.id=2;assert.throws(()=>setup_(false),/別の管理表で初期化済みです/);book.id=1;
+assert.throws(()=>setup_(true),/このスプレッドシートは初期化済みです/);book.id=2;assert.throws(()=>setup_(false),/別のスプレッドシートで初期化済みです/);book.id=1;
 // 段階・処理の列は初期化時にプルダウン（一覧外は入力不可）
 assert.deepEqual(Array.from(tables.練習.rules[12].list),['開催未定','詳細未定','詳細確定','中止']);assert.equal(tables.練習.rules[12].allowInvalid,false);assert.equal(tables.練習.rules[12].from,2);
 assert.deepEqual(Array.from(tables.エントリー.rules[8].list),['未確認','要確認（重複の疑い）','登録する','登録しない','登録済（自動）']);assert.equal(tables.団員[0][9],'順序強制');{const R=tables.団員.rules[10];assert.equal(R.allowInvalid,false);assert.deepEqual(['1','12','-1','1.5','１','○','a','1 2','2026/1/1'].filter(x=>R.list.includes(x)),['1','12','-1','1.5','１']);}
@@ -61,7 +62,11 @@ tables.練習.rules[12]=old;tables.練習[1][11]='確定';merge_([]);assert.equa
 tables.練習.forEach((r,k)=>{if(k)r[11]=P[k]});}
 assert.equal(phase_('保留'),'開催未定');assert.equal(phase_('募集'),'詳細未定');assert.equal(phase_(' 確定 '),'詳細確定');assert.equal(phase_('中止'),'中止');assert.equal(phase_('詳細確定'),'詳細確定');
 assert.equal(Object.keys(tables.練習.rules).length,1);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['運営パネル','-','フォーム差分確認','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）','-','設定の確認・変更']);
+props.NOTION_ENABLED='YES';onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['運営パネル','-','フォームの新しい回答を取り込む','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion から練習予定を取り込む','Google カレンダーに上書きする','-','曲順検討（運営用）','-','設定の確認・変更']);delete props.NOTION_ENABLED;
+for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal(typeof this[x[1]],'function',x[1]);
+{const {CALENDAR_ID:id,NOTION_ENABLED:on}=props,N='Notion から練習予定を取り込む',G='Google カレンダーに上書きする';
+for(const [n,c] of [[1,1],[1,0],[0,1],[0,0]]){if(n)props.NOTION_ENABLED='YES';else delete props.NOTION_ENABLED;if(c)props.CALENDAR_ID=id;else delete props.CALENDAR_ID;onOpen();const m=flat(shown.menu);assert.equal(m.includes(N),!!n);assert.equal(m.includes(G),!!c);assert(!m.some((x,i)=>x==='-'&&m[i+1]==='-'))}
+props.CALENDAR_ID=id;if(on===undefined)delete props.NOTION_ENABLED;else props.NOTION_ENABLED=on;}
 sync_();sync_();
 assert.deepEqual(Object.keys(tables),[...TABS_,KEEP_]);assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.エントリー.length,3);assert.equal(tables.エントリー[2][7],'要確認（重複の疑い）');
 tables.エントリー[1][7]='登録する';approve_();approve_();assert.equal(tables.団員.length,7);
@@ -179,7 +184,7 @@ const P=tables.パート;delete tables.パート;assert.throws(()=>loadData(key)
 assert.deepEqual(Array.from(d.songs),['序曲','組曲','交響曲']);
 assert.throws(()=>loadData('bad'));
 const e=d.events[0],batch=[{id,revision:JSON.stringify([e.d,e.time,e.phase,e.slots,d.people[0].roles]),s:'出席',n:'private',c:{},v:d.answers[d.my+'/'+id]?.v||''}];
-saveData(key,batch);assert.throws(()=>saveData(key,batch));assert(!JSON.stringify(loadData({...key,id:tables.団員[2][0]})).includes('private'));
+saveData(key,batch);assert.equal(tables.履歴.at(-1)[7],'2026-12-22 21:05:09');/* 保存日時は日本時間 */assert.throws(()=>saveData(key,batch));assert(!JSON.stringify(loadData({...key,id:tables.団員[2][0]})).includes('private'));
 assert.throws(()=>roster('bad'));tables.練習[1][11]='詳細確定';assert(loadData(key).events[0].slots.length);assert.equal(loadData(key).answers[d.my+'/'+id].s,'出席');
 const current=loadData(key),evt=current.events[0],req={...batch[0],revision:JSON.stringify([evt.d,evt.time,evt.phase,evt.slots,current.people[0].roles]),v:current.answers[d.my+'/'+id].v,c:{'組曲':'代奏'}};
 assert.throws(()=>saveData(key,[{...req,c:{'序曲':'代奏'}}]));
@@ -214,11 +219,11 @@ assert.throws(()=>field_({type:'rollup',rollup:{type:'incomplete',incomplete:{}}
 assert.equal(field_({type:'formula',formula:{type:'boolean',boolean:true}}),'有');
 assert.equal(field_({type:'people',people:[{name:'指揮C'},{}]}),'指揮C');
 assert.throws(()=>field_({type:'relation',relation:[]}),/未対応のプロパティ型 relation/);
-// 曲枠の曲名・時刻の誤りは、該当の練習IDと使える曲名を示して止める
-const A0=tables.練習[1][0];tables.曲枠.push([A0,'序曲 ','13:00','14:00']);assert.throws(()=>loadData(key),/「序曲 」（練習ID .+）が設定と一致しません。曲名は 「序曲」「組曲」「交響曲」/);tables.曲枠.pop();
-tables.曲枠.push([A0,'序曲','14:00','13:00']);assert.throws(()=>loadData(key),/曲枠の時刻（練習ID .+、序曲、14:00〜13:00）/);tables.曲枠.pop();assert(loadData(key));
+// 曲枠の曲の時刻の誤りは、該当の練習IDを示して止める。曲名と一致しない行は自由記入として見せるだけで、時刻も問わない
+const A0=tables.練習[1][0];tables.時間割詳細.push([A0,'休憩','','25:00']);assert(loadData(key).events.find(e=>e.id===A0).slots.some(r=>r[0]==='休憩'));tables.時間割詳細.pop();
+tables.時間割詳細.push([A0,'序曲','14:00','13:00']);assert.throws(()=>loadData(key),/時間割の時刻（練習ID .+、序曲、14:00〜13:00）/);tables.時間割詳細.pop();assert(loadData(key));
 // Googleカレンダー同期（差分更新）
-assert.equal(loadData(key).calendar,props.CALENDAR_LINK);props.CALENDAR_LINK='javascript:alert(1)';assert.equal(loadData(key).calendar,'');
+assert.equal(loadData(key).calendar,props.CALENDAR_LINK);{const id=props.CALENDAR_ID;delete props.CALENDAR_ID;assert.equal(loadData(key).calendar,'');props.CALENDAR_ID=id;}props.CALENDAR_LINK='javascript:alert(1)';assert.equal(loadData(key).calendar,'');
 calEvent('手動の予定',new Date(),new Date(),{},false);
 const A=tables.練習[1][0],B=tables.練習[2][0],find=k=>calEvents.filter(x=>x.getTag('particuera')===k);
 let r=calendarSync_();assert.equal(r.add,1);assert.equal(find(B).length,0);
@@ -305,7 +310,9 @@ bulk();assert(!dirty.has('e0'));assert.equal(dirty.size,3);dirty.clear();past=tr
 D.today=D.events[i].d;render();assert.equal($('left').textContent,4);D.today=t;D.answers['p0/e0']=old;switchTo('plan');}
 planLayer='';render();assert.equal(($('app').innerHTML.match(/data-s="未回答"/g)||[]).length,3);assert($('app').innerHTML.includes('data-s="降り番">降り番</span>'));// 対象外の分奏2件にはチップを出さない
 const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,9);assert(!/class="plan" open/.test(plan));assert(/<h3 class="month">\\d{4}年\\d{1,2}月</.test(plan));assert(plan.includes('シュルト：序曲'));assert(plan.includes('体験版では無効'));
-D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().includes('href="https://calendar.google.com/calendar/u/0?cid=x"'));assert(calendar().startsWith('<div class="planhead"><h2>練習予定</h2><a class="cal"'));assert(calendar().includes('<svg'));
+D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().includes('href="https://calendar.google.com/calendar/u/0?cid=x"'));assert(calendar().startsWith('<div class="planhead"><h2>練習予定</h2><a class="cal"'));assert(calendar().includes('<svg'));assert(!calendar().includes('calnote'));
+{const keep=window.navigator;window.navigator={userAgent:'Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0'};const h=calendar();assert(!h.includes('href="https://calendar.google.com'));assert(h.includes('id="calnote" class="calnote" role="status" hidden'));assert(h.includes('パソコンで登録してください'));window.navigator=keep;}
+
 assert($('who').innerHTML.includes('<button class="logout" onclick="logout()">ログアウト</button>'));D.calendar='';
 // 練習予定から、その練習の全体の出欠へ移る。セクションは引き継ぎ、前の曲と絞り込みは残さない
 {const keep=[layer,planLayer,selected,song,filter];planLayer='中低弦';switchTo('plan');assert($('app').innerHTML.includes('data-id="e4">この練習の出欠を見る<'));song='組曲';filter='欠席';openAll('e4');assert.deepEqual([view,selected,layer,song,filter],['all','e4','中低弦','','']);assert($('app').innerHTML.includes(D.events.find(e=>e.id==='e4').title));assert($('foot').hidden);[layer,planLayer,selected,song,filter]=keep;assert.equal($('top').className,'in');}
@@ -318,7 +325,7 @@ pick('木管');assert(!$('app').innerHTML.includes('青山'));assert($('app').in
 change(3,'途中参加');assert($('edit3').innerHTML.includes('>遅刻かつ早退<'));assert(!$('edit3').innerHTML.includes('>途中参加<'));dirty.clear();
 const mineView=personal();assert(mineView.includes('練習全体と同じ（未回答）'));assert(!mineView.includes('全体に従う'));assert(mineView.includes('ベーヴェン：交響曲'));
 change(3,'遅刻');edit(3).a='14:00';save();switchTo('all');assert(overview().includes('合奏 B'));assert.equal(selected,'e1');assert(!overview().includes('30分'));assert(!overview().includes('曲順検討'));assert(overview().includes('対象'));layer='木管';assert(!overview().includes('青山'));switchTo('plan');assert(calendar().includes('木管分奏'));switchTo('mine');bulk();save();assert.equal($('count').textContent,'未回答 0 / 4件');assert.equal($('done').style.width,'100%');assert.equal(result(mine(D.events[3]),'交響曲',['交響曲','13:15','14:30']),'一部参加');assert(personal().includes('降り番'));override(6,0,'欠席');assert.equal(edit(6).c['序曲'],'欠席');override(6,0,'');assert(!edit(6).c['序曲']);
-override(6,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';render();assert(/コントラバス　<span class="nowrap">\\d . 2人 参加予定<.span><span class="nowrap">（うち代奏 1人）/.test(overview()));assert(overview().includes('フルート　<span class="nowrap">1 / 2人 参加予定</span><span class="nowrap">（うち代奏 1人）'));assert(!overview().includes('うち代奏 0人'));assert(overview().includes('>ラムース：組曲<'));assert.equal(result(ans(me,D.events[6]),song,null),'代奏');switchTo('mine');override(6,1,'降り番');save();assert(!ans(me,D.events[6]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
+override(6,1,'代奏');save();layer='';switchTo('all');go('e4');{const h=overview(),e=D.events.find(t=>t.id==='e4');assert(h.includes('15:45 – 16:00　休憩'));assert(!h.includes('<option value="休憩"'));assert.equal(played(e).length,3);assert(!controls(D.events.indexOf(e)).includes('休憩'));const m={roles:['降り番','降り番','降り番']},x=blank();assert(allOff(m,e,x));assert(!allOff(m,{...e,slots:[['休憩','15:45','16:00']]},x))}song='組曲';render();assert(/コントラバス　<span class="nowrap">\\d . 2人 参加予定<.span><span class="nowrap">（うち代奏 1人）/.test(overview()));assert(overview().includes('フルート　<span class="nowrap">1 / 2人 参加予定</span><span class="nowrap">（うち代奏 1人）'));assert(!overview().includes('うち代奏 0人'));assert(overview().includes('>ラムース：組曲<'));assert.equal(result(ans(me,D.events[6]),song,null),'代奏');switchTo('mine');override(6,1,'降り番');save();assert(!ans(me,D.events[6]).c[song]);assert(allOff(me,{phase:'詳細確定',slots:[['組曲']]},blank()));assert(!off({roles:['','','']},'組曲'));
 // 到着・退出は練習時間の中だけを15分単位で選ぶ。時間が決まっていなければ自由入力
 {const e=D.events[3],keep=e.time,pickT=()=>controls(3);change(3,'途中参加');edit(3).a='';let h=pickT();assert(!h.includes('type="time"'));const list=()=>[...controls(3).split('退出予定')[0].matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);assert.equal(list().length,15);assert.equal(list()[0],'13:15');assert.equal(list().at(-1),'16:45');
 // 半端な時刻に始まる・終わる練習でも、00・15・30・45分から選ぶ
@@ -392,25 +399,25 @@ setup_(true);assert.deepEqual(Array.from(songs_),want);assert.deepEqual(tables.�
 // 使わない列に文字が残っていても、乗り番の判定に影響しない
 const cols=slots_.map(x=>x.j),cell=(...v)=>[0,1,2].map(j=>cols.includes(j)?v[cols.indexOf(j)]??'':'残った文字');
 tables.団員.push(['a','奏者A','','フルート',...cell('1st'),'','','',''],['b','奏者B','','フルート',...cell(),'','','','']);
-tables.練習.push(['x','2027-01-10','合奏','13:00-17:00','','','木管','','','','','詳細確定','','']);songs_.forEach((s,i)=>tables.曲枠.push(['x',s,'1'+(3+i)+':00','1'+(3+i)+':50']));
+tables.練習.push(['x','2027-01-10','合奏','13:00-17:00','','','木管','','','','','詳細確定','','']);songs_.forEach((s,i)=>tables.時間割詳細.push(['x',s,'1'+(3+i)+':00','1'+(3+i)+':50']));
 const k={pass:'test',id:'a'},D=loadData(k),e=D.events[0];assert.deepEqual(Array.from(D.songs),want);assert.equal(e.slots.length,want.length);assert.deepEqual(Array.from(D.people[0].roles),want.map((s,i)=>i?'':'1st'));assert(D.people[1].roles.every(r=>r===''));assert(!off_(D.people[1],0));
 const send=(c,v='')=>saveData(k,[{id:'x',s:'出席',a:'',b:'',n:'',c,v,revision:JSON.stringify([e.d,e.time,e.phase,e.slots,D.people[0].roles])}]);
-const last=want.at(-1),c=want.length>1?{[last]:'代奏'}:{[last]:'欠席'},r=send(c);assert.deepEqual(JSON.parse(JSON.stringify(r.answers['a/x'].c)),c);assert.throws(()=>send({'使っていない曲':'代奏'},r.answers['a/x'].v),/乗り番または曲枠/);
+const last=want.at(-1),c=want.length>1?{[last]:'代奏'}:{[last]:'欠席'},r=send(c);assert.deepEqual(JSON.parse(JSON.stringify(r.answers['a/x'].c)),c);assert.throws(()=>send({'使っていない曲':'代奏'},r.answers['a/x'].v),/乗り番または時間割/);
 tables.練習[1][11]='詳細未定';assert.equal(plannerData_().people[0].roles.length,want.length);tables.練習[1][11]='詳細確定';
-tables.曲枠.push(['x','使っていない曲','17:00','17:30']);assert.throws(()=>loadData(k),/設定と一致しません/);
+tables.時間割詳細.push(['x','使っていない曲','17:00','17:30']);assert.equal(loadData(k).events[0].slots.length,want.length+1);assert.throws(()=>send({'使っていない曲':'代奏'},loadData(k).answers['a/x'].v));
 `,{...ctx,want,head});
 }
 Object.assign(props,{SONG_1:'同じ',SONG_2:'同じ'});delete props.SONG_3;dbID=undefined;for(const k of Object.keys(tables))delete tables[k];
 vm.runInNewContext(code+`;assert.throws(()=>setup_(true),/それぞれ別の名前/);assert.equal(Object.keys(tables).length,0)`,{...ctx});
 // 前の管理表からの引き継ぎ: 6つのタブをIDごと写す。曲名が違う・タブや見出しが違う表は、理由を示して止め、何も作らない
 Object.assign(props,{SONG_1:'序曲',SONG_2:'組曲',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit'});
-vm.runInNewContext(code+`;assert.throws(()=>setup_(false),/曲名.*違います。前の管理表: 序曲、組曲、交響曲／設定: 序曲、組曲、（空）/);assert.equal(Object.keys(tables).length,0)`,{...ctx});
+vm.runInNewContext(code+`;assert.throws(()=>setup_(false),/曲名.*違います。前のスプレッドシート: 序曲、組曲、交響曲／設定: 序曲、組曲、（空）/);assert.equal(Object.keys(tables).length,0)`,{...ctx});
 sample.団員[0][6]='曲3（未使用）';sample.エントリー.push(['x1','2','奏者0','かな0','フルート','','','登録済（自動）','s0','1','=希望']);sample.団員.push(['','IDなし','','フルート','','','','','','','']);sample.パート.push(['1. ハープ','中低弦','','自由入力']);const was=JSON.stringify(sample);
 vm.runInNewContext(code+`;setup_(false);const src=readSource_(SpreadsheetApp.openById('x'));assert.equal(src.skipped,1);assert.equal(tables.団員.length,6);assert.equal(tables.団員[0][6],'曲3（未使用）');
-assert.equal(JSON.stringify(sample),was);for(const n of ['団員','パート','練習','履歴','曲枠'])assert.deepEqual(tables[n].slice(1),sample[n].slice(1).filter(x=>x[0]),n);assert.equal(tables.エントリー[1][8],'s0');
+assert.equal(JSON.stringify(sample),was);for(const n of ['団員','パート','練習','履歴','時間割詳細'])assert.deepEqual(tables[n].slice(1),sample[n].slice(1).filter(x=>x[0]),n);assert.equal(tables.エントリー[1][8],'s0');
 const d=loadData({pass:'test',id:'s0'});assert.deepEqual(Array.from(d.songs),['序曲','組曲']);assert.equal(d.answers['s0/ev1'].s,'出席');assert.equal(approve_().stray.length,0);
 const h=sample.練習[0][11];sample.練習[0][11]='状態';assert.throws(()=>readSource_(SpreadsheetApp.openById('x')),/「練習」タブの L 列の見出しが「段階」ではありません（今の見出し:「状態」）/);sample.練習[0][11]=h;
-const k=sample.履歴;delete sample.履歴;assert.throws(()=>readSource_(SpreadsheetApp.openById('x')),/前の管理表に「履歴」タブがありません（今あるタブ: 「フォームの回答 1」）/);sample.履歴=k`,{...ctx,sample,was});
+const k=sample.履歴;delete sample.履歴;assert.throws(()=>readSource_(SpreadsheetApp.openById('x')),/前のスプレッドシートに「履歴」タブがありません（今あるタブ: 「フォームの回答 1」）/);sample.履歴=k`,{...ctx,sample,was});
 sample.団員[0][6]='交響曲';sample.エントリー.pop();sample.団員.pop();sample.パート.pop();console.log('song count OK')}
 // 初期設定の画面: 鍵のない呼び出しを断り、全項目を確かめてから保存し、保存した曲名で管理表を作る
 {const code=fs.readFileSync('src/Code.gs','utf8'),run=t=>vm.runInNewContext(code+';'+t,{...ctx,input,sample});
@@ -426,7 +433,7 @@ bad({password:''},/共通パスワードを入力/);bad({password:'short'},/8 �
 bad({songs:['','','']},/1曲以上/);bad({songs:['同','同 ','']},/別の名前/);bad({songs:['constructor','','']},/別の名前/);bad({songs:['甲']},/曲名を確認/);bad({composers:['','作者','']},/曲2 の曲名/);
 bad({form:'https://docs.google.com/forms/d/xxxxxxxxxxxxxxxxxxxx/edit'},/スプレッドシートのURL/);
 bad({cols:{...input.cols,part:''}},/氏名とパートの列を選んで/);bad({cols:{...input.cols,kana:'ない列'}},/「ない列」の列がありません/);bad({cols:{...input.cols,kana:'希望パート'}},/別の列を選んで/);bad({cols:{name:1}},/フォームの列を確認/);
-{const S=SpreadsheetApp,o=S.openById;S.openById=()=>{throw Error('x')};bad({},/開けませんでした/);S.openById=o;const g=S.getActiveSpreadsheet;S.getActiveSpreadsheet=()=>({...book,getId:()=>'abcdefghijklmnop'});bad({},/この管理表が指定されています/);S.getActiveSpreadsheet=g;}
+{const S=SpreadsheetApp,o=S.openById;S.openById=()=>{throw Error('x')};bad({},/開けませんでした/);S.openById=o;const g=S.getActiveSpreadsheet;S.getActiveSpreadsheet=()=>({...book,getId:()=>'abcdefghijklmnop'});bad({},/このスプレッドシートが指定されています/);S.getActiveSpreadsheet=g;}
 assert.throws(()=>admin(shown.token,'initialize',{empty:true}),/先に設定を保存/);
 // 前の管理表: 件数と曲名だけを返す（氏名や回答は返さない）。曲名が違えば保存しない
 {const url='https://docs.google.com/spreadsheets/d/qrstuvwxyzabcdefg/edit',i=JSON.parse(JSON.stringify(admin(shown.token,'source',{source:url})));assert.deepEqual(i,{songs:['序曲','組曲','交響曲'],skipped:0,settings:null,counts:{members:5,events:1,answers:5,entries:0}});
@@ -435,7 +442,7 @@ sample.設定の控え=[['項目','値'],['TITLE','前の団体'],['COMPOSER_1',
 const v=JSON.parse(JSON.stringify(admin(shown.token,'source',{source:url})));assert.deepEqual(v.settings,{title:'前の団体',composers:['作者','',''],form:input.form,tab:'フォームの回答 1',cols:{name:'氏名（漢字）',part:'希望パート',kana:'',wish:''},calendar:true});assert(!JSON.stringify(v).includes('漏れ'));
 {const save=()=>admin(shown.token,'save',{...input,source:url,form:'',songs:['序曲','組曲','交響曲']});save();assert.equal(props.CALENDAR_ID,'demo@group.calendar.google.com');assert(!('CALENDAR_LINK' in props));assert.equal(props.GROUP_PASSWORD,'long-password');props.CALENDAR_ID='own';save();assert.equal(props.CALENDAR_ID,'own');for(const k of Object.keys(props))delete props[k];}
 delete sample.設定の控え;
-assert.throws(()=>admin(shown.token,'source',{source:''}),/URLを入力/);bad({source:url,form:''},/曲名が前の管理表と違います/);
+assert.throws(()=>admin(shown.token,'source',{source:''}),/URLを入力/);bad({source:url,form:''},/曲名が前のスプレッドシートと違います/);
 sample.団員[0][4]=' 序曲';admin(shown.token,'save',{...input,source:url,form:'',songs:['序曲','組曲','交響曲']});assert.equal(props.SONG_1,' 序曲');sample.団員[0][4]='序曲';for(const k of Object.keys(props))delete props[k];}
 const r=admin(shown.token,'save',input);assert.equal(r.notes.length,0);assert.equal(r.state.hasPassword,true);assert(!JSON.stringify(r).includes('long-password'));
 assert.deepEqual(JSON.parse(JSON.stringify(props)),{GROUP_PASSWORD:'long-password',TITLE:'架空交響楽団',SONG_1:'第一',SONG_3:'第三 </'+'script>',COMPOSER_1:'作者',FORM_SHEET:input.form,FORM_TAB:'フォームの回答 1',FORM_NAME:'氏名（漢字）',FORM_PART:'希望パート'});
@@ -445,7 +452,7 @@ const c=JSON.parse(JSON.stringify(admin(shown.token,'columns',{form:input.form,t
 assert.throws(()=>admin(shown.token,'initialize',{}),/始め方/);`);
 // 別の呼び出しで管理表を作る。曲名は保存した値になる
 tables.設定の控え=[['項目','値'],['TITLE','前の団体'],['FORM_SHEET','前のフォーム']];
-run(`const r=admin(shown.token,'initialize',{empty:true});assert(r.state.ready);assert(!JSON.stringify(tables.設定の控え).includes('前の'));assert.equal(tables.設定の控え.find(x=>x[0]==='TITLE')[1],'架空交響楽団');assert.deepEqual(Array.from(tables.団員[0]).slice(4,7),['第一','曲2（未使用）','第三 </'+'script>']);
+run(`shown.calFail=true;const r=admin(shown.token,'initialize',{empty:true,calendar:true});shown.calFail=false;assert(r.notes[0].includes('上限です'));assert.equal(shown.menu.items[0][0],'運営パネル');assert(!shown.menu.items.some(x=>x[1]==='calendarSync_'));assert(!props.CALENDAR_ID);assert(r.state.ready);assert(!JSON.stringify(tables.設定の控え).includes('前の'));assert.equal(tables.設定の控え.find(x=>x[0]==='TITLE')[1],'架空交響楽団');assert.deepEqual(Array.from(tables.団員[0]).slice(4,7),['第一','曲2（未使用）','第三 </'+'script>']);
 assert.throws(()=>admin(shown.token,'initialize',{empty:true}),/初期化済み/);`);
 // 初期化後: 曲名は変わらず、ほかは変えられる。画面に埋め込む値でスクリプトが閉じない
 run(`settings_();assert.equal(shown.sidebar.content.split('</'+'script>').length,2);formTrigger_();
@@ -461,7 +468,7 @@ const same={...input,password:'',cols:{...input.cols,kana:'氏名（ふりがな
 // フォームを使わない設定に戻すと、列の設定も消える。未設定なら既定の列名を使う
 admin(shown.token,'save',{...input,password:'',form:''});assert(!Object.keys(props).some(k=>k.startsWith('FORM_')));assert.equal(formCfg_().name,'氏名（漢字）');assert.equal(settingsState_().cols.name,'');`);
 // 別の管理表で初期化済みなら、設定を変えずに止める
-db.id=2;run(`assert(settingsState_().block.includes('別の管理表で初期化済み'));assert.throws(()=>admin(shown.token,'save',input),/別の管理表で初期化済み/);`);db.id=1;
+db.id=2;run(`assert(settingsState_().block.includes('別のスプレッドシートで初期化済み'));assert.throws(()=>admin(shown.token,'save',input),/別のスプレッドシートで初期化済み/);`);db.id=1;
 // 運営パネル: 件数、操作、乗り番の保存
 tables.エントリー.splice(1);tables.団員.splice(1);const row=(id,p,...x)=>[id,'架空 '+id,'かな',p,...x,'','','',''];
 tables.団員.push(row('v1','ヴァイオリン','','残',''),row('v2','ヴァイオリン','○','残','1st'),row('c1','チェロ','','残',''),row('f1','フルート','1st','残','Picc'),row('gone','フルート','','残',''));tables.団員.at(-1)[8]='2026-12-22';
@@ -481,27 +488,41 @@ assert.equal(withPart_(parts_(),{p:'ヴァイオリン'}).split,true);assert.equ
 // 操作の結果はパネルにも返る。エラーはそのまま伝わる
 tables.エントリー[1][7]='登録する';r=plain(admin(T,'approve',{}));assert(r.notes[0].includes('1 人を追加しました'));assert.equal(r.state.members,5);
 tables.エントリー[1][7]='登録しない';shown.answer='cancel';assert(admin(T,'approve',{}).notes[0].includes('キャンセル'));shown.answer='ok';tables.エントリー[1][7]='登録済（自動）';
-assert.throws(()=>admin(T,'notion',{}),/Notion同期は無効/);assert.equal(b.form,false);props.FORM_SHEET=input.form;assert(admin(T,'autoOn',{}).state.auto);assert(!admin(T,'autoOff',{}).state.auto);assert(admin(T,'sync',{}).notes[0].includes('エントリーに追加しました'));assert.equal(admin(T,'settings',{}).state.mode,'setup');assert(Array.isArray(plain(admin(T,'planner',{}).state.events)));
+assert.throws(()=>admin(T,'notion',{}),/取り込みは無効/);assert.equal(b.form,false);props.FORM_SHEET=input.form;assert(admin(T,'autoOn',{}).state.auto);assert(!admin(T,'autoOff',{}).state.auto);assert(admin(T,'sync',{}).notes[0].includes('エントリーに追加しました'));assert.equal(admin(T,'settings',{}).state.mode,'setup');assert(Array.isArray(plain(admin(T,'planner',{}).state.events)));
+{const keep={...props},C='https://calendar.google.com/calendar/',cid='bmV3QGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20';props.CALENDAR_ID=' ';props.CALENDAR_LINK=C+'u/0?cid=x';let s=panelState_();assert.equal(s.calendar,false);assert.equal(s.calendarLink,true);assert.throws(()=>admin(T,'calendarNew',{}),/CALENDAR_LINK が登録/);delete props.CALENDAR_LINK;assert.equal(panelState_().calendarLink,false);assert.throws(()=>admin(T,'calendarShow',{}),/先に CALENDAR_ID/);
+props.TITLE='架空団';let q=admin(T,'calendarNew',{});assert.equal(shown.newCal.join(),'架空団 練習予定,Asia/Tokyo');assert(shown.menu.items.some(x=>x[1]==='calendarSync_'));assert.equal(props.CALENDAR_ID,'new@group.calendar.google.com');assert(q.state.calendar&&!q.state.calendarLink);assert.equal(q.state.calendarSettings,C+'r/settings/calendar/'+cid);assert(q.notes[0].includes('まだ非公開'));assert.throws(()=>admin(T,'calendarNew',{}),/登録済み/);
+q=admin(T,'calendarShow',{});assert.equal(props.CALENDAR_LINK,C+'u/0?cid='+cid);assert(q.state.calendarLink);for(const k of Object.keys(props))delete props[k];Object.assign(props,keep);keepSettings_(book_());}
 // D列を別の用途に使っていれば触らない
 tables.パート.forEach((x,i)=>x[3]=i?'':'メモ');admin(T,'roles',{});assert.equal(tables.パート[0][3],'メモ');assert.equal(parts_().find(p=>p.name==='チェロ').style,'○');
 // 候補名を変える前の値: 同じ意味で読み、乗り番の画面を開くと今の候補名に直す。空欄と一覧にない値は残す
 {const P=tables.パート,at=n=>P.find(x=>x[0]===n);P.forEach((x,i)=>x[3]=i?'':'乗り番の入力');at('チェロ')[3]='自由入力';at('フルート')[3]='○';at('ヴァイオリン')[3]='1st・2nd';at('ホルン')[3]='別';P.rules[4].list=['1st・2nd','○','自由入力'];
 const s=()=>parts_().map(p=>p.style).join(),k=s();assert.equal(parts_().find(p=>p.name==='チェロ').style,'自由入力');admin(T,'roles',{});
 assert.deepEqual(['チェロ','フルート','ヴァイオリン','ホルン','ヴィオラ'].map(n=>at(n)[3]),['管打（自由入力）','中低弦（○）','Vn（1st or 2nd）','別','']);assert.equal(s(),k);assert.equal(P.rules[4].list[0],'管打（自由入力）');const j=JSON.stringify(P);admin(T,'roles',{});assert.equal(JSON.stringify(P),j);}
-// 管理表を更新する: まとめて切り替え、変えたものを知らせる。2回目は何も変えない。値が空欄でもプルダウンは新しくなる
+// タブを新しい版に合わせる: まとめて切り替え、変えたものを知らせる。2回目は何も変えない。値が空欄でもプルダウンは新しくなる
 {const M=tables.団員,E=tables.練習,P=tables.パート,note=()=>admin(T,'upgrade',{}).notes[0],plus=E.length;M[0][9]='パトリ';M[1][9]='○';P.forEach((x,i)=>{if(i)x[3]=''});P.rules[4].list=['1st・2nd','○','自由入力'];
 E.push(['old','2027-02-01','x','','','','弦','','','','','募集','','']);E.rules[12].list=['保留','募集','確定','中止'];const n=note();for(const x of ['順序強制','乗り番の入力','段階'])assert(n.includes(x),n);
-assert.equal(M[0][9],'順序強制');assert.equal(M[1][9],'1');assert.equal(P.rules[4].list[0],'管打（自由入力）');assert.equal(P[1][3],'');assert.equal(E.at(-1)[11],'詳細未定');const j=JSON.stringify(tables);assert.equal(note(),'管理表は最新の状態です');assert.equal(JSON.stringify(tables),j);
+assert.equal(M[0][9],'順序強制');assert.equal(M[1][9],'1');assert.equal(P.rules[4].list[0],'管打（自由入力）');assert.equal(P[1][3],'');assert.equal(E.at(-1)[11],'詳細未定');const j=JSON.stringify(tables);assert.equal(note(),'タブは最新の状態です');assert.equal(JSON.stringify(tables),j);
 M[0][9]='予備1';M[1][9]='メモ';assert(note().startsWith('団員タブJ列に入力がある'));M[0][9]='順序強制';M[1][9]='';E.length=plus;}
 // 設定の控え: 保存のたびに更新し、パネルを開くと直接変えた値にも追いつく。同じ名前の別のタブには触らない
 {const K=k=>tables.設定の控え.find(x=>x[0]===k)[1],save=o=>admin(T,'save',{...input,password:'',...o});save({title:'控え'});assert.equal(K('TITLE'),'控え');assert.equal(K('FORM_NAME'),'氏名（漢字）');save({title:'=1',form:''});assert.equal(K('FORM_NAME'),'');
 props.CALENDAR_ID='c1';panel_();assert.equal(K('CALENDAR_ID'),'c1');delete props.CALENDAR_ID;panel_();assert.equal(K('CALENDAR_ID'),'');const keep=tables.設定の控え;tables.設定の控え=[['自分のメモ','']];panel_();assert.deepEqual(tables.設定の控え,[['自分のメモ','']]);assert.equal(readKeep_(book_()),null);tables.設定の控え=keep;}
+// 時間割の保存: 下書きは曲枠だけ、確定は段階も変える。誤りや食い違いがあれば何も書かない
+{const E=tables.練習,W=tables.時間割詳細,ne=E.length,nw=W.length,all=()=>JSON.stringify([E,W]);
+E.push(['s1','2027-03-01','時間割の練習','13:00-17:00','','','木管, 金管, 弦, 打楽器','','','','','詳細未定','',''],['s2','2027-03-02','別','','','','弦','','','','','詳細確定','','']);W.push(['s2','第一','10:00','11:00']);
+const go=(rows,was,final=false,id='s1')=>admin(T,'saveSlots',{id,was,rows,final}),own=id=>plain(W.filter(r=>r[0]===id).map(r=>r.slice(1,4))),ev=r=>{const x=r.state.events.find(e=>e.id==='s1');return x&&plain(x.slots)},A=songs_[0],B=songs_[1];
+let r=go([[B,'15:00','16:00'],['休憩','14:30','15:00'],[' 第 一 ','13:00','14:30'],['資料読み合わせ','17:00','18:00']],[]);const w1=[[A,'13:00','14:30'],['休憩','14:30','15:00'],[B,'15:00','16:00'],['資料読み合わせ','17:00','18:00']];
+assert.deepEqual(own('s1'),w1);assert.deepEqual(ev(r),w1);assert.equal(E.find(x=>x[0]==='s1')[11],'詳細未定');assert(r.notes[0].includes('団員にはまだ見えません'));
+const k=all(),no=(re,...a)=>{assert.throws(()=>go(...a),re);assert.equal(all(),k)};
+no(/変わっています/,[],[]);no(/重なっています/,[[A,'13:00','14:00'],[B,'13:30','15:00']],w1);no(/外に出ています/,[[A,'16:30','17:30']],w1);no(/時刻を確認/,[['休憩','15:00','15:00']],w1);no(/時刻を確認/,[['休憩','','15:00']],w1);no(/内容を入力/,[[' ','14:00','15:00']],w1);no(/40文字/,[['あ'.repeat(41),'14:00','15:00']],w1);no(/空です/,[],w1,true);no(/時間割を確認/,[[A,'13:00']],w1);no(/時間割を確認/,null,w1);no(/ではなくなって/,[[A,'10:00','11:00']],own('s2'),false,'s2');no(/ではなくなって/,[],[],false,'zz');
+go([['=1+1','12:00','12:30'],[A,'13:00','14:00']],w1);assert.deepEqual(own('s1'),[["'=1+1",'12:00','12:30'],[A,'13:00','14:00']]);assert.deepEqual(own('s2'),[[A,'10:00','11:00']]);
+r=go([[A,'13:00','14:00'],['休憩','14:00','14:10'],[B,'14:10','15:00']],own('s1'),true);assert.equal(E.find(x=>x[0]==='s1')[11],'詳細確定');assert.equal(ev(r),undefined);assert(r.notes[0].includes('詳細確定にしました'));assert.equal(own('s1').length,3);
+E.length=ne;W.length=nw;}
 // 移転: 止めると読み書きを断り、URLを入れると案内する。団員画面のURLだけを受け付ける
 {const url='https://script.google.com/macros/s/AKfycb_abcdefghijklmnop/exec',go=to=>admin(T,'move',{to}),pass=props.GROUP_PASSWORD;assert.equal(doGet().file,'Index');
 for(const x of ['https://example.org/exec',url.replace('/exec','/dev'),url+'"><script>','javascript:alert(1)','https://script.google.com.example.org/macros/s/AKfycb_abcdefghijklmnop/exec'])assert.throws(()=>go(x),/URLを確認/,x);assert.throws(()=>admin(T,'move',{}),/操作を確認/);assert.equal(moved_(),'');
 assert.equal(go('PAUSE').state.moved,'PAUSE');assert(doGet().content.includes('準備しています'));assert(!doGet().content.includes('href'));for(const f of [()=>roster(pass),()=>loadData({pass,id:'v1'}),()=>saveData({pass,id:'v1'},[])])assert.throws(f,/移転のため/);assert.throws(()=>roster('bad'),/共通パスワードを確認/);
 go(url.replace('/macros/','/macros/u/4/'));assert.equal(moved_(),url);assert(doGet().content.includes('href="'+url+'"'));assert(roster.length);go('https://script.google.com/a/macros/example.org/s/AKfycb_abcdefghijklmnop/exec');
-globalThis.ScriptApp??={};{const S=ScriptApp.getService;ScriptApp.getService=()=>({getUrl:()=>url});assert.throws(()=>go(url),/この管理表の団員画面/);ScriptApp.getService=S;}
+globalThis.ScriptApp??={};{const S=ScriptApp.getService;ScriptApp.getService=()=>({getUrl:()=>url});assert.throws(()=>go(url),/このスプレッドシートの団員画面/);ScriptApp.getService=S;}
 props.MOVED_TO='https://example.org/"><b>';assert(!doGet().content.includes('example.org'));assert.equal(go('').state.moved,'');assert.equal(doGet().file,'Index');assert(roster(pass).length);}`);
 console.log('setup server OK')}
 // 版の番号は2つのファイルでそろえる
@@ -521,7 +542,19 @@ assert(D.demo);assert.equal(selected,'e1');assert(out.includes('13:00 – 13:30<
 song='組曲';render();assert($('app').innerHTML.includes('13:00 – 13:30</span><b>4 / 6 人'));
 song='';layer='木管';render();assert($('app').innerHTML.includes('14:00 – 14:30</span><b>1 / 2 人'));
 D.answers['p2/e1'].s='途中参加';render();assert($('app').innerHTML.includes('遅刻かつ早退 1'));
-boot({...demo(),demo:false,events:[]});assert($('app').innerHTML.includes('詳細未定の練習はありません'));console.log('admin planner OK')
+boot({...demo(),demo:false,events:[]});assert($('app').innerHTML.includes('詳細未定の練習はありません'));
+// 時間割の入力。曲には参加できる人数、曲以外には数えないことを出す。上へ動かすと長さと空き時間を保って入れ替わる
+{boot(demo());layer='';const t=()=>$('app').innerHTML,R=()=>JSON.stringify(rowsOf(here()));assert(t().includes('時間割を決める'));assert(t().includes('id="draft" onclick="saveSlots(false)" disabled'));
+addSlot(false);addSlot(true);addSlot(false);assert.equal(R(),JSON.stringify([['序曲','13:00','14:00'],['休憩','14:00','14:15'],['組曲','14:15','15:15']]));assert(t().includes('参加 <b>4 / 8 人</b>'));assert(t().includes('出欠には数えません'));assert(t().includes('（未保存）'));
+raiseSlot(1);assert.equal(R(),JSON.stringify([['休憩','13:00','13:15'],['序曲','13:15','14:15'],['組曲','14:15','15:15']]));putSlot(0,0,'<b>読み合わせ');assert($('slot0').innerHTML.includes('数えません'));render();assert(t().includes('&#60;b&#62;読み合わせ'));assert(!t().includes('<b>読み'));
+putSlot(1,2,'14:30');assert.equal($('draft').disabled,false);saveSlots(true);assert(t().includes('重なっています'));assert(!t().includes('確定しますか'));putSlot(1,2,'14:15');saveSlots(true);assert(t().includes('を確定しますか？'));dropSlot(0);assert(!t().includes('確定しますか'));
+putSlot(1,2,'18:00');assert($('slot1').innerHTML.includes('練習時間外です'));
+for(const [v,w] of [['1330','13:30'],['930','09:30'],['9:30','09:30'],['１３：３０','13:30'],['13','13:00'],['2400',''],['1360',''],['昼',''],['','']])assert.equal(readTime(v),w,v);
+{const el={value:'133'},was=rowsOf(here())[1][1];typeTime(1,1,el,false);assert.equal(rowsOf(here())[1][1],was);el.value='1332';typeTime(1,1,el,false);assert.equal(rowsOf(here())[1][1],'13:32');assert.equal(el.value,'1332');typeTime(1,1,el,true);assert.equal(el.value,'13:32');
+stepTime(1,1,1);assert.equal($('time1-1').value,'13:35');stepTime(1,1,-1);assert.equal(rowsOf(here())[1][1],'13:30');typeTime(1,1,{value:'13:32'},true);stepTime(1,1,-1);assert.equal(rowsOf(here())[1][1],'13:30');
+el.value='昼';typeTime(1,1,el,true);assert.equal(rowsOf(here())[1][1],'');assert($('slot1').innerHTML.includes('1330'));render();assert(!t().includes('type="time"'));typeTime(1,1,{value:was},true);}
+pickSlot(1,'');assert.equal(rowsOf(here())[1][0],'');pickSlot(1,'2');assert.equal(rowsOf(here())[1][0],'交響曲');
+assert.equal(D.events.some(changed),true);assert(!changed(D.events[1]));}console.log('admin planner OK')
 `,{...admin,load});
 // 初期設定の画面（体験版と、本番の呼び出し）
 {const els={},ls=[],timers=[],calls=[];let ok,ng;const chain={withSuccessHandler(f){ok=f;return chain},withFailureHandler(f){ng=f;return chain},admin:(...a)=>calls.push(a)};
@@ -529,18 +562,18 @@ vm.runInNewContext(adminHtml.split('<script>')[1].split('</script>')[0]+`
 ls.forEach(f=>f());const out=()=>$('app').innerHTML,flush=()=>{while(timers.length)timers.shift()()};
 assert.equal($('title').textContent,'初期設定');assert(out().includes('本人確認ができません'));
 move(1);assert(out().includes('共通パスワードを入力してください'));assert.equal(step,0);set('password','long-password');set('title','<b>楽団');move(1);assert.equal(step,1);
-F.empty=false;move(1);assert(out().includes('前の管理表のURLを入力'));F.empty=true;columns();assert(out().includes('回答先のURLを入力'));set('form','https://x');move(1);assert(out().includes('列を読み込む」を押して'));
+F.empty=false;move(1);assert(out().includes('前のスプレッドシートのURLを入力'));F.empty=true;columns();assert(out().includes('回答先のURLを入力'));set('form','https://x');move(1);assert(out().includes('列を読み込む」を押して'));
 columns();flush();assert.deepEqual({...F.cols},{name:'氏名（漢字）',part:'希望パート',kana:'氏名（ふりがな）',wish:''});assert(out().includes('>使わない</option>'));set('cols.kana','');
 // 引き継ぎ: 曲名は前の管理表から入り、編集できない。新しく始めるに戻せば編集できる
-F.empty=false;set('source','https://y');move(1);flush();assert.equal(step,2);assert(out().includes('団員 30 人、練習 9 件'));assert(!out().includes("set('songs."));assert(out().includes('「組曲」の作曲者'));assert(out().includes('カレンダーの設定も引き継ぎます'));assert.equal(F.title,'<b>楽団');assert.equal(F.form,'https://x');assert.deepEqual([...F.composers],['シュルト','ラムース','']);set('composers.1','');move(-1);move(1);flush();assert.equal(F.composers[1],'');move(1);assert(out().includes('前の管理表から引き継ぐ'));move(-1);move(-1);F.empty=true;F.songs=['','',''];F.composers=['','',''];move(1);assert.equal(step,2);assert(out().includes("set('songs."));
+F.empty=false;set('source','https://y');move(1);flush();assert.equal(step,2);assert(out().includes('団員 30 人、練習 9 件'));assert(!out().includes("set('songs."));assert(out().includes('「組曲」の作曲者'));assert(out().includes('カレンダーの設定も引き継ぎます'));assert.equal(F.title,'<b>楽団');assert.equal(F.form,'https://x');assert.deepEqual([...F.composers],['シュルト','ラムース','']);set('composers.1','');move(-1);move(1);flush();assert.equal(F.composers[1],'');move(1);assert(out().includes('前のスプレッドシートから引き継ぐ'));move(-1);move(-1);F.empty=true;F.songs=['','',''];F.composers=['','',''];move(1);assert.equal(step,2);assert(out().includes("set('songs."));
 move(1);assert(out().includes('1曲以上'));set('songs.0','甲');set('songs.1','甲');move(1);assert(out().includes('別の名前'));set('songs.1','');set('composers.1','作');move(1);assert(out().includes('曲2 の曲名'));set('composers.1','');set('composers.0','作者');
 move(-1);move(-1);assert(out().includes('value="&#60;b&#62;楽団"'));move(1);move(1);assert(out().includes('value="甲"'));move(1);assert.equal(step,3);
 assert(out().includes('氏名＝氏名（漢字）'));assert(!out().includes('ふりがな＝'));assert(out().includes('作者：甲'));assert(out().includes('long-password'));assert(!out().includes('<b>楽団'));
-create();assert($('app').inert);assert(out().includes('保存しています'));flush();assert(out().includes('管理表ができました'));assert(out().indexOf('再読み込みします')>out().indexOf('「デプロイ」'));assert(!$('app').inert);
+create();assert($('app').inert);assert(out().includes('保存しています'));flush();assert(out().includes('タブができました'));assert(out().indexOf('再読み込みします')>out().indexOf('「デプロイ」'));assert(!$('app').inert);
 // 本番: 鍵を付けて保存、作成の順に呼ぶ。失敗したら入力を残して理由を出し、やり直せる
 const live={...demoSetup(),demo:false,token:'T'};step=0;boot(live);Object.assign(F,{password:'long-password',songs:['甲','',''],source:'前の値'});step=3;show();
 create();assert.equal(calls.length,1);assert.deepEqual(calls[0].slice(0,2),['T','save']);assert.equal(calls[0][2].source,'');assert.equal(calls[0][2].sheet,undefined);ng({message:'Error: だめ'});assert(out().includes('>だめ<'));assert.equal(step,3);assert.equal(F.songs[0],'甲');
-create();ok({state:{hasPassword:true},notes:['お知らせ']});assert.equal(calls.length,3);assert.equal(calls[2][1],'initialize');assert.equal(calls[2][2].empty,true);assert(out().includes('作っています'));ok({state:{ready:true},notes:[]});assert(out().includes('管理表ができました'));assert(out().includes('お知らせ'));F.empty=false;show();assert(out().includes('新しい管理表への移転'));assert(out().indexOf('再読み込みします')>out().indexOf('新しいURL'));
+create();ok({state:{hasPassword:true},notes:['お知らせ']});assert.equal(calls.length,3);assert.equal(calls[2][1],'initialize');assert.equal(calls[2][2].empty,true);assert.equal(calls[2][2].calendar,false);{const k=step,e=F.empty;busy='';D.ready=D.created=false;step=1;F.empty=true;show();assert(out().includes('Google カレンダーを作る（任意）'));F.calendar=true;step=3;show();assert(out().includes('新しく作る'));F.empty=false;show();assert(!out().includes('新しく作る'));F.empty=e;F.calendar=false;step=k;busy='タブを作っています…';show()}assert(out().includes('作っています'));ok({state:{ready:true},notes:[]});assert(out().includes('タブができました'));assert(out().includes('お知らせ'));assert(out().includes('運営パネルを開く'));{const n=calls.length,keep=D;openView('panel');assert.equal(calls[n][1],'panel');assert.equal(calls[n][0],'T');ok({state:{...demoPanel(),demo:false},notes:[]});assert.equal($('title').textContent,'運営パネル');assert(out().includes('曲順検討を開く'));calls.length=n;D=keep;notes=[];}F.empty=false;show();assert(out().includes('運営パネルを開く'));assert(out().includes('新しいスプレッドシートへの移転'));assert(out().indexOf('再読み込みします')>out().indexOf('新しいURL'));
 // 初期化後は曲名を編集できない。別の表で初期化済みなら理由だけを出す
 boot({...live,ready:true,hasPassword:true,songs:['甲','','丙']});assert.equal($('title').textContent,'設定の確認・変更');assert(!out().includes("set('songs."));assert(out().includes('「丙」の作曲者'));assert(!out().includes("composers.1"));
 save();ok({state:{title:'新'},notes:[]});assert(out().includes('保存しました'));assert(out().includes('value="新"'));
@@ -550,10 +583,14 @@ boot({...live,block:'使えません'});assert(out().includes('使えません')
 {const els={},ls=[],timers=[],calls=[];let ok,ng;const chain={withSuccessHandler(f){ok=f;return chain},withFailureHandler(f){ng=f;return chain},admin:(...a)=>calls.push(a)};
 vm.runInNewContext(adminHtml.split('<script>')[1].split('</script>')[0]+`
 ls.forEach(f=>f());const out=()=>$('app').innerHTML,flush=()=>{while(timers.length)timers.shift()()};
-assert.equal($('title').textContent,'運営パネル');assert(out().includes('確認待ち 3 件'));assert(out().includes('管理表を更新する'));assert(!out().includes('版が違います'));
+for(const [calendar,calendarLink,btn,note] of [[true,true,true,false],[true,false,true,false],[false,true,false,true],[false,false,false,false]]){boot({...demoPanel(),calendar,calendarLink});assert.equal(out().includes('Google カレンダーに上書きする'),btn);assert.equal(out().includes('CALENDAR_ID が未登録'),note);assert.equal(out().includes('カレンダーを作る'),!calendar&&!calendarLink);assert.equal(out().includes('calendarShow'),calendar&&!calendarLink)}boot(demoPanel());
+assert.equal($('title').textContent,'運営パネル');assert(out().includes('確認待ち 3 件'));assert(out().includes('タブを新しい版に合わせる'));assert(!out().includes('版が違います'));
 sendTo();assert(out().includes('URLを入力してください'));run('move','x',{to:'PAUSE'});flush();assert(out().includes('団員画面を止めています'));assert(!out().includes('>団員画面を止める<'));moveTo='https://x"';sendTo();flush();assert(out().includes('案内先: https://x&#34;'));assert.equal(moveTo,'');run('move','x',{to:''});flush();assert(out().includes('>団員画面を止める<'));
 {const d=D;D={...d,version:'0.0.1'};show();assert(out().includes('版が違います'));D=d;show();}assert(out().includes('乗り番が未入力 2 人'));assert(!out().includes('Notion'));
-openView('planner');flush();assert.equal($('title').textContent,'曲順検討');assert(out().includes('運営パネルに戻る'));assert(out().includes('13:00 – 13:30'));home();flush();assert.equal($('title').textContent,'運営パネル');
+openView('planner');flush();assert.equal($('title').textContent,'曲順検討');assert(out().includes('運営パネルに戻る'));assert(out().includes('13:00 – 13:30'));
+// 下書きは残り、確定すると一覧から消える。保存前に戻ろうとすると一度止める
+addSlot(false);home();assert(out().includes('保存していない変更'));assert.equal($('title').textContent,'曲順検討');saveSlots(false);flush();assert(out().includes('下書きを保存しました'));assert.equal(here().slots.length,1);assert(!changed(here()));{const id=selected;saveSlots(true);saveSlots(true);flush();assert(out().includes('確定しました'));assert(!D.events.some(e=>e.id===id))}
+home();flush();assert.equal($('title').textContent,'運営パネル');
 openView('settings');flush();assert.equal($('title').textContent,'設定の確認・変更');assert(out().includes('運営パネルに戻る'));home();flush();
 openView('roles');flush();assert.equal(R.part,'ヴァイオリン');assert(out().includes('>※○</option>'));assert(out().includes('※は選び直して'));assert($('store').disabled!==false);
 put('p5',0,'2nd',{});assert.equal($('tally').textContent,'1 人を変更中');assert.equal($('store').disabled,false);put('p5',0,'',{});assert.equal($('tally').textContent,'変更なし');put('p5',0,'2nd');

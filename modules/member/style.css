@@ -2,8 +2,9 @@
     box-sizing: border-box
 }
 
-/* Android の Chrome などが、文章の部分だけを自動で大きくするのを止める */
+/* Android の Chrome などが、文章の部分だけを自動で大きくするのを止める。Firefox は % を受け付けないので none を使う */
 html {
+    -moz-text-size-adjust: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%
 }
@@ -384,6 +385,12 @@ main {
     .row>label {
         min-width: 110px
     }
+
+    /* ブラウザの「パスワードを保存しますか？」が画面の下端に出ても、保存ボタンに重なりにくくする */
+    #foot {
+        padding-bottom: 32px;
+        background: white
+    }
 }
 
 [hidden] {
@@ -509,6 +516,19 @@ a.cal,
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap
+}
+
+.calnote {
+    background: #fff6dd;
+    border: 1px solid #ecd9a0;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-top: 10px;
+    font-size: 14px
+}
+
+.calnote p {
+    margin-top: 4px
 }
 
 #who .logout {

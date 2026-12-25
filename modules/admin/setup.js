@@ -7,7 +7,7 @@ function bootSetup(d) {
     D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
     step = 0; notes = []; error = ''; fill(d); show()
 }
-function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source } }
+function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false } }
 // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
 const get = path => path.split('.').reduce((o, k) => o[k], F);
 function set(path, v) { const [k, i] = path.split('.'); if (i === undefined) F[k] = v; else F[k][i] = v }
@@ -37,7 +37,7 @@ function columns() {
     })
 }
 const composerFields = () => [0, 1, 2].map(i => (D.ready || !F.empty) && !F.songs[i] ? '' : D.ready || !F.empty ? field('composers.' + i, '「' + esc(F.songs[i]) + '」の作曲者（任意）') :
-    '<div class="box">' + field('songs.' + i, '曲' + (i + 1) + ' の曲名' + (i ? '（任意）' : ''), i ? '' : '正式名称でなくてもかまいません。団員が区別できる短い名前にすると、スマートフォンで見やすくなります。例: 交響曲第5番 → 交響曲') + field('composers.' + i, '作曲者（任意）') + '</div>').join('');
+    '<div class="box">' + field('songs.' + i, '曲' + (i + 1) + ' の曲名' + (i ? '（任意）' : ''), i ? '' : '正式名称でなくてもかまいません。団員が区別できる短い名前にすると、スマートフォンで見やすくなります。<br>例: 「ニュルンベルクのマイスタージンガー」第1幕への前奏曲 → マイスタージンガー、あるいはマイジン') + field('composers.' + i, '作曲者（任意）') + '</div>').join('');
 const notices = () => (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') + notes.map(n => '<p class="note">' + esc(n) + '</p>').join('');
 const button = (text, action, main) => '<button' + (main ? ' class="main"' : '') + ' onclick="' + action + '">' + text + '</button>';
 function show() {
@@ -51,13 +51,13 @@ function wizard() {
     const back = step ? button('戻る', 'move(-1)') : '<span></span>';
     const body = [
         () => field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。例: ○○交響楽団 第10回定期演奏会') + passwordField(),
-        () => '<fieldset><label><input type="radio" name="from"' + (F.empty ? ' checked' : '') + ' onchange="F.empty=true;show()">新しく始める</label><label><input type="radio" name="from"' + (F.empty ? '' : ' checked') + ' onchange="F.empty=false;show()">前の管理表から引き継ぐ</label></fieldset>' +
-            (F.empty ? '' : field('source', '前の管理表のURL', 'PartiCuera で作った同じ版の管理表から、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前の管理表の「運営パネル」→「新しい管理表への移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField(),
-        () => (F.empty ? '<p class="note"><b>曲名は、管理表を作った後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前の管理表のものをそのまま使います。</small>') + composerFields(),
-        () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前の管理表から引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
-            .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、管理表に6つのタブを作ります。</p>'
+        () => '<fieldset><label><input type="radio" name="from"' + (F.empty ? ' checked' : '') + ' onchange="F.empty=true;show()">新しく始める</label><label><input type="radio" name="from"' + (F.empty ? '' : ' checked') + ' onchange="F.empty=false;show()">前のスプレッドシートから引き継ぐ</label></fieldset>' +
+            (F.empty ? '' : field('source', '前のスプレッドシートのURL', 'PartiCuera で作った同じ版のスプレッドシートから、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前のスプレッドシートの「運営パネル」→「新しいスプレッドシートへの移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField() + (F.empty ? '<label><input type="checkbox"' + (F.calendar ? ' checked' : '') + ' onchange="F.calendar=this.checked">練習予定用の Google カレンダーを作る（任意）<small style="display:block">このアカウントに新しいカレンダーを作り、練習予定を書き出せるようにします。団員に見せる設定は後で行います。後からでも作れます。</small></label>' : ''),
+        () => (F.empty ? '<p class="note"><b>曲名は、初期設定が終わった後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前のスプレッドシートのものをそのまま使います。</small>') + composerFields(),
+        () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前のスプレッドシートから引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ...(F.empty ? [['Google カレンダー', F.calendar ? '新しく作る' : '作らない']] : []), ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
+            .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、このスプレッドシートに6つのタブを作ります。</p>'
     ][step]();
-    return '<small>' + (step + 1) + ' / ' + STEPS.length + '</small><h2>' + STEPS[step] + '</h2>' + body + notices() + '<div class="row">' + back + (step < 3 ? button('次へ', 'move(1)', true) : button('管理表を作る', 'create()', true)) + '</div>'
+    return '<small>' + (step + 1) + ' / ' + STEPS.length + '</small><h2>' + STEPS[step] + '</h2>' + body + notices() + '<div class="row">' + back + (step < 3 ? button('次へ', 'move(1)', true) : button('タブを作る', 'create()', true)) + '</div>'
 }
 // 次へ進む前の確認。最終的な確認はサーバーが行う
 function missing() {
@@ -66,13 +66,13 @@ function missing() {
         const used = F.songs.map(s => s.trim()).filter(Boolean), lone = F.composers.findIndex((c, i) => c.trim() && !F.songs[i].trim());
         return !used.length ? '曲名を1曲以上入力してください' : new Set(used).size !== used.length ? '曲名は、それぞれ別の名前にしてください' : lone >= 0 ? '曲' + (lone + 1) + ' の曲名を入力するか、作曲者を消してください' : '';
     }
-    return step !== 1 ? '' : !F.empty && !F.source.trim() ? '前の管理表のURLを入力してください' : F.form.trim() && !(F.cols.name && F.cols.part) ? '「列を読み込む」を押して、氏名とパートの列を選んでください' : ''
+    return step !== 1 ? '' : !F.empty && !F.source.trim() ? '前のスプレッドシートのURLを入力してください' : F.form.trim() && !(F.cols.name && F.cols.part) ? '「列を読み込む」を押して、氏名とパートの列を選んでください' : ''
 }
 const carried = () => { const c = F.from.counts; return '団員 ' + c.members + ' 人、練習 ' + c.events + ' 件、出欠の記録 ' + c.answers + ' 件、エントリー ' + c.entries + ' 件' };
 function move(n) {
     error = n > 0 ? missing() : ''; notes = [];
     // 引き継ぐときは、先へ進む前に元の表を読み、曲名と件数を受け取る
-    if (!error && n > 0 && step === 1 && !F.empty) return call('source', { source: F.source }, '前の管理表を読み込んでいます…', r => {
+    if (!error && n > 0 && step === 1 && !F.empty) return call('source', { source: F.source }, '前のスプレッドシートを読み込んでいます…', r => {
         const k = r.settings, first = F.loaded !== F.source.trim();
         F.from = r; F.loaded = F.source.trim(); F.songs = r.songs.map(x => x.trim()); step = 2;
         // 控えの値は、初めて読んだときに空欄だけへ入れる。後から直したり消したりした値は戻さない
@@ -82,7 +82,7 @@ function move(n) {
             if (!F.form.trim() && k.form) Object.assign(F, { form: k.form, tab: k.tab, cols: { ...k.cols }, sheet: null });
         }
         F.composers = F.composers.map((c, i) => F.songs[i] ? c : '');
-        notes = [carried() + 'を引き継ぎます。', k ? '団体名・作曲者・フォーム' + (k.calendar ? '・カレンダー' : '') + 'の設定も引き継ぎます。Notion の設定は、後で入れ直してください。' : '前の管理表に設定の控えがないため、団体名・フォームなどの設定は入れ直してください。', ...(r.skipped ? ['ID がない行など、' + r.skipped + ' 行は引き継ぎません。必要なら、前の管理表のA列を入れてから読み込み直してください'] : [])]
+        notes = [carried() + 'を引き継ぎます。', k ? '団体名・作曲者・フォーム' + (k.calendar ? '・カレンダー' : '') + 'の設定も引き継ぎます。Notion の設定は、後で入れ直してください。' : '前のスプレッドシートに設定の控えがないため、団体名・フォームなどの設定は入れ直してください。', ...(r.skipped ? ['ID がない行など、' + r.skipped + ' 行は引き継ぎません。必要なら、前のスプレッドシートのA列を入れてから読み込み直してください'] : [])]
     });
     if (!error) step += n; show()
 }
@@ -92,9 +92,11 @@ function editing() {
         notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
 }
 function created() {
-    const last = '<li>最後に、管理表のブラウザタブを再読み込みします。この画面は閉じ、メニューに「運営パネル」と「設定の確認・変更」が出ます';
-    if (!F.empty) return '<h2>管理表ができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>団員・練習・履歴のタブに、前の管理表の内容が入っていることを確かめます</li><li>Notion 連携とフォームの自動取り込みを使っていた場合は、もう一度設定します</li><li>この管理表の Apps Script の「デプロイ」で団員画面を公開し、URLをコピーします</li><li>前の管理表の「運営パネル」→「新しい管理表への移転」に、そのURLを入れます。前のURLを開いた団員に、新しい画面を案内します。この項目がない版（0.4.0 まで）では、前の Apps Script でデプロイをアーカイブします</li><li>新しいURLを団員にも知らせます</li>' + last + '</li></ol>';
-    return '<h2>管理表ができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>「パート」タブを、団体で使うパート名に合わせます</li><li>名簿と乗り番を入れます</li><li>練習予定を入れます</li><li>Apps Script の「デプロイ」で団員画面を公開します</li>' + last + '。乗り番は「運営パネル」からも入力できます</li></ol><p><small>詳しい手順は、導入ガイドの手順4以降にあります。途中で閉じても、作った管理表はそのまま残ります。</small></p>'
+    // メニューの切り替わりは再読み込みまで待つことがあるので、ここから直接パネルを開けるようにする
+    const open = '<p>' + button('運営パネルを開く', "openView('panel')", true) + '</p><p class="note">メニューが「初期設定」だけのままなら、このスプレッドシートを再読み込みすると、ほかの項目が出ます。</p>';
+    const last = '<li>最後に、このスプレッドシートを再読み込みします。この画面は閉じます。ふだんの操作は、メニューの「運営パネル」から行います';
+    if (!F.empty) return '<h2>タブができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>団員・練習・履歴のタブに、前のスプレッドシートの内容が入っていることを確かめます</li><li>Notion 連携とフォームの自動取り込みを使っていた場合は、もう一度設定します</li><li>このスプレッドシートの Apps Script の「デプロイ」で団員画面を公開し、URLをコピーします</li><li>前のスプレッドシートの「運営パネル」→「新しいスプレッドシートへの移転」に、そのURLを入れます。前のURLを開いた団員に、新しい画面を案内します。この項目がない版（0.4.0 まで）では、前の Apps Script でデプロイをアーカイブします</li><li>新しいURLを団員にも知らせます</li>' + last + '</li></ol>' + open;
+    return '<h2>タブができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>「パート」タブを、団体で使うパート名に合わせます</li><li>名簿と乗り番を入れます</li><li>練習予定を入れます</li><li>Apps Script の「デプロイ」で団員画面を公開します</li>' + last + '。乗り番は「運営パネル」からも入力できます</li></ol>' + open + '<p><small>詳しい手順は、導入ガイドの手順4以降にあります。途中で閉じても、作ったタブはそのまま残ります。</small></p>'
 }
 const values = () => ({ ...F, sheet: undefined, from: undefined, loaded: undefined, source: F.empty ? '' : F.source });
 function save() { call('save', values(), '保存しています…', r => { D = { ...D, ...r.state }; notes = ['保存しました', ...r.notes]; fill(D) }) }
@@ -102,7 +104,7 @@ function save() { call('save', values(), '保存しています…', r => { D = 
 function create() {
     call('save', values(), '設定を保存しています…', saved => {
         D = { ...D, ...saved.state };
-        call('initialize', { empty: F.empty }, '管理表を作っています… 1分ほどかかることがあります。', r => { D = { ...D, ...r.state, created: true }; notes = saved.notes })
+        call('initialize', { empty: F.empty, calendar: F.empty && F.calendar }, 'タブを作っています… 1分ほどかかることがあります。', r => { D = { ...D, ...r.state, created: true }; notes = [...saved.notes, ...r.notes] })
     })
 }
 function call(action, data, text, done) {

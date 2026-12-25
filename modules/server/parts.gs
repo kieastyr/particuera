@@ -13,7 +13,7 @@ const partKey_ = s => String(s || '').normalize('NFKC').replace(/^\s*\d+\s*(?:[.
 const partRows_ = rows => rows.map(([name, section, perc, style]) => ({ name: String(name).trim(), section: String(section).trim(), percOff: String(perc).trim() === '○', style: styleOf_(style, String(section).trim()) }));
 function parts_() {
     const sh = book_().getSheetByName('パート');
-    if (!sh) throw Error('パートタブがありません。この管理表は旧版で作られています。新しい管理表で初期化し直してください');
+    if (!sh) throw Error('パートタブがありません。このスプレッドシートは旧版で作られています。新しいスプレッドシートで初期化し直してください');
     const list = partRows_(sh.getDataRange().getDisplayValues().slice(1).filter(r => String(r[0]).trim()));
     if (!list.length) throw Error('パートタブにパートを入力してください');
     const bad = list.find(p => !SECTIONS_.includes(p.section));

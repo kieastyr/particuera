@@ -259,6 +259,65 @@
             outline: 2px solid #BC241D;
             outline-offset: 1px
         }
+
+        .tools {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px
+        }
+
+        .slot .end {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px
+        }
+
+        .slot .tools {
+            flex-wrap: nowrap;
+            flex-shrink: 0
+        }
+
+        .slot .tools button {
+            min-height: 36px;
+            padding: 4px 9px;
+            font-size: 13px
+        }
+
+        .slot > div {
+            font-size: 13px
+        }
+
+        /* 時刻の欄。数字の入力を主にし、両端の −・＋ で5分ずつ動かす */
+        .time {
+            min-width: 0;
+            margin: 2px 0
+        }
+
+        .time > div {
+            display: grid;
+            grid-template-columns: 32px minmax(0, 1fr) 32px;
+            gap: 2px
+        }
+
+        .time button {
+            min-height: 40px;
+            padding: 0;
+            border-color: #e3d0ce
+        }
+
+        .cells .time input {
+            font-size: 16px;
+            padding: 6px 0;
+            text-align: center;
+            font-variant-numeric: tabular-nums
+        }
+
+        /* 「練習時間外です」が途中で折り返さないようにする */
+        .slot .error {
+            display: inline-block
+        }
     </style>
 </head>
 
@@ -292,6 +351,22 @@
             const t = String(time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
             return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null;
         }
+        // 時間割の入力の確認。誤りの説明を返し、なければ空文字。rows: [[内容, 開始, 終了]]、time: 練習の「時間」
+        // 曲名と一致しない行（休憩など）は、練習時間の外でも、ほかの行と重なっていてもよい
+        function slotCheck_(rows, songs, time) {
+            const range = span_(time), on = [];
+            for (const [i, [n, a, b]] of rows.entries()) {
+                const at = (i + 1) + '行目';
+                if (!n.trim()) return at + 'の内容を入力してください';
+                if (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b) return at + '（' + n + '）の時刻を確認してください。終了は開始より後にします';
+                if (!songs.includes(n)) continue;
+                if (range && (a < range[0] || b > range[1])) return at + '（' + n + '）が練習時間（' + range.join('〜') + '）の外に出ています';
+                const hit = on.find(x => a < x[2] && x[1] < b);
+                if (hit) return at + '（' + n + '）の時間が、「' + hit[0] + '」（' + hit[1] + '〜' + hit[2] + '）と重なっています';
+                on.push([n, a, b]);
+            }
+            return '';
+        }
 
         // ==== shared/screen.js ====
         // 団員画面と運営画面の共通部品
@@ -321,7 +396,7 @@
         function boot(d) {
             if (d.mode === 'setup') return bootSetup(d);
             if (d.mode) return bootPanel(d);
-            D = d; $('title').textContent = '曲順検討'; layer = song = ''; $('brand').textContent = '運営用' + (d.label ? ' ｜ ' + d.label : '') + (d.demo ? ' ・ 体験版（架空データ）' : '');
+            D = d; $('title').textContent = '曲順検討'; layer = song = ''; notes = []; error = ''; P = { edit: {}, ask: false, sure: false, wrong: '' }; $('brand').textContent = '運営用' + (d.label ? ' ｜ ' + d.label : '') + (d.demo ? ' ・ 体験版（架空データ）' : '');
             selected = (D.events.find(e => e.d >= D.today) || D.events.at(-1) || {}).id || ''; render()
         }
         // 1st・2nd で分けるパートの絞り込み。曲を選べばその曲、選ばなければ乗り番のある全曲で決める
@@ -342,28 +417,109 @@
         }
         function render() {
             const e = D.events.find(t => t.id === selected);
-            if (!e) { $('app').innerHTML = backLink() + '<p>詳細未定の練習はありません。練習タブのL列（段階）を「詳細未定」にすると表示します。</p>'; return }
+            if (!e) { $('app').innerHTML = backLink() + notices() + '<p>詳細未定の練習はありません。練習タブのL列（段階）を「詳細未定」にすると表示します。</p>'; return }
             const list = D.people.filter(m => inLayer(m) && eligible_(m, e, ans(m, e)) && (!song || takes(m, song)));
             const all = list.map(m => result(ans(m, e), '', null));
-            $('app').innerHTML = backLink() + '<label>練習<select onchange="selected=this.value;render()">' + options(D.events.map(t => [t.id, day(t) + ' ' + t.title]), selected) + '</select></label>' +
+            $('app').innerHTML = backLink() + notices() + '<label>練習<select onchange="selected=this.value;P.ask=false;P.wrong=\'\';notes=[];error=\'\';render()">' + options(D.events.map(t => [t.id, day(t) + ' ' + t.title + (changed(t) ? '（未保存）' : '')]), selected) + '</select></label>' +
                 '<label>セクション<select onchange="layer=this.value;render()">' + options(layers(), layer) + '</select></label>' +
                 '<label>曲（乗り番のある人だけで集計）<select onchange="song=this.value;render()">' + options([['', '全曲・全員'], ...D.songs.map(s => [s, work(s)])], song) + '</select></label>' +
                 '<div class="box"><b>' + esc(day(e) + ' ' + e.title) + '</b>　<span class="muted">' + esc(e.time || '時間未定') + '</span><div>対象 ' + list.length + '人　' + join([...new Set(all)].map(s => '<span class="tag">' + esc(label(s)) + ' ' + all.filter(t => t === s).length + '</span>')) + '</div></div>' +
-                '<h2>30分ごとの参加見込み</h2><small>各枠の全時間に参加できる人数です。時刻未定・未定・未回答は含みません。</small><div class="box">' + planning(e, list) + '</div>' +
+                '<h2>30分ごとの参加見込み</h2><small>各枠の全時間に参加できる人数です。時刻未定・未定・未回答は含みません。</small><div class="box">' + planning(e, list) + '</div>' + timetable(e) +
                 (D.demo ? '' : '<small>開いた時点の保存済みデータです。最新にするには開き直してください。</small>')
+        }
+
+        // ==== admin/slots.js ====
+        // ---- 時間割の入力（曲順検討の下の欄）。P.edit に練習ごとの入力を持ち、保存するまで管理表には書かない ----
+        let P = { edit: {}, ask: false, sure: false, wrong: '' };
+        const saved = e => e.slots.map(([n, a, b]) => [n, a.padStart(5, '0'), b.padStart(5, '0')]), rowsOf = e => P.edit[e.id] || saved(e);
+        const changed = e => JSON.stringify(rowsOf(e)) !== JSON.stringify(saved(e)), here = () => D.events.find(t => t.id === selected);
+        const clockAt = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'), minutes = t => t.slice(0, 2) * 60 + +t.slice(3);
+        function editRows() { const e = here(); P.ask = P.sure = false; P.wrong = ''; return P.edit[e.id] ||= saved(e) }
+        // 1行の説明。曲なら、乗り番のある人のうち最初から最後までいられる人数を出す（上のセクションの選択によらず全員）
+        function slotNote(e, [n, a, b]) {
+            if (!D.songs.includes(n)) return '出欠には数えません';
+            if (!a || !b || a >= b) return '時刻を入れると参加できる人数が出ます';
+            const list = D.people.filter(m => eligible_(m, e, ans(m, e)) && takes(m, n)), range = span_(e.time);
+            return '参加 <b>' + list.filter(m => result(ans(m, e), '', ['', a, b]) === '出席').length + ' / ' + list.length + ' 人</b>' + (range && (a < range[0] || b > range[1]) ? '　<span class="error">練習時間外です</span>' : '')
+        }
+        // 入力中の欄が閉じないよう、説明と保存ボタンだけを書き換える
+        function putSlot(i, k, v) { const r = editRows(); r[i][k] = v; $('slot' + i).innerHTML = slotNote(here(), r[i]); $('draft').disabled = !changed(here()) }
+        // 時刻は数字でも入れられる（1330・930・13:30・13）。端末の設定によらず24時間表記にする。読めなければ空文字
+        function readTime(v) {
+            const t = v.normalize('NFKC').replace(/\s/g, '').match(/^(\d{1,2})(?::?(\d\d))?$/), s = t ? t[1].padStart(2, '0') + ':' + (t[2] || '00') : '';
+            return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : '';
+        }
+        // 打っている途中は4桁か「:」付きでそろったときだけ反映し、欄を離れたら表記をそろえる
+        function typeTime(i, k, el, done) {
+            const v = readTime(el.value);
+            if (!done && !(v && /^\d{4}$|[:：]/.test(el.value.normalize('NFKC').trim()))) return;
+            putSlot(i, k, v); if (!done) return;
+            if (v) el.value = v; else if (el.value.trim()) $('slot' + i).innerHTML = '<span class="error">時刻は 1330 か 13:30 のように入れてください</span>'
+        }
+        // 5分単位で動かす。13:02 のような半端な時刻は、まず近い5分にそろえる。空欄なら終了は開始から、開始は練習の始まりから
+        function stepTime(i, k, d) {
+            const r = rowsOf(here())[i], from = r[k] || k === 2 && r[1] || (span_(here().time) || ['13:00'])[0], n = minutes(from) / 5;
+            const v = clockAt(Math.max(0, Math.min(1435, (d > 0 ? Math.floor(n) + 1 : Math.ceil(n) - 1) * 5)));
+            putSlot(i, k, v); $('time' + i + '-' + k).value = v
+        }
+        function keyTime(ev, i, k) { const d = { ArrowUp: 1, ArrowDown: -1 }[ev.key]; if (!d) return; ev.preventDefault(); typeTime(i, k, ev.target, true); stepTime(i, k, d) }
+        function timeBox(i, k, v) {
+            const name = ['開始', '終了'][k - 1], at = i + ',' + k, step = (d, mark, say) => '<button aria-label="' + (i + 1) + '行目の' + name + 'を5分' + say + '" onclick="stepTime(' + at + ',' + d + ')">' + mark + '</button>';
+            return '<div class="time"><span>' + name + '</span><div>' + step(-1, '−', '早く') + '<input type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="1330" aria-label="' + (i + 1) + '行目の' + name + '時刻" id="time' + i + '-' + k + '" value="' + esc(v) + '" onfocus="this.select()" oninput="typeTime(' + at + ',this,false)" onchange="typeTime(' + at + ',this,true)" onkeydown="keyTime(event,' + at + ')">' + step(1, '＋', '遅く') + '</div></div>'
+        }
+        function pickSlot(i, v) { const r = editRows(); r[i][0] = v === '' ? '' : D.songs[+v]; render() }
+        // 前の行の終わりから始める。曲はまだ入れていないものを先に選ぶ
+        function addSlot(free) {
+            const r = editRows(), range = span_(here().time), a = r.at(-1)?.[2] || range?.[0] || '', len = free ? 15 : 60;
+            const end = a && Math.min(minutes(a) + len, !free && range && a < range[1] ? minutes(range[1]) : 1439);
+            r.push([free ? '休憩' : D.songs.find(s => !r.some(x => x[0] === s)) || D.songs[0], a, a && clockAt(end)]); render()
+        }
+        function dropSlot(i) { editRows().splice(i, 1); render() }
+        // 1つ上の行と入れ替える。それぞれの長さと、間の空き時間は保つ
+        function raiseSlot(i) {
+            const r = editRows(), x = r[i - 1], y = r[i];
+            if ([x, y].every(t => t[1] && t[2] && t[1] < t[2]) && x[2] <= y[1]) {
+                const start = minutes(x[1]), gap = minutes(y[1]) - minutes(x[2]), ly = minutes(y[2]) - minutes(y[1]), lx = minutes(x[2]) - minutes(x[1]);
+                y[1] = clockAt(start); y[2] = clockAt(start + ly); x[1] = clockAt(start + ly + gap); x[2] = clockAt(start + ly + gap + lx)
+            }
+            r[i - 1] = y; r[i] = x; render()
+        }
+        function saveSlots(final) {
+            const e = here(), rows = rowsOf(e), wrong = slotCheck_(rows, D.songs, e.time) || (final && !rows.length ? '時間割が空です。1行以上入れてから確定してください' : '');
+            notes = []; error = ''; P.wrong = wrong;
+            if (wrong || final && !P.ask) { P.ask = !wrong; return render() }
+            P.ask = false;
+            call('saveSlots', { id: e.id, was: e.slots, rows, final }, final ? '確定しています…' : '下書きを保存しています…', r => {
+                const edit = { ...P.edit }; delete edit[e.id];
+                boot({ ...r.state, token: D.token, demo: D.demo, panel: D.panel }); P.edit = edit; notes = r.notes;
+                if (D.events.some(t => t.id === e.id)) selected = e.id;
+                window.scrollTo?.(0, 0)
+            })
+        }
+        function timetable(e) {
+            const rows = rowsOf(e);
+            return '<h2>時間割を決める</h2><small>曲のほか、「休憩」「資料読み合わせ」なども入れられます。曲以外の行は団員に見せるだけで、出欠には数えません。保存すると開始の早い順に並びます。</small>' +
+                join(rows.map((r, i) => { const j = D.songs.indexOf(r[0]); return '<div class="box slot"><label>' + (i + 1) + '行目<select onchange="pickSlot(' + i + ',this.value)">' + options([...D.songs.map((s, k) => [k, work(s)]), ['', '自由記入']], j < 0 ? '' : j) + '</select></label>' +
+                    (j < 0 ? '<input type="text" maxlength="40" autocomplete="off" aria-label="' + (i + 1) + '行目の内容" value="' + esc(r[0]) + '" oninput="putSlot(' + i + ',0,this.value)">' : '') +
+                    '<div class="cells">' + timeBox(i, 1, r[1]) + timeBox(i, 2, r[2]) + '</div>' +
+                    '<div class="end"><div id="slot' + i + '">' + slotNote(e, r) + '</div><div class="tools">' + (i ? button('↑ 上へ', 'raiseSlot(' + i + ')') : '') + button('削除', 'dropSlot(' + i + ')') + '</div></div></div>' })) +
+                '<div class="tools">' + button('＋ 曲', 'addSlot(false)') + button('＋ 休憩など', 'addSlot(true)') + '</div>' +
+                (P.wrong ? '<p class="error" role="alert">' + esc(P.wrong) + '</p>' : '') +
+                (P.ask ? '<div class="note"><b>' + esc(day(e) + ' ' + e.title) + ' を確定しますか？</b><p>段階を「詳細確定」に変えます。団員の画面に時間割が出て、曲ごとの出欠を答えられるようになります。この後の変更は、時間割詳細タブで行います。</p><div class="tools">' + button('確定する', 'saveSlots(true)', true) + button('やめる', 'P.ask=false;render()') + '</div></div>'
+                    : '<div class="box menu"><button id="draft" onclick="saveSlots(false)"' + (changed(e) ? '' : ' disabled') + '>下書きを保存</button><small>時間割詳細タブに書きます。団員にはまだ見えません。</small>' + act('確定して団員に見せる', 'saveSlots(true)', '時間割詳細タブに書き、段階を「詳細確定」に変えます。押すと確認が出ます。', true) + '</div>')
         }
 
         // ==== admin/setup.js ====
         // ---- 初期設定と設定変更（D.mode が setup のとき）。入力は F に持ち、確認の段で一度に保存する ----
         // アプリの版。Code.gs の VERSION_ と比べる
-        const VERSION = '0.6.0';
+        const VERSION = '0.6.1';
         let F, step = 0, notes = [], error = '', busy = '';
         const STEPS = ['公演と共通パスワード', '始め方', '曲', '確認'];
         function bootSetup(d) {
             D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
             step = 0; notes = []; error = ''; fill(d); show()
         }
-        function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source } }
+        function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false } }
         // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
         const get = path => path.split('.').reduce((o, k) => o[k], F);
         function set(path, v) { const [k, i] = path.split('.'); if (i === undefined) F[k] = v; else F[k][i] = v }
@@ -393,7 +549,7 @@
             })
         }
         const composerFields = () => [0, 1, 2].map(i => (D.ready || !F.empty) && !F.songs[i] ? '' : D.ready || !F.empty ? field('composers.' + i, '「' + esc(F.songs[i]) + '」の作曲者（任意）') :
-            '<div class="box">' + field('songs.' + i, '曲' + (i + 1) + ' の曲名' + (i ? '（任意）' : ''), i ? '' : '正式名称でなくてもかまいません。団員が区別できる短い名前にすると、スマートフォンで見やすくなります。例: 交響曲第5番 → 交響曲') + field('composers.' + i, '作曲者（任意）') + '</div>').join('');
+            '<div class="box">' + field('songs.' + i, '曲' + (i + 1) + ' の曲名' + (i ? '（任意）' : ''), i ? '' : '正式名称でなくてもかまいません。団員が区別できる短い名前にすると、スマートフォンで見やすくなります。<br>例: 「ニュルンベルクのマイスタージンガー」第1幕への前奏曲 → マイスタージンガー、あるいはマイジン') + field('composers.' + i, '作曲者（任意）') + '</div>').join('');
         const notices = () => (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') + notes.map(n => '<p class="note">' + esc(n) + '</p>').join('');
         const button = (text, action, main) => '<button' + (main ? ' class="main"' : '') + ' onclick="' + action + '">' + text + '</button>';
         function show() {
@@ -407,13 +563,13 @@
             const back = step ? button('戻る', 'move(-1)') : '<span></span>';
             const body = [
                 () => field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。例: ○○交響楽団 第10回定期演奏会') + passwordField(),
-                () => '<fieldset><label><input type="radio" name="from"' + (F.empty ? ' checked' : '') + ' onchange="F.empty=true;show()">新しく始める</label><label><input type="radio" name="from"' + (F.empty ? '' : ' checked') + ' onchange="F.empty=false;show()">前の管理表から引き継ぐ</label></fieldset>' +
-                    (F.empty ? '' : field('source', '前の管理表のURL', 'PartiCuera で作った同じ版の管理表から、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前の管理表の「運営パネル」→「新しい管理表への移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField(),
-                () => (F.empty ? '<p class="note"><b>曲名は、管理表を作った後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前の管理表のものをそのまま使います。</small>') + composerFields(),
-                () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前の管理表から引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
-                    .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、管理表に6つのタブを作ります。</p>'
+                () => '<fieldset><label><input type="radio" name="from"' + (F.empty ? ' checked' : '') + ' onchange="F.empty=true;show()">新しく始める</label><label><input type="radio" name="from"' + (F.empty ? '' : ' checked') + ' onchange="F.empty=false;show()">前のスプレッドシートから引き継ぐ</label></fieldset>' +
+                    (F.empty ? '' : field('source', '前のスプレッドシートのURL', 'PartiCuera で作った同じ版のスプレッドシートから、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前のスプレッドシートの「運営パネル」→「新しいスプレッドシートへの移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField() + (F.empty ? '<label><input type="checkbox"' + (F.calendar ? ' checked' : '') + ' onchange="F.calendar=this.checked">練習予定用の Google カレンダーを作る（任意）<small style="display:block">このアカウントに新しいカレンダーを作り、練習予定を書き出せるようにします。団員に見せる設定は後で行います。後からでも作れます。</small></label>' : ''),
+                () => (F.empty ? '<p class="note"><b>曲名は、初期設定が終わった後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前のスプレッドシートのものをそのまま使います。</small>') + composerFields(),
+                () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前のスプレッドシートから引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ...(F.empty ? [['Google カレンダー', F.calendar ? '新しく作る' : '作らない']] : []), ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
+                    .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、このスプレッドシートに6つのタブを作ります。</p>'
             ][step]();
-            return '<small>' + (step + 1) + ' / ' + STEPS.length + '</small><h2>' + STEPS[step] + '</h2>' + body + notices() + '<div class="row">' + back + (step < 3 ? button('次へ', 'move(1)', true) : button('管理表を作る', 'create()', true)) + '</div>'
+            return '<small>' + (step + 1) + ' / ' + STEPS.length + '</small><h2>' + STEPS[step] + '</h2>' + body + notices() + '<div class="row">' + back + (step < 3 ? button('次へ', 'move(1)', true) : button('タブを作る', 'create()', true)) + '</div>'
         }
         // 次へ進む前の確認。最終的な確認はサーバーが行う
         function missing() {
@@ -422,13 +578,13 @@
                 const used = F.songs.map(s => s.trim()).filter(Boolean), lone = F.composers.findIndex((c, i) => c.trim() && !F.songs[i].trim());
                 return !used.length ? '曲名を1曲以上入力してください' : new Set(used).size !== used.length ? '曲名は、それぞれ別の名前にしてください' : lone >= 0 ? '曲' + (lone + 1) + ' の曲名を入力するか、作曲者を消してください' : '';
             }
-            return step !== 1 ? '' : !F.empty && !F.source.trim() ? '前の管理表のURLを入力してください' : F.form.trim() && !(F.cols.name && F.cols.part) ? '「列を読み込む」を押して、氏名とパートの列を選んでください' : ''
+            return step !== 1 ? '' : !F.empty && !F.source.trim() ? '前のスプレッドシートのURLを入力してください' : F.form.trim() && !(F.cols.name && F.cols.part) ? '「列を読み込む」を押して、氏名とパートの列を選んでください' : ''
         }
         const carried = () => { const c = F.from.counts; return '団員 ' + c.members + ' 人、練習 ' + c.events + ' 件、出欠の記録 ' + c.answers + ' 件、エントリー ' + c.entries + ' 件' };
         function move(n) {
             error = n > 0 ? missing() : ''; notes = [];
             // 引き継ぐときは、先へ進む前に元の表を読み、曲名と件数を受け取る
-            if (!error && n > 0 && step === 1 && !F.empty) return call('source', { source: F.source }, '前の管理表を読み込んでいます…', r => {
+            if (!error && n > 0 && step === 1 && !F.empty) return call('source', { source: F.source }, '前のスプレッドシートを読み込んでいます…', r => {
                 const k = r.settings, first = F.loaded !== F.source.trim();
                 F.from = r; F.loaded = F.source.trim(); F.songs = r.songs.map(x => x.trim()); step = 2;
                 // 控えの値は、初めて読んだときに空欄だけへ入れる。後から直したり消したりした値は戻さない
@@ -438,7 +594,7 @@
                     if (!F.form.trim() && k.form) Object.assign(F, { form: k.form, tab: k.tab, cols: { ...k.cols }, sheet: null });
                 }
                 F.composers = F.composers.map((c, i) => F.songs[i] ? c : '');
-                notes = [carried() + 'を引き継ぎます。', k ? '団体名・作曲者・フォーム' + (k.calendar ? '・カレンダー' : '') + 'の設定も引き継ぎます。Notion の設定は、後で入れ直してください。' : '前の管理表に設定の控えがないため、団体名・フォームなどの設定は入れ直してください。', ...(r.skipped ? ['ID がない行など、' + r.skipped + ' 行は引き継ぎません。必要なら、前の管理表のA列を入れてから読み込み直してください'] : [])]
+                notes = [carried() + 'を引き継ぎます。', k ? '団体名・作曲者・フォーム' + (k.calendar ? '・カレンダー' : '') + 'の設定も引き継ぎます。Notion の設定は、後で入れ直してください。' : '前のスプレッドシートに設定の控えがないため、団体名・フォームなどの設定は入れ直してください。', ...(r.skipped ? ['ID がない行など、' + r.skipped + ' 行は引き継ぎません。必要なら、前のスプレッドシートのA列を入れてから読み込み直してください'] : [])]
             });
             if (!error) step += n; show()
         }
@@ -448,9 +604,11 @@
                 notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
         }
         function created() {
-            const last = '<li>最後に、管理表のブラウザタブを再読み込みします。この画面は閉じ、メニューに「運営パネル」と「設定の確認・変更」が出ます';
-            if (!F.empty) return '<h2>管理表ができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>団員・練習・履歴のタブに、前の管理表の内容が入っていることを確かめます</li><li>Notion 連携とフォームの自動取り込みを使っていた場合は、もう一度設定します</li><li>この管理表の Apps Script の「デプロイ」で団員画面を公開し、URLをコピーします</li><li>前の管理表の「運営パネル」→「新しい管理表への移転」に、そのURLを入れます。前のURLを開いた団員に、新しい画面を案内します。この項目がない版（0.4.0 まで）では、前の Apps Script でデプロイをアーカイブします</li><li>新しいURLを団員にも知らせます</li>' + last + '</li></ol>';
-            return '<h2>管理表ができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>「パート」タブを、団体で使うパート名に合わせます</li><li>名簿と乗り番を入れます</li><li>練習予定を入れます</li><li>Apps Script の「デプロイ」で団員画面を公開します</li>' + last + '。乗り番は「運営パネル」からも入力できます</li></ol><p><small>詳しい手順は、導入ガイドの手順4以降にあります。途中で閉じても、作った管理表はそのまま残ります。</small></p>'
+            // メニューの切り替わりは再読み込みまで待つことがあるので、ここから直接パネルを開けるようにする
+            const open = '<p>' + button('運営パネルを開く', "openView('panel')", true) + '</p><p class="note">メニューが「初期設定」だけのままなら、このスプレッドシートを再読み込みすると、ほかの項目が出ます。</p>';
+            const last = '<li>最後に、このスプレッドシートを再読み込みします。この画面は閉じます。ふだんの操作は、メニューの「運営パネル」から行います';
+            if (!F.empty) return '<h2>タブができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>団員・練習・履歴のタブに、前のスプレッドシートの内容が入っていることを確かめます</li><li>Notion 連携とフォームの自動取り込みを使っていた場合は、もう一度設定します</li><li>このスプレッドシートの Apps Script の「デプロイ」で団員画面を公開し、URLをコピーします</li><li>前のスプレッドシートの「運営パネル」→「新しいスプレッドシートへの移転」に、そのURLを入れます。前のURLを開いた団員に、新しい画面を案内します。この項目がない版（0.4.0 まで）では、前の Apps Script でデプロイをアーカイブします</li><li>新しいURLを団員にも知らせます</li>' + last + '</li></ol>' + open;
+            return '<h2>タブができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>「パート」タブを、団体で使うパート名に合わせます</li><li>名簿と乗り番を入れます</li><li>練習予定を入れます</li><li>Apps Script の「デプロイ」で団員画面を公開します</li>' + last + '。乗り番は「運営パネル」からも入力できます</li></ol>' + open + '<p><small>詳しい手順は、導入ガイドの手順4以降にあります。途中で閉じても、作ったタブはそのまま残ります。</small></p>'
         }
         const values = () => ({ ...F, sheet: undefined, from: undefined, loaded: undefined, source: F.empty ? '' : F.source });
         function save() { call('save', values(), '保存しています…', r => { D = { ...D, ...r.state }; notes = ['保存しました', ...r.notes]; fill(D) }) }
@@ -458,7 +616,7 @@
         function create() {
             call('save', values(), '設定を保存しています…', saved => {
                 D = { ...D, ...saved.state };
-                call('initialize', { empty: F.empty }, '管理表を作っています… 1分ほどかかることがあります。', r => { D = { ...D, ...r.state, created: true }; notes = saved.notes })
+                call('initialize', { empty: F.empty, calendar: F.empty && F.calendar }, 'タブを作っています… 1分ほどかかることがあります。', r => { D = { ...D, ...r.state, created: true }; notes = [...saved.notes, ...r.notes] })
             })
         }
         function call(action, data, text, done) {
@@ -482,32 +640,40 @@
         const enter = d => boot({ ...d, token: D.token, demo: D.demo, panel: true });
         function openView(action) { call(action, {}, '読み込んでいます…', r => enter(r.state)) }
         function home() {
-            if (D.mode === 'roles' && Object.keys(R.edit).length && !R.sure) { R.sure = true; notes = []; error = '保存していない変更があります。捨てて戻るときは、もう一度「運営パネルに戻る」を押してください'; show(); return window.scrollTo?.(0, 0) }
+            const w = D.mode === 'roles' ? R : P, dirty = D.mode === 'roles' ? Object.keys(R.edit).length : !D.mode && D.events.some(changed);
+            if (dirty && !w.sure) { w.sure = true; notes = []; error = '保存していない変更があります。捨てて戻るときは、もう一度「運営パネルに戻る」を押してください'; show(); return window.scrollTo?.(0, 0) }
             openView('panel')
         }
         function run(action, text, data = {}) { call(action, data, text, r => { enter(r.state); notes = r.notes; if (action === 'move') moveTo = '' }); window.scrollTo?.(0, 0) }
         const act = (name, js, hint, main) => button(name, js, main) + (hint ? '<small>' + hint + '</small>' : '');
         function panel() {
             const q = D.entries, wait = q.todo + q.check;
-            return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>この管理表の団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
+            return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>このスプレッドシートの団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
                 act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
                 (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
-                act('エントリーを団員に反映', "run('approve','反映しています… 管理表に確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
+                act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
                 (D.form ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
-                '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion と同期しています…')") : '') + (D.calendar ? act('Google カレンダーに書き出す', "run('calendar','カレンダーと同期しています… 数分かかることがあります。')") : '') + '</div>' +
+                '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')") : '') + calendarBox() + '</div>' +
                 '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
-                act('管理表を更新する', "run('upgrade','管理表を確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
+                act('タブを新しい版に合わせる', "run('upgrade','タブを確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
+        }
+        // カレンダー連携。作る → 書き出す → 公開範囲を決めて団員に案内する、の順に出す。書き出し先がなければ書き出しのボタンは出さない
+        function calendarBox() {
+            if (!D.calendar) return D.calendarLink ? '<p class="error">CALENDAR_ID が未登録のため、Google カレンダーに書き出せません</p><small>団員画面の「カレンダーに追加」も出していません。スクリプト プロパティ CALENDAR_ID に、CALENDAR_LINK と同じカレンダーのIDを登録して開き直してください。</small>' :
+                act('練習予定用の Google カレンダーを作る', "run('calendarNew','カレンダーを作っています…')", '任意です。このアカウントに新しいカレンダーを作ります。団員にはまだ見えません。');
+            return act('Google カレンダーに上書きする', "run('calendar','カレンダーに上書きしています… 数分かかることがあります。')", '練習タブの内容で、前に入れた予定を更新します。手で追加した予定は変わりません。') + (D.calendarLink ? '' :
+                '<div class="note"><b>カレンダーは、団員にまだ案内していません</b><ol><li><a target="_blank" rel="noopener noreferrer" href="' + esc(D.calendarSettings) + '">カレンダーの設定</a>の「アクセス権限」で、「一般公開して誰でも利用できるようにする」を選びます。URLを知っている人は、誰でも日時・会場・指導者名を見られます</li><li>下のボタンを押します</li></ol>' + button('団員画面に「カレンダーに追加」を出す', "run('calendarShow','設定しています…')") + '</div>')
         }
         // 新しい管理表への移転。写す前に止め、新しい団員画面ができたら案内に切り替える
         let moveTo = '';
         function moving() {
             const on = D.moved && D.moved !== 'PAUSE';
-            return '<h2>新しい管理表への移転</h2><div class="box menu"><small>新しい版の管理表へ引き継ぐときに使います。</small>' +
+            return '<h2>新しいスプレッドシートへの移転</h2><div class="box menu"><small>新しい版のスプレッドシートへ引き継ぐときに使います。</small>' +
                 (D.moved ? '' : act('団員画面を止める', "run('move','団員画面を止めています…',{to:'PAUSE'})", '引き継ぐ前に押します。団員には移転の準備中と表示し、回答を受け付けません。')) +
                 (on ? '<div style="overflow-wrap:anywhere"><small>案内先: ' + esc(D.moved) + '</small></div>' : '') +
                 '<label>新しい団員画面のURL<input type="text" autocomplete="off" spellcheck="false" value="' + esc(moveTo) + '" oninput="moveTo=this.value"></label>' +
                 act(on ? '案内先を変える' : '新しい画面を案内する', 'sendTo()', '前のURLを開いた団員に、新しい画面へのリンクを表示します。') +
-                (D.moved ? act('この団員画面を再開する', "run('move','再開しています…',{to:''})", '移転をやめて、この管理表を使い続けるときに押します。') : '') + '</div>'
+                (D.moved ? act('この団員画面を再開する', "run('move','再開しています…',{to:''})", '移転をやめて、このスプレッドシートを使い続けるときに押します。') : '') + '</div>'
         }
         function sendTo() {
             if (!moveTo.trim()) { notes = []; error = '新しい団員画面のURLを入力してください'; show(); return window.scrollTo?.(0, 0) }
@@ -550,8 +716,8 @@
 
         // ==== admin/demo.js ====
         // 体験版の運営パネル。架空の名簿だけを使い、保存した乗り番はページを開いている間だけ残る
-        let demoRoles, demoMoved = '';
-        function demoPanel() { return { mode: 'panel', demo: true, label: '', members: 9, unset: demoList().people.filter(empty).length, entries: { todo: 2, check: 1, yes: 0 }, form: true, auto: false, notion: false, calendar: true, version: VERSION, moved: demoMoved } }
+        let demoRoles, demoMoved = '', demoSlots = {}, demoFixed = [];
+        function demoPanel() { return { mode: 'panel', demo: true, label: '', members: 9, unset: demoList().people.filter(empty).length, entries: { todo: 2, check: 1, yes: 0 }, form: true, auto: false, notion: false, calendar: true, calendarLink: true, calendarSettings: '', version: VERSION, moved: demoMoved } }
         function demoList() {
             return demoRoles ||= {
                 mode: 'roles', songs: ['序曲', '組曲', '交響曲'], parts: [['フルート', '自由入力'], ['ホルン', '自由入力'], ['ヴァイオリン', '1st・2nd'], ['ヴィオラ', '○'], ['コントラバス', '○']].map(([name, style]) => ({ name, style })),
@@ -560,6 +726,7 @@
         }
         function demoReply(action, data) {
             if (action === 'planner') return { state: demo() };
+            if (action === 'saveSlots') { demoSlots[data.id] = [...data.rows].sort((x, y) => x[1].localeCompare(y[1])); if (data.final) demoFixed.push(data.id); return { state: demo(), notes: [data.final ? '確定しました（体験版では、この画面の表示だけが変わります）' : '下書きを保存しました（体験版では、ページを開いている間だけ残ります）'] } }
             if (action === 'settings') return { state: { ...demoSetup(), ready: true, hasPassword: true, songs: ['序曲', '組曲', '交響曲'] } };
             if (action === 'roles') return { state: demoList() };
             if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }
@@ -572,7 +739,7 @@
         window.addEventListener('load', () => { if (!D) boot(({ '#setup': demoSetup, '#panel': demoPanel }[window.location?.hash] || demo)()) });
         function demo() {
             const people = ['青山 澪', '西野 悠', '波多野 凪', '星野 葵', '森川 奏', '浜田 春', '北原 陸', '花井 桃'].map((n, i) => ({ n, id: 'p' + i, p: ['コントラバス', 'コントラバス', 'フルート', 'フルート', 'ホルン', '打楽器', 'ヴィオラ', 'ヴァイオリン'][i], section: ['中低弦', '中低弦', '木管', '木管', '金管', '打楽器', '中低弦', 'ヴァイオリン'][i], percOff: i === 5, roles: i === 0 ? ['○', '降り番', '○'] : i === 2 ? ['1st', '', 'Picc'] : i === 3 ? ['2nd', '1st', ''] : i === 4 ? ['1st', '1st', '2nd'] : ['○', '○', '○'] }));
-            const events = [['e1', '2027-01-11', '合奏 B'], ['e5', '2027-02-11', '合奏 D']].map(([id, d, title]) => ({ id, d, title, group: '木管, 金管, 弦, 打楽器', time: '13:00〜17:00', perc: '', phase: '詳細未定' }));
+            const events = [['e1', '2027-01-11', '合奏 B'], ['e5', '2027-02-11', '合奏 D']].map(([id, d, title]) => ({ id, d, title, group: '木管, 金管, 弦, 打楽器', time: '13:00〜17:00', perc: '', phase: '詳細未定', slots: demoSlots[id] || [] })).filter(e => !demoFixed.includes(e.id));
             const answers = {}; events.forEach(e => people.forEach((m, i) => answers[m.id + '/' + e.id] = { s: ['', '出席', '遅刻', '欠席', '出席', '未定', '出席', '出席'][i], a: i === 2 ? '14:00' : '', b: '' }));
             return { people, events, answers, songs: ['序曲', '組曲', '交響曲'], composers: ['シュルト', 'ラムース', 'ベーヴェン'], today: '2026-12-23', demo: true }
         }

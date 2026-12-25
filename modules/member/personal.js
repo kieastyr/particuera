@@ -3,7 +3,7 @@ function choice(i, s, j, x) {
     if (!down && !takes(me, s)) return '<p>' + name + ' ・ 乗り番未設定</p>';
     // 空の値は曲別指定なし。上で選んだ練習全体の回答をそのまま使う
     const values = down ? options(['降り番', '代奏'], x.c[s]) : '<option value="">練習全体と同じ（' + esc(label(x.s || '未回答')) + '）</option>' + options(['出席', '欠席', '未定'], x.c[s]);
-    return '<label>' + name + '　' + (down ? '本来は降り番' : esc(me.roles[j])) + '<select onchange="override(' + i + ',' + j + ',this.value)">' + values + '</select></label>'
+    return '<label>' + name + '　<span class="nowrap">' + (down ? '本来は降り番' : esc(me.roles[j])) + '</span><select onchange="override(' + i + ',' + j + ',this.value)">' + values + '</select></label>'
 }
 function personal() {
     const list = D.events.filter(relevant), up = list.filter(e => e.d >= D.today), left = unanswered();

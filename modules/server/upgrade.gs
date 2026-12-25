@@ -9,7 +9,7 @@ function upgrade_() {
         if (upgradePhases_(events)) done.push('練習タブの「段階」列');
         stripe_(members);
         keepSettings_(b);
-        notify_((done.length ? '管理表を更新しました: ' + done.join('、') : ok ? '管理表は最新の状態です' : '') + (ok ? '' : (done.length ? '。' : '') + ORDER_NG_), 10);
+        notify_((done.length ? '新しい版に合わせました: ' + done.join('、') : ok ? 'タブは最新の状態です' : '') + (ok ? '' : (done.length ? '。' : '') + ORDER_NG_), 10);
     });
 }
 

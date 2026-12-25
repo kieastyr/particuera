@@ -12,3 +12,19 @@ function span_(time) {
     const t = String(time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
     return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null;
 }
+// 時間割の入力の確認。誤りの説明を返し、なければ空文字。rows: [[内容, 開始, 終了]]、time: 練習の「時間」
+// 曲名と一致しない行（休憩など）は、練習時間の外でも、ほかの行と重なっていてもよい
+function slotCheck_(rows, songs, time) {
+    const range = span_(time), on = [];
+    for (const [i, [n, a, b]] of rows.entries()) {
+        const at = (i + 1) + '行目';
+        if (!n.trim()) return at + 'の内容を入力してください';
+        if (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b) return at + '（' + n + '）の時刻を確認してください。終了は開始より後にします';
+        if (!songs.includes(n)) continue;
+        if (range && (a < range[0] || b > range[1])) return at + '（' + n + '）が練習時間（' + range.join('〜') + '）の外に出ています';
+        const hit = on.find(x => a < x[2] && x[1] < b);
+        if (hit) return at + '（' + n + '）の時間が、「' + hit[0] + '」（' + hit[1] + '〜' + hit[2] + '）と重なっています';
+        on.push([n, a, b]);
+    }
+    return '';
+}

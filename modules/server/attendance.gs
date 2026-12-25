@@ -17,11 +17,10 @@ function state_(key) {
     const my = me[0].id;
     const lost = people.find(m => (!m.end || m.end > today) && !m.section);
     if (lost) throw Error('団員タブのパート「' + lost.p + '」（団員ID ' + lost.id + '）がパートタブにありません。パートタブに追加するか、団員のパートを直してください');
-    const slots = rows_('曲枠');
-    const badSong = slots.find(([id, s]) => !songs_.includes(s));
-    if (badSong) throw Error('曲枠の曲名「' + badSong[1] + '」（練習ID ' + badSong[0] + '）が設定と一致しません。曲名は ' + songs_.map(s => '「' + s + '」').join('') + ' のいずれかと完全に同じにしてください（スクリプト プロパティ SONG_1〜3）');
-    const badTime = slots.find(([id, s, a, b]) => ![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b);
-    if (badTime) throw Error('曲枠の時刻（練習ID ' + badTime[0] + '、' + badTime[1] + '、' + badTime[2] + '〜' + badTime[3] + '）を確認してください。HH:mm 形式で、開始は終了より前にします');
+    const slots = rows_(SLOTS_);
+    // 曲名と一致しない行は「休憩」などの自由記入として見せるだけにし、出欠の計算では数えない
+    const badTime = slots.find(([id, s, a, b]) => songs_.includes(s) && (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b));
+    if (badTime) throw Error('時間割の時刻（練習ID ' + badTime[0] + '、' + badTime[1] + '、' + badTime[2] + '〜' + badTime[3] + '）を確認してください。HH:mm 形式で、開始は終了より前にします');
     const events = rows_('練習').map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, raw]) => ({ phase: phase_(raw), id, d, title, time, place, teacher, group, perc, detail: phase_(raw) === "詳細確定" ? detail : "", url, limit, slots: phase_(raw) === "詳細確定" ? slots.filter(r => r[0] === id).map(r => r.slice(1)) : [] })).filter(e => ['詳細未定', '詳細確定'].includes(e.phase)).sort((a, b) => a.d.localeCompare(b.d));
     // 表示する練習と名簿にいる団員の回答だけを、最新の行から作る。曲別JSONは詳細確定の練習で、許される回答だけを残す
     const byM = new Map(people.map(m => [m.id, m])), byE = new Map(events.map(e => [e.id, e]));
@@ -30,8 +29,8 @@ function state_(key) {
         for (const t of Object.keys(x.c)) { const i = songs_.indexOf(t); if (i < 0 || !allowed_(m, e, i, x.c[t])) delete x.c[t] }
         return x;
     });
-    // 団員が共有カレンダーを追加するためのリンク。Googleカレンダーの共有リンク以外は渡さない
-    const link = (prop_().getProperty('CALENDAR_LINK') || '').trim(), calendar = /^https:\/\/calendar\.google\.com\/[^\s"'<>]*$/.test(link) ? link : '';
+    // 団員が共有カレンダーを追加するためのリンク。Googleカレンダーの共有リンク以外は渡さない。書き出し先がなければ中身が空のままなので、出さない
+    const link = (prop_().getProperty('CALENDAR_LINK') || '').trim(), calendar = (prop_().getProperty('CALENDAR_ID') || '').trim() && /^https:\/\/calendar\.google\.com\/[^\s"'<>]*$/.test(link) ? link : '';
     return { today, my, people, parts: parts.map(p => p.name), events, answers, songs: songs_, composers: composers_, calendar, label: prop_().getProperty('TITLE') || '練習出欠' };
 }
 function loadData(key) { return state_(key) }
@@ -68,10 +67,10 @@ function saveData(key, batch) {
             const clean = {};
             for (const song of Object.keys(c)) {
                 const i = songs_.indexOf(song);
-                if (i < 0 || !allowed_(m, e, i, c[song])) throw Error('乗り番または曲枠を確認し、再読み込みしてください');
+                if (i < 0 || !allowed_(m, e, i, c[song])) throw Error('乗り番または時間割を確認し、再読み込みしてください');
                 clean[song] = c[song];
             }
-            return [m.id, id, s, a, b, "", JSON.stringify(clean), new Date().toISOString(), uuid_(), e.limit && D.today > e.limit ? '期限後' : ''];
+            return [m.id, id, s, a, b, "", JSON.stringify(clean), now_(), uuid_(), e.limit && D.today > e.limit ? '期限後' : ''];
         });
         append_('履歴', out); SpreadsheetApp.flush();
         // ロック中なので他の保存は割り込まない。履歴を読み直さず、書いた行で手元の結果を更新する

@@ -13,8 +13,9 @@
             box-sizing: border-box
         }
 
-        /* Android の Chrome などが、文章の部分だけを自動で大きくするのを止める */
+        /* Android の Chrome などが、文章の部分だけを自動で大きくするのを止める。Firefox は % を受け付けないので none を使う */
         html {
+            -moz-text-size-adjust: none;
             -webkit-text-size-adjust: 100%;
             text-size-adjust: 100%
         }
@@ -395,6 +396,12 @@
             .row>label {
                 min-width: 110px
             }
+
+            /* ブラウザの「パスワードを保存しますか？」が画面の下端に出ても、保存ボタンに重なりにくくする */
+            #foot {
+                padding-bottom: 32px;
+                background: white
+            }
         }
 
         [hidden] {
@@ -520,6 +527,19 @@
             font-weight: 600;
             text-decoration: none;
             white-space: nowrap
+        }
+
+        .calnote {
+            background: #fff6dd;
+            border: 1px solid #ecd9a0;
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-top: 10px;
+            font-size: 14px
+        }
+
+        .calnote p {
+            margin-top: 4px
         }
 
         #who .logout {
@@ -692,6 +712,22 @@
             const t = String(time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
             return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null;
         }
+        // 時間割の入力の確認。誤りの説明を返し、なければ空文字。rows: [[内容, 開始, 終了]]、time: 練習の「時間」
+        // 曲名と一致しない行（休憩など）は、練習時間の外でも、ほかの行と重なっていてもよい
+        function slotCheck_(rows, songs, time) {
+            const range = span_(time), on = [];
+            for (const [i, [n, a, b]] of rows.entries()) {
+                const at = (i + 1) + '行目';
+                if (!n.trim()) return at + 'の内容を入力してください';
+                if (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b) return at + '（' + n + '）の時刻を確認してください。終了は開始より後にします';
+                if (!songs.includes(n)) continue;
+                if (range && (a < range[0] || b > range[1])) return at + '（' + n + '）が練習時間（' + range.join('〜') + '）の外に出ています';
+                const hit = on.find(x => a < x[2] && x[1] < b);
+                if (hit) return at + '（' + n + '）の時間が、「' + hit[0] + '」（' + hit[1] + '〜' + hit[2] + '）と重なっています';
+                on.push([n, a, b]);
+            }
+            return '';
+        }
 
         // ==== shared/screen.js ====
         // 団員画面と運営画面の共通部品
@@ -783,8 +819,10 @@
             const x = mine(e); return chip(allOff(me, e, x) ? '降り番' : x.s || '未回答', dirty.has(e.id) ? '（未保存）' : '')
         }
         function off(m, s) { return off_(m, songs.indexOf(s)) }
+        // 曲の枠だけ。「休憩」などの自由記入は時間割に見せるだけで、出欠では数えない
+        const played = e => e.slots.filter(r => songs.includes(r[0]));
         function sub(m, e, s) { return e.phase === '詳細確定' && off(m, s) && ans(m, e).c[s] === '代奏' }
-        function allOff(m, e, x) { return e.phase === '詳細確定' && e.slots.length && e.slots.every(([s]) => off(m, s) && x.c[s] !== '代奏') }
+        function allOff(m, e, x) { return e.phase === '詳細確定' && played(e).length && played(e).every(([s]) => off(m, s) && x.c[s] !== '代奏') }
         function course(m, e, s, x) {
             if (off(m, s)) return x.c[s] === '代奏' ? '代奏' : '降り番';
             return takes(m, s) ? result(x, s, null) : '未設定'
@@ -794,6 +832,7 @@
         function layers(plan) {
             return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
         }
+        function calGuide(b) { const n = $('calnote'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', String(!n.hidden)) }
         function calendar() {
             const a = D.events.filter(e => calls(e, planLayer));
             // 1件1行の一覧。詳細は各行を開いたときだけ表示する
@@ -801,8 +840,11 @@
             const cards = list => { let m = ''; return join(list.map(e => { const h = e.d.slice(0, 7) !== m ? '<h3 class="month">' + (m = e.d.slice(0, 7)).replace('-', '年').replace(/年0?/, '年') + '月</h3>' : ''; return h + row(e) })) || '<p>該当する練習はありません</p>' };
             // 見出しの右に置く小さなボタン。アイコンは画面内に描く（外部画像・Googleのロゴは使わない）
             const icon = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
-            const cal = D.calendar ? '<a class="cal" target="_blank" rel="noopener noreferrer" href="' + esc(D.calendar) + '" title="Googleカレンダーに追加（全セクションの練習が入り、変更も自動で反映されます）">' + icon + '<span>カレンダーに追加</span></a>' : trial ? '<button class="cal" disabled title="体験版では無効">' + icon + '<span>カレンダーに追加</span></button>' : '';
-            return '<div class="planhead"><h2>練習予定</h2>' + cal + '</div>' + layers(true) + cards(a.filter(e => e.d >= D.today)) + '<details><summary>過去の練習</summary>' + cards(a.filter(e => e.d < D.today).reverse()) + '</details>'
+            // Google カレンダーの登録はパソコンのブラウザでしかできない（Google の制限）。スマホではリンクを開かず、登録のしかたを案内する
+            const phone = /Android|iPhone|iPad|iPod/.test(window.navigator?.userAgent || '');
+            const guide = D.calendar && phone ? '<div id="calnote" class="calnote" role="status" hidden><b>パソコンで登録してください</b><p>Google の制限で、スマホからはカレンダーを登録できません。パソコンでこの出欠表を開き、同じ「カレンダーに追加」を押してください。</p><p>スマホと同じ Google アカウントで一度登録すれば、スマホの Google カレンダーにも表示され、変更も自動で反映されます。</p></div>' : '';
+            const cal = guide ? '<button class="cal" aria-controls="calnote" aria-expanded="false" onclick="calGuide(this)">' + icon + '<span>カレンダーに追加</span></button>' : D.calendar ? '<a class="cal" target="_blank" rel="noopener noreferrer" href="' + esc(D.calendar) + '" title="Googleカレンダーに追加（全セクションの練習が入り、変更も自動で反映されます）">' + icon + '<span>カレンダーに追加</span></a>' : trial ? '<button class="cal" disabled title="体験版では無効">' + icon + '<span>カレンダーに追加</span></button>' : '';
+            return '<div class="planhead"><h2>練習予定</h2>' + cal + '</div>' + guide + layers(true) + cards(a.filter(e => e.d >= D.today)) + '<details><summary>過去の練習</summary>' + cards(a.filter(e => e.d < D.today).reverse()) + '</details>'
         }
 
         // ==== member/personal.js ====
@@ -811,7 +853,7 @@
             if (!down && !takes(me, s)) return '<p>' + name + ' ・ 乗り番未設定</p>';
             // 空の値は曲別指定なし。上で選んだ練習全体の回答をそのまま使う
             const values = down ? options(['降り番', '代奏'], x.c[s]) : '<option value="">練習全体と同じ（' + esc(label(x.s || '未回答')) + '）</option>' + options(['出席', '欠席', '未定'], x.c[s]);
-            return '<label>' + name + '　' + (down ? '本来は降り番' : esc(me.roles[j])) + '<select onchange="override(' + i + ',' + j + ',this.value)">' + values + '</select></label>'
+            return '<label>' + name + '　<span class="nowrap">' + (down ? '本来は降り番' : esc(me.roles[j])) + '</span><select onchange="override(' + i + ',' + j + ',this.value)">' + values + '</select></label>'
         }
         function personal() {
             const list = D.events.filter(relevant), up = list.filter(e => e.d >= D.today), left = unanswered();
@@ -856,7 +898,7 @@
         const SIDES = { '1st': ' 1st', '2nd': ' 2nd', 両方: '（曲により1st・2nd）', 代奏: '（代奏・1st/2nd未定）', 未設定: '（1st・2nd未設定）', '': '' };
         // その練習（曲を選んだときはその曲）での区分。曲で入れ替わる人は「両方」にまとめ、二重に数えない
         function side(m, e, s) {
-            const list = s ? [s] : e.phase === '詳細確定' && e.slots.length ? [...new Set(e.slots.map(r => r[0]))] : songs, on = list.filter(t => takes(m, t));
+            const list = s ? [s] : e.phase === '詳細確定' && played(e).length ? [...new Set(played(e).map(r => r[0]))] : songs, on = list.filter(t => takes(m, t));
             if (!on.length) return list.some(t => sub(m, e, t)) ? '代奏' : list.every(t => off(m, t)) ? '' : '未設定';
             const set = [...new Set(on.map(t => sideOf(role(m, t))))];
             return set.includes('1st') && set.includes('2nd') ? '両方' : set.includes('') ? '未設定' : set[0]
@@ -902,7 +944,7 @@
             };
             const arrow = (id, n, name, d) => '<button id="' + id + '" aria-label="' + name + '"' + (days[at + n] ? '' : ' disabled') + ' onclick="step(' + n + ')&&$(this.id).focus()"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg></button>';
             return '<article id="pager">' + arrow('prev', -1, '前の練習', 'M15 5l-7 7 7 7') + '<div><small class="at">' + (at + 1) + ' / ' + days.length + '件</small>' + heading(e) + '</div>' + arrow('next', 1, '次の練習', 'M9 5l7 7-7 7') + '</article>' + layers(false) +
-                '<label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>' + join((e.phase === '詳細未定' ? songs : [...new Set(e.slots.map(r => r[0]))]).map(s => '<option value="' + esc(s) + '" ' + (song === s ? 'selected' : '') + '>' + esc(work(s)) + '</option>')) + '</select></label>' +
+                '<label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>' + join((e.phase === '詳細未定' ? songs : [...new Set(played(e).map(r => r[0]))]).map(s => '<option value="' + esc(s) + '" ' + (song === s ? 'selected' : '') + '>' + esc(work(s)) + '</option>')) + '</select></label>' +
                 '<article><h2>対象 ' + list.length + '人</h2>' + (inactive.length ? '<details><summary>降り番 ' + inactive.length + '人（集計外）</summary>' + join(inactive.map(m => '<p>' + esc(nameP(m.p) + '　' + m.n) + '</p>')) + '</details>' : '') + stats(null) + (song ? '<small>乗り番未設定 ' + all.filter(m => !role(m, song) && !off(m, song)).length + '人を除外。曲別指定を優先。</small>' + join(slots.map(r => '<b style="display:block">' + esc(r[1]) + ' – ' + esc(r[2]) + '</b>' + stats(r))) : '') +
                 '<select aria-label="絞り込み" onchange="filter=this.value;render()"><option value="">全員を表示</option>' + options(['未回答', '欠席', '期限後', '代奏', '代奏確認'], filter) + '</select></article>' +
                 (!song && filter === '代奏確認' ? '<p>曲目を選ぶと、乗り番のある欠席・一部参加・時刻未定の人を抽出します。</p>' : '') +
@@ -1014,7 +1056,7 @@
                 ['e1', on(0), '合奏 B', tutti, hall, '団指揮', '13:00〜17:00', '詳細未定', on(-3), []],
                 ['e2', on(6), '木管分奏', '木管', room, '木管トレーナー', '13:00〜16:00', '詳細確定', on(0), [['組曲', '13:15', '14:15'], ['交響曲', '14:30', '15:45']]],
                 ['e3', on(6), '金管分奏', '金管', room, '金管トレーナー', '16:30〜19:00', '詳細確定', on(-11), [['交響曲', '16:45', '17:45'], ['序曲', '18:00', '18:45']]],
-                ['e4', on(14), '合奏 C', tutti, hall, '客演指揮', '13:00〜17:00', '詳細確定', on(7), full, '12:30　会場準備\n15:45　休憩\n16:45　連絡・片付け'],
+                ['e4', on(14), '合奏 C', tutti, hall, '客演指揮', '13:00〜17:00', '詳細確定', on(7), [full[0], full[1], ['休憩', '15:45', '16:00'], full[2]], '12:30　会場準備\n16:45　連絡・片付け'],
                 ['e5', on(28), '合奏 D', tutti, '', '団指揮', '', '詳細未定', on(21), []],
                 ['e6', on(35), '組曲の集中練習', tutti, room, '団指揮', '18:00〜21:00', '詳細確定', on(28), [['組曲', '18:15', '20:45']]]
             ].map(([id, d, title, group, place, teacher, time, phase, limit, slots, detail]) => ({ id, d, title, group, place, teacher, time, phase, limit, slots, detail: detail || '', perc: '', url: '' }));
@@ -1022,7 +1064,7 @@
             const mix = ['出席', '出席', '出席', '遅刻', '出席', '出席', '欠席', '出席', '出席', '未定', '出席', '早退', '出席', '出席', '欠席', '出席', '途中参加', '出席', '未回答'], answers = {};
             events.forEach((e, j) => people.forEach((m, i) => {
                 if (!eligible_(m, e)) return;
-                const off = e.phase === '詳細確定' && e.slots.every(([s]) => ['', '降り番'].includes(m.roles[songs.indexOf(s)])), s = mix[(i * 7 + j * 5 + i * j) % mix.length], x = blank();
+                const off = e.phase === '詳細確定' && played(e).every(([s]) => ['', '降り番'].includes(m.roles[songs.indexOf(s)])), s = mix[(i * 7 + j * 5 + i * j) % mix.length], x = blank();
                 if (off || s === '未回答' || i === 0 || j > 6 && (i + j) % 3 === 0) return;
                 const [h, k] = (e.time || '13:00〜17:00').split('〜').map(t => +t.slice(0, 2));
                 x.s = s; if (['遅刻', '途中参加'].includes(s)) x.a = h + 1 + ':' + ['00', '30'][i % 2]; if (['早退', '途中参加'].includes(s)) x.b = k - 1 + ':' + ['00', '30'][i % 2];

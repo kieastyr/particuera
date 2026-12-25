@@ -248,3 +248,62 @@ small {
     outline: 2px solid #BC241D;
     outline-offset: 1px
 }
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px
+}
+
+.slot .end {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px
+}
+
+.slot .tools {
+    flex-wrap: nowrap;
+    flex-shrink: 0
+}
+
+.slot .tools button {
+    min-height: 36px;
+    padding: 4px 9px;
+    font-size: 13px
+}
+
+.slot > div {
+    font-size: 13px
+}
+
+/* 時刻の欄。数字の入力を主にし、両端の −・＋ で5分ずつ動かす */
+.time {
+    min-width: 0;
+    margin: 2px 0
+}
+
+.time > div {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 32px;
+    gap: 2px
+}
+
+.time button {
+    min-height: 40px;
+    padding: 0;
+    border-color: #e3d0ce
+}
+
+.cells .time input {
+    font-size: 16px;
+    padding: 6px 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums
+}
+
+/* 「練習時間外です」が途中で折り返さないようにする */
+.slot .error {
+    display: inline-block
+}

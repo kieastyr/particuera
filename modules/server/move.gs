@@ -8,7 +8,7 @@ function move_(d) {
     if (to && to !== 'PAUSE') {
         if (!APP_URL_.test(to)) throw Error('新しい団員画面のURLを確認してください。「デプロイ」で表示されるウェブアプリのURL（https://script.google.com/ で始まり /exec で終わるもの）を入力します');
         let own = ''; try { own = ScriptApp.getService().getUrl() || '' } catch (e) { }
-        if (own.match(/\/s\/([\w-]+)/)?.[1] === to.match(/\/s\/([\w-]+)/)[1]) throw Error('この管理表の団員画面のURLです。新しい管理表の団員画面のURLを入力してください');
+        if (own.match(/\/s\/([\w-]+)/)?.[1] === to.match(/\/s\/([\w-]+)/)[1]) throw Error('このスプレッドシートの団員画面のURLです。新しいスプレッドシートの団員画面のURLを入力してください');
     }
     locked_(() => to ? prop_().setProperties({ MOVED_TO: to }, false) : prop_().deleteProperty('MOVED_TO'));
     notify_(!to ? '団員画面を再開しました' : to === 'PAUSE' ? '団員画面を止めました。団員には移転の準備中と表示します' : '前のURLを開いた団員に、新しい団員画面を案内します', 10);

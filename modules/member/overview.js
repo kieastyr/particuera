@@ -1,7 +1,7 @@
 const SIDES = { '1st': ' 1st', '2nd': ' 2nd', 両方: '（曲により1st・2nd）', 代奏: '（代奏・1st/2nd未定）', 未設定: '（1st・2nd未設定）', '': '' };
 // その練習（曲を選んだときはその曲）での区分。曲で入れ替わる人は「両方」にまとめ、二重に数えない
 function side(m, e, s) {
-    const list = s ? [s] : e.phase === '詳細確定' && e.slots.length ? [...new Set(e.slots.map(r => r[0]))] : songs, on = list.filter(t => takes(m, t));
+    const list = s ? [s] : e.phase === '詳細確定' && played(e).length ? [...new Set(played(e).map(r => r[0]))] : songs, on = list.filter(t => takes(m, t));
     if (!on.length) return list.some(t => sub(m, e, t)) ? '代奏' : list.every(t => off(m, t)) ? '' : '未設定';
     const set = [...new Set(on.map(t => sideOf(role(m, t))))];
     return set.includes('1st') && set.includes('2nd') ? '両方' : set.includes('') ? '未設定' : set[0]
@@ -47,7 +47,7 @@ function overview() {
     };
     const arrow = (id, n, name, d) => '<button id="' + id + '" aria-label="' + name + '"' + (days[at + n] ? '' : ' disabled') + ' onclick="step(' + n + ')&&$(this.id).focus()"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg></button>';
     return '<article id="pager">' + arrow('prev', -1, '前の練習', 'M15 5l-7 7 7 7') + '<div><small class="at">' + (at + 1) + ' / ' + days.length + '件</small>' + heading(e) + '</div>' + arrow('next', 1, '次の練習', 'M9 5l7 7-7 7') + '</article>' + layers(false) +
-        '<label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>' + join((e.phase === '詳細未定' ? songs : [...new Set(e.slots.map(r => r[0]))]).map(s => '<option value="' + esc(s) + '" ' + (song === s ? 'selected' : '') + '>' + esc(work(s)) + '</option>')) + '</select></label>' +
+        '<label>曲目<select onchange="song=this.value;render()"><option value="">練習全体</option>' + join((e.phase === '詳細未定' ? songs : [...new Set(played(e).map(r => r[0]))]).map(s => '<option value="' + esc(s) + '" ' + (song === s ? 'selected' : '') + '>' + esc(work(s)) + '</option>')) + '</select></label>' +
         '<article><h2>対象 ' + list.length + '人</h2>' + (inactive.length ? '<details><summary>降り番 ' + inactive.length + '人（集計外）</summary>' + join(inactive.map(m => '<p>' + esc(nameP(m.p) + '　' + m.n) + '</p>')) + '</details>' : '') + stats(null) + (song ? '<small>乗り番未設定 ' + all.filter(m => !role(m, song) && !off(m, song)).length + '人を除外。曲別指定を優先。</small>' + join(slots.map(r => '<b style="display:block">' + esc(r[1]) + ' – ' + esc(r[2]) + '</b>' + stats(r))) : '') +
         '<select aria-label="絞り込み" onchange="filter=this.value;render()"><option value="">全員を表示</option>' + options(['未回答', '欠席', '期限後', '代奏', '代奏確認'], filter) + '</select></article>' +
         (!song && filter === '代奏確認' ? '<p>曲目を選ぶと、乗り番のある欠席・一部参加・時刻未定の人を抽出します。</p>' : '') +
