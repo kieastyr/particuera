@@ -242,20 +242,26 @@ function upgradePhases_(sh) {
 }
 
 // ==== server/menu.gs ====
-// メニューは作業の流れの順に並べる。初期化は済むまでの間だけ表示する
+// メニューは作業の流れの順に並べる。初期化が済むまでは「初期設定」だけを出し、カレンダーの項目は書き出し先があるときだけ出す
 function onOpen() {
     const ui = SpreadsheetApp.getUi(), menu = ui.createMenu('PartiCuera');
-    let ready = false;
-    try { ready = !!prop_().getProperty('db') } catch (e) { }
-    if (!ready) menu.addItem('初期設定', 'settings_').addSeparator();
+    // 設定を読めないときは、使えるはずの項目を隠さないよう、すべて出す
+    let ready = false, calendar = true, known = false;
+    try { ready = !!prop_().getProperty('db'); calendar = !!(prop_().getProperty('CALENDAR_ID') || '').trim(); known = true } catch (e) { }
+    if (!ready) menu.addItem('初期設定', 'settings_');
+    if (known && !ready) return menu.addToUi();
+    if (!ready) menu.addSeparator();
     else menu.addItem('運営パネル', 'panel_').addSeparator();
     menu.addItem('フォームの新しい回答を取り込む', 'sync_').addItem('エントリーを団員に反映', 'approve_')
         .addSubMenu(ui.createMenu('フォーム送信時の自動取り込み').addItem('設定する', 'formTrigger_').addItem('解除する', 'formTriggerOff_')).addSeparator()
-        .addItem('Notion から練習予定を取り込む', 'syncNotion_').addItem('Google カレンダーに上書きする', 'calendarSync_').addSeparator()
-        .addItem('曲順検討（運営用）', 'planner_');
+        .addItem('Notion から練習予定を取り込む', 'syncNotion_');
+    if (calendar) menu.addItem('Google カレンダーに上書きする', 'calendarSync_');
+    menu.addSeparator().addItem('曲順検討（運営用）', 'planner_');
     if (ready) menu.addSeparator().addItem('設定の確認・変更', 'settings_');
     menu.addToUi();
 }
+// 設定が変わって項目が増えたときに、再読み込みを待たずにメニューを作り直す。できなくても、次に開いたときに変わる
+function refreshMenu_() { try { onOpen() } catch (e) { console.warn('メニューを作り直せませんでした', e) } }
 
 // ==== server/panel.gs ====
 // 初期設定と設定変更のサイドバー（Admin.html の mode: setup）
@@ -529,6 +535,7 @@ function initialize_(d) {
     // カレンダーは管理表ができてから作る。失敗しても管理表はそのまま使えるので、知らせるだけにする
     const notes = [];
     if (d.calendar === true && !prop_().getProperty('CALENDAR_ID')) try { calendarNew_(); notes.push(notice_ + '。練習予定を入れた後、運営パネルで書き出しと団員への案内をします') } catch (e) { notes.push('Google カレンダーは作れませんでした（' + e.message + '）。タブはできています。カレンダーは、後から運営パネルで作れます') }
+    refreshMenu_();
     return { state: settingsState_(), notes };
 }
 // 初期化で作るタブ（左からの順）
@@ -908,6 +915,7 @@ function calendarNew_() {
         const name = (get('TITLE') || 'PartiCuera') + ' 練習予定', cal = CalendarApp.createCalendar(name, { timeZone: 'Asia/Tokyo' });
         prop_().setProperties({ CALENDAR_ID: cal.getId() }, false);
         keepSettings_(book_());
+        refreshMenu_();
         notify_('Google カレンダー「' + name + '」を作りました。まだ非公開です', 10);
     });
 }

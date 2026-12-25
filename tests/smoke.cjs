@@ -23,7 +23,8 @@ const ctx={assert,console,tables,triggers,book:db,form,shown,props,calEvents,cal
 vm.runInNewContext(fs.readFileSync('src/Code.gs','utf8')+`
 // メニューは作業の流れの順。初期化前だけ初期化のサブメニューを出す
 const flat=m=>m.items.map(x=>x==='-'?'-':x.sub?{sub:x.sub,items:x.items.map(y=>y[0])}:x[0]);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['初期設定','-','フォームの新しい回答を取り込む','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion から練習予定を取り込む','Google カレンダーに上書きする','-','曲順検討（運営用）']);
+onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['初期設定']);
+{const real=PropertiesService.getScriptProperties;PropertiesService.getScriptProperties=()=>{throw Error('x')};onOpen();PropertiesService.getScriptProperties=real;assert.equal(flat(shown.menu)[0],'初期設定');assert(flat(shown.menu).includes('曲順検討（運営用）'));assert(flat(shown.menu).includes('Google カレンダーに上書きする'));}
 for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal(typeof this[x[1]],'function',x[1]);
 assert.throws(()=>rows_('練習'),/スプレッドシートの初期設定が済んでいません/);assert.throws(()=>merge_([]),/スプレッドシートの初期設定が済んでいません/);
 // 初期化できない表は、理由ごとに分けて止める
@@ -62,6 +63,8 @@ tables.練習.forEach((r,k)=>{if(k)r[11]=P[k]});}
 assert.equal(phase_('保留'),'開催未定');assert.equal(phase_('募集'),'詳細未定');assert.equal(phase_(' 確定 '),'詳細確定');assert.equal(phase_('中止'),'中止');assert.equal(phase_('詳細確定'),'詳細確定');
 assert.equal(Object.keys(tables.練習.rules).length,1);
 onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['運営パネル','-','フォームの新しい回答を取り込む','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion から練習予定を取り込む','Google カレンダーに上書きする','-','曲順検討（運営用）','-','設定の確認・変更']);
+for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal(typeof this[x[1]],'function',x[1]);
+{const id=props.CALENDAR_ID;delete props.CALENDAR_ID;onOpen();assert(!flat(shown.menu).includes('Google カレンダーに上書きする'));assert(flat(shown.menu).includes('Notion から練習予定を取り込む'));props.CALENDAR_ID=id;}
 sync_();sync_();
 assert.deepEqual(Object.keys(tables),[...TABS_,KEEP_]);assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.エントリー.length,3);assert.equal(tables.エントリー[2][7],'要確認（重複の疑い）');
 tables.エントリー[1][7]='登録する';approve_();approve_();assert.equal(tables.団員.length,7);
@@ -447,7 +450,7 @@ const c=JSON.parse(JSON.stringify(admin(shown.token,'columns',{form:input.form,t
 assert.throws(()=>admin(shown.token,'initialize',{}),/始め方/);`);
 // 別の呼び出しで管理表を作る。曲名は保存した値になる
 tables.設定の控え=[['項目','値'],['TITLE','前の団体'],['FORM_SHEET','前のフォーム']];
-run(`shown.calFail=true;const r=admin(shown.token,'initialize',{empty:true,calendar:true});shown.calFail=false;assert(r.notes[0].includes('上限です'));assert(!props.CALENDAR_ID);assert(r.state.ready);assert(!JSON.stringify(tables.設定の控え).includes('前の'));assert.equal(tables.設定の控え.find(x=>x[0]==='TITLE')[1],'架空交響楽団');assert.deepEqual(Array.from(tables.団員[0]).slice(4,7),['第一','曲2（未使用）','第三 </'+'script>']);
+run(`shown.calFail=true;const r=admin(shown.token,'initialize',{empty:true,calendar:true});shown.calFail=false;assert(r.notes[0].includes('上限です'));assert.equal(shown.menu.items[0][0],'運営パネル');assert(!shown.menu.items.some(x=>x[1]==='calendarSync_'));assert(!props.CALENDAR_ID);assert(r.state.ready);assert(!JSON.stringify(tables.設定の控え).includes('前の'));assert.equal(tables.設定の控え.find(x=>x[0]==='TITLE')[1],'架空交響楽団');assert.deepEqual(Array.from(tables.団員[0]).slice(4,7),['第一','曲2（未使用）','第三 </'+'script>']);
 assert.throws(()=>admin(shown.token,'initialize',{empty:true}),/初期化済み/);`);
 // 初期化後: 曲名は変わらず、ほかは変えられる。画面に埋め込む値でスクリプトが閉じない
 run(`settings_();assert.equal(shown.sidebar.content.split('</'+'script>').length,2);formTrigger_();
@@ -485,7 +488,7 @@ tables.エントリー[1][7]='登録する';r=plain(admin(T,'approve',{}));asser
 tables.エントリー[1][7]='登録しない';shown.answer='cancel';assert(admin(T,'approve',{}).notes[0].includes('キャンセル'));shown.answer='ok';tables.エントリー[1][7]='登録済（自動）';
 assert.throws(()=>admin(T,'notion',{}),/取り込みは無効/);assert.equal(b.form,false);props.FORM_SHEET=input.form;assert(admin(T,'autoOn',{}).state.auto);assert(!admin(T,'autoOff',{}).state.auto);assert(admin(T,'sync',{}).notes[0].includes('エントリーに追加しました'));assert.equal(admin(T,'settings',{}).state.mode,'setup');assert(Array.isArray(plain(admin(T,'planner',{}).state.events)));
 {const keep={...props},C='https://calendar.google.com/calendar/',cid='bmV3QGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20';props.CALENDAR_ID=' ';props.CALENDAR_LINK=C+'u/0?cid=x';let s=panelState_();assert.equal(s.calendar,false);assert.equal(s.calendarLink,true);assert.throws(()=>admin(T,'calendarNew',{}),/CALENDAR_LINK が登録/);delete props.CALENDAR_LINK;assert.equal(panelState_().calendarLink,false);assert.throws(()=>admin(T,'calendarShow',{}),/先に CALENDAR_ID/);
-props.TITLE='架空団';let q=admin(T,'calendarNew',{});assert.equal(shown.newCal.join(),'架空団 練習予定,Asia/Tokyo');assert.equal(props.CALENDAR_ID,'new@group.calendar.google.com');assert(q.state.calendar&&!q.state.calendarLink);assert.equal(q.state.calendarSettings,C+'r/settings/calendar/'+cid);assert(q.notes[0].includes('まだ非公開'));assert.throws(()=>admin(T,'calendarNew',{}),/登録済み/);
+props.TITLE='架空団';let q=admin(T,'calendarNew',{});assert.equal(shown.newCal.join(),'架空団 練習予定,Asia/Tokyo');assert(shown.menu.items.some(x=>x[1]==='calendarSync_'));assert.equal(props.CALENDAR_ID,'new@group.calendar.google.com');assert(q.state.calendar&&!q.state.calendarLink);assert.equal(q.state.calendarSettings,C+'r/settings/calendar/'+cid);assert(q.notes[0].includes('まだ非公開'));assert.throws(()=>admin(T,'calendarNew',{}),/登録済み/);
 q=admin(T,'calendarShow',{});assert.equal(props.CALENDAR_LINK,C+'u/0?cid='+cid);assert(q.state.calendarLink);for(const k of Object.keys(props))delete props[k];Object.assign(props,keep);keepSettings_(book_());}
 // D列を別の用途に使っていれば触らない
 tables.パート.forEach((x,i)=>x[3]=i?'':'メモ');admin(T,'roles',{});assert.equal(tables.パート[0][3],'メモ');assert.equal(parts_().find(p=>p.name==='チェロ').style,'○');

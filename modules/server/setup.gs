@@ -6,6 +6,7 @@ function initialize_(d) {
     // カレンダーは管理表ができてから作る。失敗しても管理表はそのまま使えるので、知らせるだけにする
     const notes = [];
     if (d.calendar === true && !prop_().getProperty('CALENDAR_ID')) try { calendarNew_(); notes.push(notice_ + '。練習予定を入れた後、運営パネルで書き出しと団員への案内をします') } catch (e) { notes.push('Google カレンダーは作れませんでした（' + e.message + '）。タブはできています。カレンダーは、後から運営パネルで作れます') }
+    refreshMenu_();
     return { state: settingsState_(), notes };
 }
 // 初期化で作るタブ（左からの順）
