@@ -1118,7 +1118,7 @@ function syncNotion_() {
     });
     const result = locked_(() => merge_(items));
     const empty = Object.entries(emptyRollup);
-    const msg = 'Notion から ' + items.length + ' 件を取り込みました' + (result ? '。新しい練習が ' + result + ' 件あります。対象（練習タブG列）は全セクションにしてあるので、分奏などは参加するセクションだけに直してから、段階を「詳細未定」にしてください' : '') + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
+    const msg = 'Notion から ' + items.length + ' 件を取り込みました' + (result ? '。新しい練習が ' + result + ' 件あります。対象（練習タブG列）には全セクションを入れてあります。分奏などは出ないセクションを消してから、段階を「詳細未定」にしてください' : '') + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
     notify_(msg, 15)
     return { result, emptyRollup };
 }
