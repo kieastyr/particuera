@@ -21,10 +21,19 @@ function panel() {
         (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
         act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
         (D.form || D.auto ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
-        '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')") : '') + calendarBox() + '</div>' +
+        '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + '</div>' +
+        '<h2>外部連携</h2>' + linkBox('Notion', D.notion ? '使用中' : '', notionBox()) + linkBox('Google カレンダー', D.calendar ? D.calendarLink ? '使用中' : '団員に未案内' : D.calendarLink ? 'ID が未登録' : '', calendarBox()) +
         '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
         act('タブを新しい版に合わせる', "run('upgrade','タブを確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
 }
+// 外部連携の1つ分。使っているものは開いておき、使っていないものは閉じて名前だけを見せる
+const linkBox = (name, state, body) => '<details class="box menu"' + (state ? ' open' : '') + '><summary><b>' + name + '</b><span class="' + (state ? 'tag' : 'muted') + '">' + (state || '使っていません') + '</span></summary>' + body + '</details>';
+function notionBox() {
+    return D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')", 'Notion には書き込みません。新しい練習は「開催未定」で入ります。') + act('Notion の設定を変える', 'openNotion()') :
+        act('Notion 連携を設定する', 'openNotion()', '練習予定を Notion のデータベースで管理しているときに使います。')
+}
+// 設定しに来た画面なので、印は付けた状態で始める。やめるときに外して保存する
+function openNotion() { call('settings', {}, '読み込んでいます…', r => { enter(r.state); part = 'notion'; F.notion.on = true; $('title').textContent = 'Notion 連携' }) }
 // カレンダー連携。作る → 書き出す → 公開範囲を決めて団員に案内する、の順に出す。書き出し先がなければ書き出しのボタンは出さない
 function calendarBox() {
     if (!D.calendar) return D.calendarLink ? '<p class="error">CALENDAR_ID が未登録のため、Google カレンダーに書き出せません</p><small>団員画面の「カレンダーに追加」も出していません。スクリプト プロパティ CALENDAR_ID に、CALENDAR_LINK と同じカレンダーのIDを登録して開き直してください。</small>' :

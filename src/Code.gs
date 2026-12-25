@@ -961,7 +961,7 @@ function calendarSync_() {
 
 // ==== server/notion.gs ====
 // 任意の取り込み（Notion は読むだけ）。Notion の合奏予定DB
-// 使う列は「設定の確認・変更」で選ぶ。一つも登録されていなければ NC_ の列名を使う。登録があれば、空の項目は「使わない」とみなす
+// 使う列は運営パネルの「外部連携」で選ぶ。一つも登録されていなければ NC_ の列名を使う。登録があれば、空の項目は「使わない」とみなす
 const NC_ = { title: 'Name', date: '日付', time: '時間', place: '会場名', url: 'アクセス', teacher: '指揮者', perc: '打楽器' };
 const NOTION_KEYS_ = { title: 'NOTION_COL_TITLE', date: 'NOTION_COL_DATE', time: 'NOTION_COL_TIME', place: 'NOTION_COL_PLACE', url: 'NOTION_COL_URL', teacher: 'NOTION_COL_TEACHER', perc: 'NOTION_COL_PERC' };
 const NOTION_TYPES_ = ['title', 'rich_text', 'select', 'status', 'multi_select', 'formula', 'rollup', 'date', 'checkbox', 'people', 'url', 'number', 'email', 'phone_number'];
@@ -1023,7 +1023,7 @@ function notion_(path, body, token = prop_().getProperty('NOTION_TOKEN')) {
     return JSON.parse(response.getContentText());
 }
 function field_(p) {
-    if (!p) throw Error('列がありません。「設定の確認・変更」の Notion 連携で、列を読み込んで選び直してください');
+    if (!p) throw Error('列がありません。運営パネルの「外部連携」にある Notion の設定で、列を読み込んで選び直してください');
     const x = p[p.type];
     switch (p.type) {
         case 'title': case 'rich_text': return x.map(i => i.plain_text).join('');
