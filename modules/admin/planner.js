@@ -11,8 +11,9 @@ function boot(d) {
 }
 // 1st・2nd で分けるパートの絞り込み。曲を選べばその曲、選ばなければ乗り番のある全曲で決める
 function side(m) { const on = song ? [song].filter(s => takes(m, s)) : D.songs.filter(s => takes(m, s)), set = [...new Set(on.map(s => sideOf(role(m, s))))]; return set.includes('1st') && set.includes('2nd') ? '両方' : set.length === 1 ? set[0] : '' }
-const inLayer = m => { const [g, k] = layer.split('/'); return !layer || m.section === g && (!k || m.split && side(m) === k) };
-const layers = () => [['', '全体'], ...groups.flatMap(g => [[g, g], ...(D.people.some(m => m.section === g && m.split && m.roles.some(sideOf)) ? [['1st', '1st'], ['2nd', '2nd'], ['両方', '曲により1st・2nd']].map(([k, t]) => [g + '/' + k, '　' + g + ' ' + t]) : [])])];
+// layer: セクション名。1st・2nd で絞るときは、名前に使われないタブ文字でつなぐ
+const inLayer = m => { const [g, k] = layer.split('\t'); return !layer || m.section === g && (!k || m.split && side(m) === k) };
+const layers = () => [['', '全体'], ...D.sections.flatMap(g => [[g, g], ...(D.people.some(m => m.section === g && m.split && m.roles.some(sideOf)) ? [['1st', '1st'], ['2nd', '2nd'], ['両方', '曲により1st・2nd']].map(([k, t]) => [g + '\t' + k, '　' + g + ' ' + t]) : [])])];
 const backLink = () => D.panel ? '<p>' + button('運営パネルに戻る', 'home()') + '</p>' : '';
 function planning(e, list) {
     const t = e.time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/);

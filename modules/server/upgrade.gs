@@ -6,6 +6,7 @@ function upgrade_() {
         for (const n of Object.keys(GONE_)) fit_(n, b.getSheetByName(n)?.getDataRange().getDisplayValues() || []);
         const before = members.getRange(1, ORDER_COL_, 1, 1).getDisplayValues()[0][0].trim(), ok = upgradeOrder_(members);
         if (ok && before !== ORDER_) done.push('団員タブの「' + ORDER_ + '」列');
+        if (upgradeSections_(b.getSheetByName('パート'))) done.push('パートタブの「セクション」列（自由に入力できます）');
         if (upgradeParts_()) done.push('パートタブの「' + STYLE_HEAD_ + '」列');
         if (upgradePhases_(events)) done.push('練習タブの「段階」列');
         stripe_(members);
@@ -29,6 +30,12 @@ function upgradeParts_() {
         if (i && (empty ? String(r[0]).trim() : STYLES_.some(y => y[1] === now[i]))) sh.getRange(i + 1, 3).setNumberFormat('@').setValue(styleLabel_(now[i], String(r[1]).trim()));
     });
     sh.getRange(1, 3).setValue(STYLE_HEAD_).setBackground('#BC241D').setFontColor('white');
+    return true;
+}
+// 以前の版でセクションに付けたプルダウンを外す
+function upgradeSections_(sh) {
+    if (!sh?.getRange(2, 2).getDataValidation()) return false;
+    sh.getRange(2, 2, sh.getMaxRows() - 1, 1).clearDataValidations();
     return true;
 }
 // 旧版のプルダウン（保留・募集・確定）が付いた練習タブを、新しい段階の一覧に切り替える

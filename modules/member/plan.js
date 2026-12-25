@@ -1,5 +1,5 @@
 function layers(plan) {
-    return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
+    return '<div class="layers">' + join(['', ...D.sections].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + esc(g) + '">' + esc(g || '全体') + '</button>')) + '</div>'
 }
 function calGuide(b) { const n = $('calnote'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', String(!n.hidden)) }
 function calendar() {

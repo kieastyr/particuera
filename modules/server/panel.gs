@@ -28,13 +28,18 @@ function panel_() {
     sidebar_(panelState_(), 'PartiCuera 運営パネル');
 }
 function operate_(f) { notice_ = ''; f(); return { state: panelState_(), notes: notice_ ? [notice_] : [] } }
+// これからの公開中の練習のうち、対象が空か、パートタブにないセクション名が入っているもの。そのままだと回答できない人が出る
+function strayTargets_() {
+    let known; try { known = ['弦', ...sections_(parts_())] } catch (e) { return [] }
+    return rows_('練習').filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10])) && date_(r[1]) >= today_()).map(r => ({ title: r[2] || r[1], empty: !targets_(r[6]).length, names: targets_(r[6]).filter(x => !known.includes(x)) })).filter(x => x.empty || x.names.length);
+}
 function panelState_() {
     const get = k => (prop_().getProperty(k) || '').trim(), count = v => entries.filter(r => String(r[7]).trim() === v).length;
     const entries = rows_(ENTRY_), members = present_();
     return {
         mode: 'panel', label: get('TITLE'), members: members.length, unset: members.filter(r => !roles_(r.slice(4, 7)).some(v => String(v).trim())).length,
         entries: { todo: count(ENTRY_STATE_.todo), check: count(ENTRY_STATE_.check), yes: count(ENTRY_STATE_.yes) },
-        fresh: rows_('練習').filter(r => r[12] === '新規・対象確認' && phase_(r[10]) === '開催未定').length, form: !!get('FORM_SHEET'), auto: formTriggers_().length > 0, notion: get('NOTION_ENABLED') === 'YES', calendar: !!get('CALENDAR_ID'), calendarLink: !!get('CALENDAR_LINK'),
+        stray: strayTargets_(), fresh: rows_('練習').filter(r => r[12] === '新規・対象確認' && phase_(r[10]) === '開催未定').length, form: !!get('FORM_SHEET'), auto: formTriggers_().length > 0, notion: get('NOTION_ENABLED') === 'YES', calendar: !!get('CALENDAR_ID'), calendarLink: !!get('CALENDAR_LINK'),
         calendarSettings: get('CALENDAR_ID') && 'https://calendar.google.com/calendar/r/settings/calendar/' + calendarCid_(get('CALENDAR_ID')),
         version: VERSION_, moved: moved_()
     };

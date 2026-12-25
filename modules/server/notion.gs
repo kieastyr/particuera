@@ -139,7 +139,7 @@ function merge_(items) {
     const ids = rows.map(r => r[11]).filter(Boolean);
     if (new Set(ids).size !== ids.length) throw Error('練習タブのNotion ID重複');
     // 新しい練習の対象は、パートタブにあるセクションすべて。分奏などは、取り込んだ後に運営が直す
-    const actions = [], fresh = [], all = [...new Set(parts_().map(p => p.section))].join(', ');
+    const actions = [], fresh = [], all = sections_(parts_()).join(', ');
     // 名称がない練習には「練習-01」のような番号を付ける。新しい練習に日付の早い順で続きの番号を振り、付けた名称は後から変えない
     let no = Math.max(0, ...rows.map(r => Number(/^練習-(\d+)$/.exec(r[2])?.[1] || 0)));
     const order = x => x.d + ' ' + (x.time || '');

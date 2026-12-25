@@ -39,9 +39,12 @@ const columns_ = () => [0, 1, 2].map(j => slots_.find(x => x.j === j)?.name || '
 // ==== shared/rules.js ====
 // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
 // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
-// 練習タブG列（対象）にセクションが入っているか。「弦」とだけ書けば、ヴァイオリンと中低弦の両方を指す
+// 練習タブG列（対象）を、セクション名の一覧に分ける
+const targets_ = group => String(group || '').split(/[,、，\n]/).map(x => x.trim()).filter(Boolean);
+// 対象にセクションが入っているか。名前が一部だけ同じ別のセクションと混ざらないよう、全体が同じときだけ当てはまる
+// 「弦」とだけ書けば、ヴァイオリンと中低弦の両方も指す
 function called_(group, section) {
-    return !!section && (group.includes(section) || ['ヴァイオリン', '中低弦'].includes(section) && group.replaceAll('中低弦', '').includes('弦'));
+    return !!section && targets_(group).some(x => x === section || x === '弦' && ['ヴァイオリン', '中低弦'].includes(section));
 }
 // 練習の対象か。セクションはパートタブで決まる
 function eligible_(m, e, x) {
@@ -117,7 +120,7 @@ function locked_(f) { const l = LockService.getScriptLock(); l.waitLock(15000); 
 // ==== server/parts.gs ====
 // パートマスタ。初期化時の値で、運営がパートタブで名前・並び・セクションを変えられる
 // 列: パート名、セクション、乗り番の入力
-const SECTIONS_ = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
+// セクションは団体ごとに自由に決める。画面の選択肢と練習の対象は、ここに書いた名前と並び順で作る
 // 乗り番の入力方式（パートタブC列）。1st・2nd のパートは、曲ごとの乗り番で出欠の表示を分ける。空欄ならセクションから決める
 // STYLES_ は [プルダウンの候補, 処理での呼び名]。候補名を変える前の値（呼び名と同じ）も読む
 const STYLE_HEAD_ = '乗り番の入力', STYLES_ = [['管打（自由入力）', '自由入力'], ['Vn（1st or 2nd）', '1st・2nd'], ['中低弦（○）', '○']];
@@ -133,12 +136,14 @@ function parts_() {
     if (!sh) throw Error('パートタブがありません。このスプレッドシートは旧版で作られています。新しいスプレッドシートで初期化し直してください');
     const list = partRows_(fit_('パート', sh.getDataRange().getDisplayValues()).slice(1).filter(r => String(r[0]).trim()));
     if (!list.length) throw Error('パートタブにパートを入力してください');
-    const bad = list.find(p => !SECTIONS_.includes(p.section));
-    if (bad) throw Error('パートタブ「' + bad.name + '」のセクションを ' + SECTIONS_.join('・') + ' から選んでください');
+    const bad = list.find(p => targets_(p.section)[0] !== p.section);
+    if (bad) throw Error('パートタブ「' + bad.name + '」のセクションを' + (bad.section ? '確認してください。「,」「、」と改行は、対象の区切りに使うので入れられません' : '入力してください'));
     const keys = list.map(p => partKey_(p.name)), dup = keys.findIndex((k, i) => keys.indexOf(k) !== i);
     if (dup >= 0) throw Error('パートタブに同じパートが2つあります（「' + list[keys.indexOf(keys[dup])].name + '」と「' + list[dup].name + '」）。番号や空白の違いは同じパートとみなします');
     return list;
 }
+// 重複のないセクション名（パートタブの順）。people を渡せば、その中にいるセクションだけにする
+const sections_ = (list, people) => [...new Set(list.map(p => p.section))].filter(s => !people || people.some(m => m.section === s));
 const partOf_ = (list, s) => list.find(p => partKey_(p.name) === partKey_(s));
 // 団員に所属セクションと、1st・2nd で分けるか（split）を付ける（判定はすべてパートタブによる）
 function withPart_(list, m) { const p = partOf_(list, m.p); return { ...m, section: p?.section || '', split: p?.style === '1st・2nd' } }
@@ -212,6 +217,7 @@ function upgrade_() {
         for (const n of Object.keys(GONE_)) fit_(n, b.getSheetByName(n)?.getDataRange().getDisplayValues() || []);
         const before = members.getRange(1, ORDER_COL_, 1, 1).getDisplayValues()[0][0].trim(), ok = upgradeOrder_(members);
         if (ok && before !== ORDER_) done.push('団員タブの「' + ORDER_ + '」列');
+        if (upgradeSections_(b.getSheetByName('パート'))) done.push('パートタブの「セクション」列（自由に入力できます）');
         if (upgradeParts_()) done.push('パートタブの「' + STYLE_HEAD_ + '」列');
         if (upgradePhases_(events)) done.push('練習タブの「段階」列');
         stripe_(members);
@@ -235,6 +241,12 @@ function upgradeParts_() {
         if (i && (empty ? String(r[0]).trim() : STYLES_.some(y => y[1] === now[i]))) sh.getRange(i + 1, 3).setNumberFormat('@').setValue(styleLabel_(now[i], String(r[1]).trim()));
     });
     sh.getRange(1, 3).setValue(STYLE_HEAD_).setBackground('#BC241D').setFontColor('white');
+    return true;
+}
+// 以前の版でセクションに付けたプルダウンを外す
+function upgradeSections_(sh) {
+    if (!sh?.getRange(2, 2).getDataValidation()) return false;
+    sh.getRange(2, 2, sh.getMaxRows() - 1, 1).clearDataValidations();
     return true;
 }
 // 旧版のプルダウン（保留・募集・確定）が付いた練習タブを、新しい段階の一覧に切り替える
@@ -298,13 +310,18 @@ function panel_() {
     sidebar_(panelState_(), 'PartiCuera 運営パネル');
 }
 function operate_(f) { notice_ = ''; f(); return { state: panelState_(), notes: notice_ ? [notice_] : [] } }
+// これからの公開中の練習のうち、対象が空か、パートタブにないセクション名が入っているもの。そのままだと回答できない人が出る
+function strayTargets_() {
+    let known; try { known = ['弦', ...sections_(parts_())] } catch (e) { return [] }
+    return rows_('練習').filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10])) && date_(r[1]) >= today_()).map(r => ({ title: r[2] || r[1], empty: !targets_(r[6]).length, names: targets_(r[6]).filter(x => !known.includes(x)) })).filter(x => x.empty || x.names.length);
+}
 function panelState_() {
     const get = k => (prop_().getProperty(k) || '').trim(), count = v => entries.filter(r => String(r[7]).trim() === v).length;
     const entries = rows_(ENTRY_), members = present_();
     return {
         mode: 'panel', label: get('TITLE'), members: members.length, unset: members.filter(r => !roles_(r.slice(4, 7)).some(v => String(v).trim())).length,
         entries: { todo: count(ENTRY_STATE_.todo), check: count(ENTRY_STATE_.check), yes: count(ENTRY_STATE_.yes) },
-        fresh: rows_('練習').filter(r => r[12] === '新規・対象確認' && phase_(r[10]) === '開催未定').length, form: !!get('FORM_SHEET'), auto: formTriggers_().length > 0, notion: get('NOTION_ENABLED') === 'YES', calendar: !!get('CALENDAR_ID'), calendarLink: !!get('CALENDAR_LINK'),
+        stray: strayTargets_(), fresh: rows_('練習').filter(r => r[12] === '新規・対象確認' && phase_(r[10]) === '開催未定').length, form: !!get('FORM_SHEET'), auto: formTriggers_().length > 0, notion: get('NOTION_ENABLED') === 'YES', calendar: !!get('CALENDAR_ID'), calendarLink: !!get('CALENDAR_LINK'),
         calendarSettings: get('CALENDAR_ID') && 'https://calendar.google.com/calendar/r/settings/calendar/' + calendarCid_(get('CALENDAR_ID')),
         version: VERSION_, moved: moved_()
     };
@@ -354,7 +371,7 @@ function plannerData_() {
     // 集計に使う列だけを渡す（氏名・かな・メモは含めない）
     const parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, p, roles: roles_([a, b, c]), start: day_(start), end: day_(end) }));
     const slots = rows_(SLOTS_), events = rows_('練習').map(([id, d, title, time, place, teacher, group, detail, url, limit, phase]) => ({ id, d, title, time, group, phase: phase_(phase), slots: slots.filter(r => r[0] === id).map(r => r.slice(1, 4)) })).filter(e => e.phase === '詳細未定').sort((a, b) => a.d.localeCompare(b.d));
-    return { today: today_(), people, events, answers: latest_((m, e) => events.some(t => t.id === e)), songs: songs_, composers: composers_, label: prop_().getProperty('TITLE') || '' };
+    return { today: today_(), people, sections: sections_(parts, people), events, answers: latest_((m, e) => events.some(t => t.id === e)), songs: songs_, composers: composers_, label: prop_().getProperty('TITLE') || '' };
 }
 function planner_() {
     sidebar_(plannerData_(), '曲順検討');
@@ -631,7 +648,6 @@ function setup_(empty) {
 const DROPDOWNS_ = [
     ['練習', 11, PHASES_, '開催未定・中止: 団員に表示しない／詳細未定: 表示して出欠を集める／詳細確定: 時間割と曲ごとの出欠も表示'],
     [ENTRY_, 8, Object.values(ENTRY_STATE_), '登録・復帰する人と、氏名・かな・パートを直した人は「登録する」、登録しない人と退団・休団する人は「登録しない」にして、運営パネルの「エントリーを団員に反映」を実行。「登録済（自動）」はスクリプトが入れる値で、選ばない'],
-    ['パート', 2, SECTIONS_, '団員画面の絞り込みと、練習タブG列（対象）の判定に使うセクション'],
     ['パート', 3, STYLES_.map(x => x[0]), '運営パネルでの乗り番の入力方法。「Vn（1st or 2nd）」のパートは、全体の出欠も曲ごとの1st・2ndで分かれる']
 ];
 // 処理が済んだ行（登録済（自動）・登録しない）を灰色にし、未処理の行を目立たせる
@@ -839,7 +855,7 @@ function state_(key) {
     });
     // 団員が共有カレンダーを追加するためのリンク。Googleカレンダーの共有リンク以外は渡さない。書き出し先がなければ中身が空のままなので、出さない
     const link = (prop_().getProperty('CALENDAR_LINK') || '').trim(), calendar = (prop_().getProperty('CALENDAR_ID') || '').trim() && /^https:\/\/calendar\.google\.com\/[^\s"'<>]*$/.test(link) ? link : '';
-    return { today, my, people, parts: parts.map(p => p.name), events, answers, songs: songs_, composers: composers_, calendar, label: prop_().getProperty('TITLE') || '練習出欠' };
+    return { today, my, people, parts: parts.map(p => p.name), sections: sections_(parts, people), events, answers, songs: songs_, composers: composers_, calendar, label: prop_().getProperty('TITLE') || '練習出欠' };
 }
 function loadData(key) { return state_(key) }
 function allowed_(m, e, i, v) {
@@ -1114,7 +1130,7 @@ function merge_(items) {
     const ids = rows.map(r => r[11]).filter(Boolean);
     if (new Set(ids).size !== ids.length) throw Error('練習タブのNotion ID重複');
     // 新しい練習の対象は、パートタブにあるセクションすべて。分奏などは、取り込んだ後に運営が直す
-    const actions = [], fresh = [], all = [...new Set(parts_().map(p => p.section))].join(', ');
+    const actions = [], fresh = [], all = sections_(parts_()).join(', ');
     // 名称がない練習には「練習-01」のような番号を付ける。新しい練習に日付の早い順で続きの番号を振り、付けた名称は後から変えない
     let no = Math.max(0, ...rows.map(r => Number(/^練習-(\d+)$/.exec(r[2])?.[1] || 0)));
     const order = x => x.d + ' ' + (x.time || '');

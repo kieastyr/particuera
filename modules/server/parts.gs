@@ -1,6 +1,6 @@
 // パートマスタ。初期化時の値で、運営がパートタブで名前・並び・セクションを変えられる
 // 列: パート名、セクション、乗り番の入力
-const SECTIONS_ = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
+// セクションは団体ごとに自由に決める。画面の選択肢と練習の対象は、ここに書いた名前と並び順で作る
 // 乗り番の入力方式（パートタブC列）。1st・2nd のパートは、曲ごとの乗り番で出欠の表示を分ける。空欄ならセクションから決める
 // STYLES_ は [プルダウンの候補, 処理での呼び名]。候補名を変える前の値（呼び名と同じ）も読む
 const STYLE_HEAD_ = '乗り番の入力', STYLES_ = [['管打（自由入力）', '自由入力'], ['Vn（1st or 2nd）', '1st・2nd'], ['中低弦（○）', '○']];
@@ -16,12 +16,14 @@ function parts_() {
     if (!sh) throw Error('パートタブがありません。このスプレッドシートは旧版で作られています。新しいスプレッドシートで初期化し直してください');
     const list = partRows_(fit_('パート', sh.getDataRange().getDisplayValues()).slice(1).filter(r => String(r[0]).trim()));
     if (!list.length) throw Error('パートタブにパートを入力してください');
-    const bad = list.find(p => !SECTIONS_.includes(p.section));
-    if (bad) throw Error('パートタブ「' + bad.name + '」のセクションを ' + SECTIONS_.join('・') + ' から選んでください');
+    const bad = list.find(p => targets_(p.section)[0] !== p.section);
+    if (bad) throw Error('パートタブ「' + bad.name + '」のセクションを' + (bad.section ? '確認してください。「,」「、」と改行は、対象の区切りに使うので入れられません' : '入力してください'));
     const keys = list.map(p => partKey_(p.name)), dup = keys.findIndex((k, i) => keys.indexOf(k) !== i);
     if (dup >= 0) throw Error('パートタブに同じパートが2つあります（「' + list[keys.indexOf(keys[dup])].name + '」と「' + list[dup].name + '」）。番号や空白の違いは同じパートとみなします');
     return list;
 }
+// 重複のないセクション名（パートタブの順）。people を渡せば、その中にいるセクションだけにする
+const sections_ = (list, people) => [...new Set(list.map(p => p.section))].filter(s => !people || people.some(m => m.section === s));
 const partOf_ = (list, s) => list.find(p => partKey_(p.name) === partKey_(s));
 // 団員に所属セクションと、1st・2nd で分けるか（split）を付ける（判定はすべてパートタブによる）
 function withPart_(list, m) { const p = partOf_(list, m.p); return { ...m, section: p?.section || '', split: p?.style === '1st・2nd' } }

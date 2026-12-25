@@ -700,9 +700,12 @@
         // ==== shared/rules.js ====
         // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
         // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
-        // 練習タブG列（対象）にセクションが入っているか。「弦」とだけ書けば、ヴァイオリンと中低弦の両方を指す
+        // 練習タブG列（対象）を、セクション名の一覧に分ける
+        const targets_ = group => String(group || '').split(/[,、，\n]/).map(x => x.trim()).filter(Boolean);
+        // 対象にセクションが入っているか。名前が一部だけ同じ別のセクションと混ざらないよう、全体が同じときだけ当てはまる
+        // 「弦」とだけ書けば、ヴァイオリンと中低弦の両方も指す
         function called_(group, section) {
-            return !!section && (group.includes(section) || ['ヴァイオリン', '中低弦'].includes(section) && group.replaceAll('中低弦', '').includes('弦'));
+            return !!section && targets_(group).some(x => x === section || x === '弦' && ['ヴァイオリン', '中低弦'].includes(section));
         }
         // 練習の対象か。セクションはパートタブで決まる
         function eligible_(m, e, x) {
@@ -735,7 +738,6 @@
         // ==== shared/screen.js ====
         // 団員画面と運営画面の共通部品
         const $ = s => document.getElementById(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), join = a => a.join('');
-        const groups = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
         // 保存値「途中参加」は旧データとの互換のため変えず、表示だけを言い換える
         const label = s => s === '途中参加' ? '遅刻かつ早退' : s;
         const day = e => e.d.slice(5).replace('-', '/') + '(' + '日月火水木金土'[new Date(e.d + 'T12:00:00').getDay()] + ')';
@@ -779,7 +781,7 @@
             composers.splice(0, composers.length, ...(d.composers || []));
             $('brand').textContent = d.label || 'DEMO';
             // 練習予定は自分のセクションから見せる。保存後の再表示では、選び直したセクションを保つ
-            const first = !D; D = d; me = D.people.find(m => m.id === D.my); if (first) planLayer = groups.includes(me.section) ? me.section : '';
+            const first = !D; D = d; me = D.people.find(m => m.id === D.my); if (first) planLayer = D.sections.includes(me.section) ? me.section : '';
             $('who').textContent = nameP(me.p) + '　' + me.n + (typeof google === 'undefined' ? '　｜ 体験版・架空データ' : ''); $('who').innerHTML += ' <button class="logout" onclick="logout()">ログアウト</button>'; render()
         }
         // 全体の出欠は、他のタブから開くたびに直近（今日以降で最も近い）の練習から見せる
@@ -833,7 +835,7 @@
 
         // ==== member/plan.js ====
         function layers(plan) {
-            return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
+            return '<div class="layers">' + join(['', ...D.sections].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + esc(g) + '">' + esc(g || '全体') + '</button>')) + '</div>'
         }
         function calGuide(b) { const n = $('calnote'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', String(!n.hidden)) }
         function calendar() {
@@ -1022,7 +1024,7 @@
         }
         function pick(group) {
             const last = recall(), known = names.some(m => m.id === last && (!group || m.section === group));
-            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '"' + (m.id === last ? ' selected' : '') + '>' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label>' + (known ? '<p class="muted">前回の氏名を選んであります。違う場合は選び直してください。</p>' : '') + '<button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
+            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options([...new Set(names.map(m => m.section).filter(Boolean))], group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '"' + (m.id === last ? ' selected' : '') + '>' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label>' + (known ? '<p class="muted">前回の氏名を選んであります。違う場合は選び直してください。</p>' : '') + '<button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
         }
         function start() {
             if (busy) return;
@@ -1036,7 +1038,7 @@
         // 体験版の架空データ。練習日だけは開いた日に合わせて動かし、それ以外は乱数を使わず毎回同じ内容にする
         function demo(today = localDate()) {
             // 体験版のパートマスタ（GASではパートタブから作る）
-            const master = [['フルート', '木管'], ['オーボエ', '木管'], ['クラリネット', '木管'], ['ファゴット', '木管'], ['ホルン', '金管'], ['トランペット', '金管'], ['トロンボーン', '金管'], ['チューバ', '金管'], ['打楽器', '打楽器', true], ['鍵盤', '打楽器'], ['ヴァイオリン', 'ヴァイオリン'], ['ヴィオラ', '中低弦'], ['チェロ', '中低弦'], ['コントラバス', '中低弦']];
+            const master = [['フルート', '木管'], ['オーボエ', '木管'], ['クラリネット', '木管'], ['ファゴット', '木管'], ['ホルン', '金管'], ['トランペット', '金管'], ['トロンボーン', '金管'], ['チューバ', '金管'], ['打楽器', '打楽器'], ['鍵盤', '打楽器'], ['ヴァイオリン', 'ヴァイオリン'], ['ヴィオラ', '中低弦'], ['チェロ', '中低弦'], ['コントラバス', '中低弦']];
             // 氏名、パート、乗り番（序曲・組曲・交響曲）
             const people = [
                 ['青山 澪', 'コントラバス', '○', '降り番', '○'], ['西野 悠', 'コントラバス', '○', '○', '○'], ['波多野 凪', 'フルート', '1st', '', 'Picc'], ['星野 葵', 'フルート', '2nd', '1st', ''],
@@ -1076,7 +1078,7 @@
             Object.assign(answers, { 'p0/h0': { ...blank(), s: '出席' }, 'p0/h1': { ...blank(), s: '欠席' }, 'p0/e0': { ...blank(), s: '遅刻', a: '14:30' } });
             // 合奏 C の組曲: フルートの星野さんが欠席し、降り番の波多野さんが代奏する
             answers['p3/e4'] = { ...blank(), s: '欠席' }; answers['p2/e4'] = { ...blank(), s: '出席', c: { '組曲': '代奏' } };
-            return { people, parts: master.map(x => x[0]), events, answers, composers: ['シュルト', 'ラムース', 'ベーヴェン'], today, my: 'p0' }
+            return { people, parts: master.map(x => x[0]), sections: [...new Set(master.map(x => x[1]))], events, answers, composers: ['シュルト', 'ラムース', 'ベーヴェン'], today, my: 'p0' }
         }
 
         // ==== member/start.js ====

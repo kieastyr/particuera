@@ -1,8 +1,11 @@
 // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
 // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
-// 練習タブG列（対象）にセクションが入っているか。「弦」とだけ書けば、ヴァイオリンと中低弦の両方を指す
+// 練習タブG列（対象）を、セクション名の一覧に分ける
+const targets_ = group => String(group || '').split(/[,、，\n]/).map(x => x.trim()).filter(Boolean);
+// 対象にセクションが入っているか。名前が一部だけ同じ別のセクションと混ざらないよう、全体が同じときだけ当てはまる
+// 「弦」とだけ書けば、ヴァイオリンと中低弦の両方も指す
 function called_(group, section) {
-    return !!section && (group.includes(section) || ['ヴァイオリン', '中低弦'].includes(section) && group.replaceAll('中低弦', '').includes('弦'));
+    return !!section && targets_(group).some(x => x === section || x === '弦' && ['ヴァイオリン', '中低弦'].includes(section));
 }
 // 練習の対象か。セクションはパートタブで決まる
 function eligible_(m, e, x) {

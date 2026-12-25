@@ -12,7 +12,7 @@ const tables={},db={toast:m=>shown.toast=m,id:1,getId:()=>db.id,sheets:[{getName
 // 同じ実行中に開き直した表は、開いた時点のタブしか見えない（初期化中だけ再現）
 let opened=null;function stale(){if(!book.setup)return db;const names=opened??=Object.keys(tables);return {...db,getSheetByName:n=>names.includes(n)?sheet(tables[n]):null}}
 const book=db;
-function sheet(a){return {deleteRow(i){assert(i>1&&i<=a.length);a.splice(i-1,1)},hideSheet(){a.hidden=true},getBandings:()=>a.bands||[],getConditionalFormatRules:()=>a.formats||[],setConditionalFormatRules(x){a.formats=x},getDataRange(){return this},getDisplayValues:()=>a,getRichTextValues:()=>a.map(r=>r.map(()=>null)),getFormulas:()=>a.map(r=>r.map(()=>'')),setFrozenRows(){},getNotes:()=>a.map(r=>r.map(()=>'')),getLastRow:()=>a.length,getMaxRows:()=>5000,insertRowsAfter(i,n){a.splice(i,0,...Array.from({length:n},()=>a[0].map(()=>'')))},insertRowsBefore(i,n){this.insertRowsAfter(i-1,n)},getLastColumn:()=>a[0].length,getMaxColumns:()=>Math.max(...a.map(r=>r.length)),insertColumnAfter(c){a.inserted=c+1},deleteColumn(c){assert.equal(c,a.inserted);a.forEach(r=>r.splice(c-1,1))},getRange(i,j,h,w){return {sort(spec){const part=a.slice(i-1,i-1+h).sort((x,y)=>{for(const {column:c,ascending:up} of spec){const k=String(x[c-1]??'').localeCompare(String(y[c-1]??''));if(k)return up?k:-k}return 0});a.splice(i-1,h,...part);return this},getDisplayValues:()=>a.slice(i-1,i-1+h).map(r=>r.slice(j-1,j-1+w)),setValues(v){v.forEach((r,k)=>r.forEach((x,h)=>{const rule=a.rules?.[j+h];if(rule&&rule.allowInvalid===false&&i+k>=rule.from&&x!==''&&!rule.list.includes(x))throw Error(rule.help)}));v.forEach((r,k)=>{a[i+k-1]??=[];r.forEach((x,h)=>a[i+k-1][j+h-1]=x)});return this},setValue(x){return this.setValues([[x]])},setBackground(){return this},applyRowBanding(t,head,foot){if(a.bands?.length)throw Error('既に交互の背景色があります');const b={t,head,foot,from:i,rows:h,cols:w,setFirstRowColor(c){b.first=c;return b},setSecondRowColor(c){b.second=c;return b}};a.bands=[b];return b},setFontColor(){},setNumberFormat(){return this},getDataValidation(){const r=a.rules?.[j];return r?{getCriteriaValues:()=>[r.list,r.dropdown]}:null},setDataValidation(v){(a.rules??={})[j]={...v,from:i,rows:h};return this}}}}}
+function sheet(a){return {deleteRow(i){assert(i>1&&i<=a.length);a.splice(i-1,1)},hideSheet(){a.hidden=true},getBandings:()=>a.bands||[],getConditionalFormatRules:()=>a.formats||[],setConditionalFormatRules(x){a.formats=x},getDataRange(){return this},getDisplayValues:()=>a,getRichTextValues:()=>a.map(r=>r.map(()=>null)),getFormulas:()=>a.map(r=>r.map(()=>'')),setFrozenRows(){},getNotes:()=>a.map(r=>r.map(()=>'')),getLastRow:()=>a.length,getMaxRows:()=>5000,insertRowsAfter(i,n){a.splice(i,0,...Array.from({length:n},()=>a[0].map(()=>'')))},insertRowsBefore(i,n){this.insertRowsAfter(i-1,n)},getLastColumn:()=>a[0].length,getMaxColumns:()=>Math.max(...a.map(r=>r.length)),insertColumnAfter(c){a.inserted=c+1},deleteColumn(c){assert.equal(c,a.inserted);a.forEach(r=>r.splice(c-1,1))},getRange(i,j,h,w){return {sort(spec){const part=a.slice(i-1,i-1+h).sort((x,y)=>{for(const {column:c,ascending:up} of spec){const k=String(x[c-1]??'').localeCompare(String(y[c-1]??''));if(k)return up?k:-k}return 0});a.splice(i-1,h,...part);return this},getDisplayValues:()=>a.slice(i-1,i-1+h).map(r=>r.slice(j-1,j-1+w)),setValues(v){v.forEach((r,k)=>r.forEach((x,h)=>{const rule=a.rules?.[j+h];if(rule&&rule.allowInvalid===false&&i+k>=rule.from&&x!==''&&!rule.list.includes(x))throw Error(rule.help)}));v.forEach((r,k)=>{a[i+k-1]??=[];r.forEach((x,h)=>a[i+k-1][j+h-1]=x)});return this},setValue(x){return this.setValues([[x]])},setBackground(){return this},applyRowBanding(t,head,foot){if(a.bands?.length)throw Error('既に交互の背景色があります');const b={t,head,foot,from:i,rows:h,cols:w,setFirstRowColor(c){b.first=c;return b},setSecondRowColor(c){b.second=c;return b}};a.bands=[b];return b},setFontColor(){},setNumberFormat(){return this},getDataValidation(){const r=a.rules?.[j];return r?{getCriteriaValues:()=>[r.list,r.dropdown]}:null},clearDataValidations(){delete a.rules?.[j];return this},setDataValidation(v){(a.rules??={})[j]={...v,from:i,rows:h};return this}}}}}
 const form=[['氏名（漢字）','氏名（ふりがな）','希望パート','タイムスタンプ','希望'],['追加','ついか','ホルン','1'],['追 加','ついか','ホルン','2']];
 let dbID,trigSeq=0;const triggers=[];const shown={},calEvents=[];
 const props={GROUP_PASSWORD:'test',SOURCE_SHEET:'https://docs.google.com/spreadsheets/d/abcdefghijklmnop/edit',FORM_SHEET:'abcdefghijklmnop',SONG_1:'序曲',SONG_2:'組曲',SONG_3:'交響曲',COMPOSER_2:' ウェッツェル ',CALENDAR_ID:'demo@group.calendar.google.com',CALENDAR_LINK:'https://calendar.google.com/calendar/u/0?cid=ZGVtbw'};
@@ -78,7 +78,7 @@ tables.エントリー.splice(n);}
 tables.団員.find(r=>r[1]==='追加')[8]='2026-12-22';form.push(['追加','ついか','ホルン','3']);sync_();assert.equal(tables.エントリー.at(-1)[7],'要確認（重複の疑い）');assert.equal(tables.団員.length,7);
 // パートマスタ: 標準14パート。引き継ぎでは前の管理表のものをそのまま写す
 assert.equal(tables.パート.length,15);assert.deepEqual(Array.from(tables.パート[0]),['パート名','セクション','乗り番の入力']);
-assert.deepEqual(Array.from(tables.パート.rules[2].list),['木管','金管','打楽器','ヴァイオリン','中低弦']);
+assert(!tables.パート.rules[2]);assert(tables.パート.rules[3]);
 assert.deepEqual(tables.団員.slice(1).map(r=>r[3]),['フルート','ホルン','ホルン','打楽器','ヴァイオリン','チェロ']);assert.equal(tables.団員[3][1],'追加');
 // フォームの「13. 打楽器」「１．ヴァイオリン」は番号を無視して照合し、パートタブの名前で登録する
 assert.equal(tables.パート[11][0],'ヴァイオリン');tables.パート[11][0]='1. ヴァイオリン';
@@ -176,7 +176,13 @@ assert(!eligible_({section:'打楽器'},noPerc));assert(eligible_({section:'打�
 for(const [g,v,l] of [['弦',true,true],['中低弦',false,true],['ヴァイオリン',true,false],['木管, 中低弦',false,true],['中低弦, 弦',true,true],['',false,false]]){assert.equal(called_(g,'ヴァイオリン'),v,g);assert.equal(called_(g,'中低弦'),l,g)}
 // パートマスタの誤りは、直す場所を示して止める
 tables.パート.push(['ヴァイオリン','ヴァイオリン','']);assert.throws(()=>loadData(key),/同じパートが2つあります（「1. ヴァイオリン」と「ヴァイオリン」）/);tables.パート.pop();
-tables.パート[1][1]='弦楽器';assert.throws(()=>loadData(key),/パートタブ「フルート」のセクションを/);tables.パート[1][1]='木管';
+for(const v of ['','木管, 金管','木管、','a,b']){tables.パート[1][1]=v;assert.throws(()=>loadData(key),/パートタブ「フルート」のセクションを/,v)}tables.パート[1][1]='木管';
+// セクションは自由に決められる。画面の選択肢はパートタブの順で、団員がいるものだけ。対象は名前全体で照合する
+{const P=tables.パート,was=P.map(x=>[...x]),T=tables.練習[1],g=T[6],at=T[1],row=n=>P.find(x=>x[0]===n),stray=()=>JSON.parse(JSON.stringify(strayTargets_()));row('打楽器')[1]='打楽器';row('鍵盤')[1]='打楽器・鍵盤';row('フルート')[1]='フルート属';
+const x=loadData(key);assert.equal(x.sections[0],'フルート属');assert(!x.sections.includes('打楽器・鍵盤'));assert.deepEqual([...x.sections],[...plannerData_().sections]);assert.equal(sections_(parts_()).includes('打楽器・鍵盤'),true);
+assert(!called_('打楽器・鍵盤','打楽器'));assert(!called_('打楽器','打楽器・鍵盤'));assert(called_('木管、打楽器・鍵盤\\n金管','打楽器・鍵盤'));assert(called_('木管，金管','金管'));
+T[1]='2999-01-01';T[10]='詳細未定';T[6]='フルート属, 弦';assert.deepEqual(stray(),[]);T[6]='木官, 金管';assert.deepEqual(stray(),[{title:T[2],empty:false,names:['木官']}]);T[6]='';assert.equal(stray()[0].empty,true);T[10]='開催未定';assert.deepEqual(stray(),[]);T[10]='詳細未定';T[1]='2001-01-01';assert.deepEqual(stray(),[]);
+T[6]=g;T[1]=at;P.splice(0,Infinity,...was)}
 const ma=tables.団員.find(r=>r[0]==='m-a');ma[3]='ハープ';assert.throws(()=>loadData(key),/パート「ハープ」（団員ID m-a）がパートタブにありません/);ma[3]='打楽器';
 const P=tables.パート;delete tables.パート;assert.throws(()=>loadData(key),/パートタブがありません/);tables.パート=P;assert(loadData(key));
 assert.deepEqual(Array.from(d.songs),['序曲','組曲','交響曲']);
@@ -203,7 +209,7 @@ H.push([d.my,'no-such-event','出席','','','','{壊れた','','x','']);assert(l
 const item={id:'notion1',title:'合奏-1',d:'2027-04-10',time:'昼',place:'a',teacher:'b',url:''};
 merge_([item]);assert.equal(tables.練習.length,3);tables.練習.at(-1)[10]='詳細未定';merge_([{...item,place:'c'}]);assert.equal(tables.練習.at(-1)[4],'c');assert.equal(tables.練習.at(-1)[10],'詳細未定');merge_([{...item,time:'13:00-15:00'}]);assert.equal(tables.練習.at(-1)[10],'開催未定');assert.equal(tables.練習.length,3);
 tables.練習[1][10]='詳細未定';const name=tables.団員[1][1];tables.団員[1][1]='</script><b>x';
-const pd=plannerData_();assert.equal(pd.events.length,1);assert.equal(pd.answers[d.my+'/'+id].s,'出席');assert(!('c' in pd.answers[d.my+'/'+id]));assert(!JSON.stringify(pd).includes('private'));assert(!JSON.stringify(pd).includes('<b>x'));assert(pd.people.every(m=>SECTIONS_.includes(m.section)));
+const pd=plannerData_();assert.equal(pd.events.length,1);assert.equal(pd.answers[d.my+'/'+id].s,'出席');assert(!('c' in pd.answers[d.my+'/'+id]));assert(!JSON.stringify(pd).includes('private'));assert(!JSON.stringify(pd).includes('<b>x'));assert(pd.people.every(m=>pd.sections.includes(m.section)));
 planner_();assert.equal(shown.sidebar.file,'Admin');assert(shown.sidebar.content.startsWith('<script>boot('));assert.equal(shown.sidebar.content.split('</script>').length,2);
 tables.団員[1][1]=name;tables.練習[1][10]='詳細確定';assert.equal(plannerData_().events.length,0);tables.練習[1][10]='募集';assert.equal(plannerData_().events.length,1);tables.練習[1][10]='確定';assert(loadData(key).events[0].slots.length);assert.equal(loadData(key).events[0].phase,'詳細確定');tables.練習[1][10]='詳細確定';
 // Notionのプロパティ型（ロールアップ等）を文字に変換する。架空の値のみ
@@ -307,7 +313,7 @@ for(const t of ['2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24'
 assert.equal(x.today,t);assert(ds.every(d=>/^\\d{4}-\\d\\d-\\d\\d$/.test(d)&&d!==t),t);assert.equal(ds.filter(d=>d<t).length,3,t);assert.equal(ds.length,9);assert.deepEqual(ds,ds.slice().sort());
 const e1=x.events.find(e=>e.id==='e1');assert.equal(new Date(e1.d+'T12:00:00').getDay(),0);assert(e1.limit>t,t);assert(x.events.find(e=>e.id==='e3').limit<t,t);assert.equal(JSON.stringify(x.answers),JSON.stringify(demo('2026-12-23').answers));}
 assert.equal(demo().today,localDate());
-{const a=demo(),v=Object.entries(a.answers);assert.equal(a.people.length,30);assert.equal(new Set(a.people.map(m=>m.n)).size,30);assert(a.people.every(m=>groups.includes(m.section)));
+{const a=demo(),v=Object.entries(a.answers);assert.equal(a.people.length,30);assert.equal(new Set(a.people.map(m=>m.n)).size,30);assert(a.people.every(m=>a.sections.includes(m.section)));
 for(const s of states)assert(v.some(([,x])=>x.s===s),s);assert(v.some(([,x])=>x.late));assert(v.some(([,x])=>x.c['組曲']==='代奏'));
 for(const [k,x] of v){const [m,id]=k.split('/'),e=a.events.find(t=>t.id===id),[t0,t1]=(e.time||'13:00〜17:00').split('〜');assert(eligible_(a.people.find(p=>p.id===m),e),k);assert.equal(!!x.a,['遅刻','途中参加'].includes(x.s),k);assert.equal(!!x.b,['早退','途中参加'].includes(x.s),k);if(x.a)assert(x.a>t0&&x.a<(x.b||t1),k);if(x.b)assert(x.b>t0&&x.b<t1,k)}
 const sum=id=>JSON.stringify(states.map(s=>v.filter(([k,x])=>k.endsWith('/'+id)&&x.s===s).length));assert.equal(new Set(a.events.map(e=>sum(e.id))).size,a.events.length);}
@@ -532,7 +538,7 @@ const s=()=>parts_().map(p=>p.style).join(),k=s();assert.equal(parts_().find(p=>
 assert.deepEqual(['チェロ','フルート','ヴァイオリン','ホルン','ヴィオラ'].map(n=>at(n)[2]),['管打（自由入力）','中低弦（○）','Vn（1st or 2nd）','別','']);assert.equal(s(),k);assert.equal(P.rules[3].list[0],'管打（自由入力）');const j=JSON.stringify(P);admin(T,'roles',{});assert.equal(JSON.stringify(P),j);}
 // タブを新しい版に合わせる: まとめて切り替え、変えたものを知らせる。2回目は何も変えない。値が空欄でもプルダウンは新しくなる
 {const M=tables.団員,E=tables.練習,P=tables.パート,note=()=>admin(T,'upgrade',{}).notes[0],plus=E.length;M[0][9]='パトリ';M[1][9]='○';P.forEach((x,i)=>{if(i)x[2]=''});P.rules[3].list=['1st・2nd','○','自由入力'];
-E.push(['old','2027-02-01','x','','','','弦','','','','募集','','']);E.rules[11].list=['保留','募集','確定','中止'];const n=note();for(const x of ['順序強制','乗り番の入力','段階'])assert(n.includes(x),n);
+E.push(['old','2027-02-01','x','','','','弦','','','','募集','','']);E.rules[11].list=['保留','募集','確定','中止'];P.rules[2]={list:['木管','金管']};const n=note();for(const x of ['順序強制','乗り番の入力','段階','「セクション」列'])assert(n.includes(x),n);
 assert.equal(M[0][9],'順序強制');assert.equal(M[1][9],'1');assert.equal(P.rules[3].list[0],'管打（自由入力）');assert.equal(P[1][2],'');assert.equal(E.at(-1)[10],'詳細未定');const j=JSON.stringify(tables);assert.equal(note(),'タブは最新の状態です');assert.equal(JSON.stringify(tables),j);
 M[0][9]='予備1';M[1][9]='メモ';assert(note().startsWith('団員タブJ列に入力がある'));M[0][9]='順序強制';M[1][9]='';E.length=plus;}
 // 設定の控え: 保存のたびに更新し、パネルを開くと直接変えた値にも追いつく。同じ名前の別のタブには触らない
@@ -629,7 +635,7 @@ boot({...live,block:'使えません'});assert(out().includes('使えません')
 {const els={},ls=[],timers=[],calls=[];let ok,ng;const chain={withSuccessHandler(f){ok=f;return chain},withFailureHandler(f){ng=f;return chain},admin:(...a)=>calls.push(a)};
 vm.runInNewContext(adminHtml.split('<script>')[1].split('</script>')[0]+`
 ls.forEach(f=>f());const out=()=>$('app').innerHTML,flush=()=>{while(timers.length)timers.shift()()};
-assert(!out().includes('対象の確認待ち'));boot({...demoPanel(),fresh:2});assert(out().includes('対象の確認待ち 2 件'));// フォーム: 取り込みと設定は外部連携から。自動取り込みと利用をやめる操作は、フォームの設定画面で行う
+assert(!out().includes('対象の確認待ち'));assert(!out().includes('対象を確認してください'));boot({...demoPanel(),stray:[{title:'<b>',empty:false,names:['木官']},{title:'合奏',empty:true,names:[]}]});assert(out().includes('「&#60;b&#62;」（木官）、「合奏」（空欄）'));boot({...demoPanel(),fresh:2});assert(out().includes('対象の確認待ち 2 件'));// フォーム: 取り込みと設定は外部連携から。自動取り込みと利用をやめる操作は、フォームの設定画面で行う
 {const n0=calls.length,box=()=>out().split('<details').find(x=>x.includes('Google フォーム → エントリー')),form={form:'u',tab:'t',cols:{name:'氏名',part:'楽器',kana:'',wish:''}};
 boot({...demoPanel(),form:false,auto:false});assert(box().includes('使っていません'));assert(!out().includes("run('sync'"));assert(out().includes("run('approve'"));
 boot({...demoPanel(),form:true,auto:true,demo:false,token:'T'});assert(/^[^>]* open/.test(box()));assert(box().includes("run('sync'"));assert(!out().includes('自動取り込みを解除する'));
@@ -664,7 +670,7 @@ boot({...demoPanel(),demo:false,token:'T'});run('sync','…');ok({state:{...demo
 boot({...demoList(),demo:false,people:[{id:'"><i>',n:'<b>名',p:'フルート',roles:['"x','',''],wish:'<i>'}]});assert(!/<b>名|<i>/.test(out()));
 // 曲順検討の 1st・2nd の絞り込み
 const V=(id,...roles)=>({id,p:'v',section:'ヴァイオリン',split:true,roles});boot({...demo(),demo:false,people:[V('a','1st','1st','1st'),V('b','2nd','1st','2nd'),V('c','2nd','2nd','2nd')]});const n=(l,s)=>{layer=l;song=s;render();return +out().match(/対象 (\\d+)人/)[1]};
-assert(out().includes('曲により1st・2nd'));assert.deepEqual([n('ヴァイオリン',''),n('ヴァイオリン/1st',''),n('ヴァイオリン/2nd',''),n('ヴァイオリン/両方',''),n('ヴァイオリン/1st','組曲'),n('ヴァイオリン/2nd','組曲')],[3,1,1,1,2,1]);
+assert(out().includes('曲により1st・2nd'));assert.deepEqual([n('ヴァイオリン',''),n('ヴァイオリン\t1st',''),n('ヴァイオリン\t2nd',''),n('ヴァイオリン\t両方',''),n('ヴァイオリン\t1st','組曲'),n('ヴァイオリン\t2nd','組曲')],[3,1,1,1,2,1]);
 // onclick などから呼ぶ名前が document の機能と重ならない
 assert(!/on(?:click|change|input)="(?:open|close|write|clear)\\(/.test(page));console.log('admin panel OK')
 `,{assert,console,ls,timers,calls,page:adminHtml,ok:r=>ok(r),ng:e=>ng(e),setTimeout:f=>timers.push(f),google:{script:{run:chain}},document:{getElementById:id=>els[id]??={}},window:{location:{hash:'#panel'},addEventListener:(t,f)=>ls.push(f)}});}

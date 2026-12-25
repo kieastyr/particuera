@@ -4,7 +4,7 @@ function ready(d) {
     composers.splice(0, composers.length, ...(d.composers || []));
     $('brand').textContent = d.label || 'DEMO';
     // 練習予定は自分のセクションから見せる。保存後の再表示では、選び直したセクションを保つ
-    const first = !D; D = d; me = D.people.find(m => m.id === D.my); if (first) planLayer = groups.includes(me.section) ? me.section : '';
+    const first = !D; D = d; me = D.people.find(m => m.id === D.my); if (first) planLayer = D.sections.includes(me.section) ? me.section : '';
     $('who').textContent = nameP(me.p) + '　' + me.n + (typeof google === 'undefined' ? '　｜ 体験版・架空データ' : ''); $('who').innerHTML += ' <button class="logout" onclick="logout()">ログアウト</button>'; render()
 }
 // 全体の出欠は、他のタブから開くたびに直近（今日以降で最も近い）の練習から見せる
