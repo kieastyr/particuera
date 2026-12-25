@@ -1,0 +1,75 @@
+// ---- 運営パネル（D.mode が panel）と乗り番の入力（roles）。どの画面も同じサイドバーの中で切り替える ----
+function bootPanel(d) {
+    D = d; notes = []; error = ''; $('brand').textContent = '運営用' + (d.label ? ' ｜ ' + d.label : '') + (d.demo ? ' ・ 体験版（保存されません）' : '');
+    $('title').textContent = d.mode === 'roles' ? '乗り番の入力' : '運営パネル';
+    if (d.mode === 'roles') R = { part: (d.parts.find(p => d.people.some(m => m.p === p.name && empty(m))) || d.parts.find(p => d.people.some(m => m.p === p.name)) || {}).name || '', edit: {}, sure: false };
+    show()
+}
+const enter = d => boot({ ...d, token: D.token, demo: D.demo, panel: true });
+function openView(action) { call(action, {}, '読み込んでいます…', r => enter(r.state)) }
+function home() {
+    if (D.mode === 'roles' && Object.keys(R.edit).length && !R.sure) { R.sure = true; notes = []; error = '保存していない変更があります。捨てて戻るときは、もう一度「運営パネルに戻る」を押してください'; show(); return window.scrollTo?.(0, 0) }
+    openView('panel')
+}
+function run(action, text, data = {}) { call(action, data, text, r => { enter(r.state); notes = r.notes; if (action === 'move') moveTo = '' }); window.scrollTo?.(0, 0) }
+const act = (name, js, hint, main) => button(name, js, main) + (hint ? '<small>' + hint + '</small>' : '');
+function panel() {
+    const q = D.entries, wait = q.todo + q.check;
+    return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>この管理表の団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
+        act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
+        (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
+        act('エントリーを団員に反映', "run('approve','反映しています… 管理表に確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
+        (D.form ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
+        '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion と同期しています…')") : '') + (D.calendar ? act('Google カレンダーに書き出す', "run('calendar','カレンダーと同期しています… 数分かかることがあります。')") : '') + '</div>' +
+        '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
+        act('管理表を更新する', "run('upgrade','管理表を確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
+}
+// 新しい管理表への移転。写す前に止め、新しい団員画面ができたら案内に切り替える
+let moveTo = '';
+function moving() {
+    const on = D.moved && D.moved !== 'PAUSE';
+    return '<h2>新しい管理表への移転</h2><div class="box menu"><small>新しい版の管理表へ引き継ぐときに使います。</small>' +
+        (D.moved ? '' : act('団員画面を止める', "run('move','団員画面を止めています…',{to:'PAUSE'})", '引き継ぐ前に押します。団員には移転の準備中と表示し、回答を受け付けません。')) +
+        (on ? '<div style="overflow-wrap:anywhere"><small>案内先: ' + esc(D.moved) + '</small></div>' : '') +
+        '<label>新しい団員画面のURL<input type="text" autocomplete="off" spellcheck="false" value="' + esc(moveTo) + '" oninput="moveTo=this.value"></label>' +
+        act(on ? '案内先を変える' : '新しい画面を案内する', 'sendTo()', '前のURLを開いた団員に、新しい画面へのリンクを表示します。') +
+        (D.moved ? act('この団員画面を再開する', "run('move','再開しています…',{to:''})", '移転をやめて、この管理表を使い続けるときに押します。') : '') + '</div>'
+}
+function sendTo() {
+    if (!moveTo.trim()) { notes = []; error = '新しい団員画面のURLを入力してください'; show(); return window.scrollTo?.(0, 0) }
+    run('move', '案内を設定しています…', { to: moveTo.trim() })
+}
+let R;
+const empty = m => m.roles.every(v => !v.trim()), current = m => R.edit[m.id] || m.roles;
+// 入力のたびに画面全体は描き直さず、件数と色だけを変える
+function put(id, j, v, el) {
+    const m = D.people.find(m => m.id === id), a = [...current(m)]; a[j] = v; R.sure = false;
+    if (a.every((x, i) => x === m.roles[i])) delete R.edit[id]; else R.edit[id] = a;
+    if (el) el.className = a[j] === m.roles[j] ? '' : 'edited';
+    tally()
+}
+const tallyText = () => { const n = Object.keys(R.edit).length; return n ? n + ' 人を変更中' : '変更なし' };
+function tally() { const n = Object.keys(R.edit).length; $('tally').textContent = tallyText(); $('store').disabled = !n }
+function fillAll() { D.people.filter(m => m.p === R.part && current(m).every(v => !v.trim())).forEach(m => R.edit[m.id] = m.roles.map(() => '○')); R.sure = false; show() }
+function cell(m, j, style) {
+    const v = current(m)[j], cls = v === m.roles[j] ? '' : ' class="edited"', name = ' aria-label="' + esc(m.n + ' ' + D.songs[j]) + '"';
+    if (style === '自由入力') return '<input type="text" list="words" maxlength="20" autocomplete="off" value="' + esc(v) + '"' + cls + name + ' data-id="' + esc(m.id) + '" oninput="put(this.dataset.id,' + j + ',this.value,this)">';
+    const list = style === '○' ? ['○', '降り番'] : ['1st', '2nd', '降り番'];
+    return '<select' + cls + name + ' data-id="' + esc(m.id) + '" onchange="put(this.dataset.id,' + j + ',this.value,this)">' + options([['', '－'], ...list.map(x => [x, x]), ...(v && !list.includes(v) ? [[v, '※' + v]] : [])], v) + '</select>'
+}
+function roles() {
+    const names = D.parts.map(p => p.name), stray = [...new Set(D.people.map(m => m.p).filter(p => !names.includes(p)))], parts = [...D.parts, ...stray.map(name => ({ name, style: '自由入力' }))].filter(p => D.people.some(m => m.p === p.name));
+    const style = parts.find(p => p.name === R.part)?.style || '自由入力', list = D.people.filter(m => m.p === R.part), blanks = list.filter(m => current(m).every(v => !v.trim())).length;
+    if (!parts.length) return backLink() + '<p>団員がいません。先に名簿を入れてください。</p>';
+    const words = [...new Set(['降り番', '○', '1st', '2nd', '3rd', '4th', ...list.flatMap(m => m.roles)])].filter(Boolean);
+    const hint = { '○': '乗る曲は「○」、乗らない曲は「降り番」を選びます。', 自由入力: '1st、Picc など自由に入力します。乗らない曲は「降り番」と入れます。' }[style] || '曲ごとに 1st・2nd・降り番 を選びます。全体の出欠も、曲ごとの1st・2ndで分かれます。';
+    return backLink() + notices() + '<label>パート<select onchange="R.part=this.value;show()">' + options(parts.map(p => { const n = D.people.filter(m => m.p === p.name && current(m).every(v => !v.trim())).length; return [p.name, p.name + (n ? '（未入力 ' + n + '人）' : '')] }), R.part) + '</select></label>' +
+        '<small>' + hint + 'どれか1曲でも入れると、残りの空欄は降り番として扱います。</small>' + (style === '○' && blanks ? '<p>' + button('未入力の ' + blanks + ' 人を全曲「○」にする', 'fillAll()') + '</p>' : '') +
+        '<datalist id="words">' + join(words.map(w => '<option value="' + esc(w) + '">')) + '</datalist>' +
+        join(list.map(m => '<div class="box"><b>' + esc(m.n) + '</b>' + (style !== '自由入力' && current(m).some(v => v && ![...(style === '○' ? ['○'] : ['1st', '2nd']), '降り番'].includes(v)) ? '<div><small>※は選び直してください</small></div>' : '') + (m.wish ? '<div><small>希望: ' + esc(m.wish) + '</small></div>' : '') + '<div class="cells">' + join(D.songs.map((s, j) => '<label><span title="' + esc(s) + '">' + esc(s) + '</span>' + cell(m, j, style) + '</label>')) + '</div></div>')) +
+        '<div class="stick row"><span id="tally">' + tallyText() + '</span><button id="store" class="main" onclick="store()"' + (Object.keys(R.edit).length ? '' : ' disabled') + '>保存する</button></div>'
+}
+function store() {
+    const changes = Object.entries(R.edit).map(([id, v]) => ({ id, was: D.people.find(m => m.id === id).roles, roles: v }));
+    if (changes.length) call('saveRoles', { changes }, '乗り番を保存しています…', r => { const part = R.part; enter(r.state); R.part = part; notes = r.notes; window.scrollTo?.(0, 0) })
+}

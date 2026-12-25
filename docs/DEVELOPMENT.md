@@ -21,9 +21,28 @@ git status --short
 
 素材は assets/logo にあります。使い分けは同じフォルダの README.txt を参照してください。
 
-src/Index.html と src/Admin.html の白いヘッダーには、基本形（明るい背景用）のロゴを data URI として埋め込んでいます。Apps Script の画面と体験版はどちらも1ファイルで動くため、画像を別ファイルとして参照しません。ロゴを差し替えたら assets/logo/web/particuera_logo_color_480.png を更新し、リポジトリ直下で `node scripts/embed-logo.cjs` を実行します。
+src/Index.html と src/Admin.html の白いヘッダーには、基本形（明るい背景用）のロゴを data URI として埋め込んでいます。Apps Script の画面と体験版はどちらも1ファイルで動くため、画像を別ファイルとして参照しません。ロゴを差し替えたら assets/logo/web/particuera_logo_color_480.png を更新し、リポジトリ直下で `node scripts/build.cjs` を実行します。
 
 ファビコンは体験版でだけ表示されます。Apps Script のウェブアプリでは HTML 内のファビコン指定やホーム画面用アイコンが反映されないためです。
+
+## コードの構成
+
+編集するのは `modules/` のファイルです。`src/` の3ファイルは、ここから自動で組み立てたものです。Apps Script への貼り付けと配布には、これまでどおり `src/` を使います。
+
+| フォルダ | 内容 | 組み込み先 |
+|---|---|---|
+| `modules/shared/` | `rules.js`: 練習の対象・降り番・練習時間の判定／`screen.js`: 2つの画面の共通部品と、時間帯ごとの出欠の判定 | `rules.js` は3つすべて、`screen.js` は画面の2つ |
+| `modules/server/` | 名簿、エントリー、出欠、設定、引き継ぎ、連携などのサーバー処理 | `src/Code.gs` |
+| `modules/member/` | 団員画面と体験版 | `src/Index.html` |
+| `modules/admin/` | 曲順検討、初期設定、運営パネル | `src/Admin.html` |
+| `modules/VERSION` | アプリの版 | `src/Code.gs` と `src/Admin.html` |
+
+1. `modules/` のファイルを直します。`src/` の中の `// ==== server/entries.gs ====` のような見出しで、元のファイルが分かります。
+2. リポジトリ直下で `node scripts/build.cjs` を実行し、`src/` を書き直します。
+3. `node tests/smoke.cjs` を実行します。`src/` と `modules/` が食い違っていれば、ここで止まります。
+4. `modules/` と `src/` を一緒にコミットします。
+
+`src/` を直接直すと、次の組み立てで消えます。直してしまったときは、組み立てる前にその変更を `modules/` に写します。ファイルを足したときは、`scripts/build.cjs` の一覧にも加えます。
 
 ## 版の付け方
 
@@ -39,11 +58,11 @@ src/Index.html と src/Admin.html の白いヘッダーには、基本形（明�
 | 0.8.0 | Community・Proの分離検討 |
 | 1.0.0 | 一般配布開始 |
 
-管理表の形式（タブ・見出し・値）の変更を前の版から引き継げるようにするのは、1.0.0 からです。それより前の版どうしでは、形式が違う管理表の引き継ぎを保証しません。1.0.0 以降に形式を変えるときは、`src/Code.gs` の `heads_` を直し、`readSource_` に前の版の見出しを見分けて今の形に直す処理とテストを足します。
+管理表の形式（タブ・見出し・値）の変更を前の版から引き継げるようにするのは、1.0.0 からです。それより前の版どうしでは、形式が違う管理表の引き継ぎを保証しません。1.0.0 以降に形式を変えるときは、`modules/server/setup.gs` の `heads_` を直し、`readSource_` に前の版の見出しを見分けて今の形に直す処理とテストを足します。
 
 データの取り込み・書き出しの汎用化は版に割り当てず、試験運用などで要望が出たものから着手します。
 
-開発中は main と短期の作業ブランチを使用し、マージした作業ブランチは削除します。試験配布は v0.1.0-beta.1、動作を確認した配布版は v0.1.0 のようなタグで識別します。版を上げるときは、`src/Code.gs` の `VERSION_` と `src/Admin.html` の `VERSION` を同じ番号に変えます。
+開発中は main と短期の作業ブランチを使用し、マージした作業ブランチは削除します。試験配布は v0.1.0-beta.1、動作を確認した配布版は v0.1.0 のようなタグで識別します。版を上げるときは、`modules/VERSION` の番号を変えて `node scripts/build.cjs` を実行します。
 
 ## 0.2.0 実環境テストの確認項目
 

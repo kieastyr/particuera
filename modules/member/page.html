@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- PartiCuera  Copyright 2026 Kai Kudo  SPDX-License-Identifier: Apache-2.0 -->
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PartiCuera｜練習出欠</title>
+    <link rel="icon"
+        href="{{ICON}}">
+    <style>
+{{STYLE}}
+    </style>
+</head>
+
+<body>
+    <header>
+        <section id="top"><img id="logo" alt="PartiCuera"
+                src="{{LOGO}}"><p class="tagline">すべての奏者に出番の合図を。</p><small id="brand"></small>
+            <h1>練習出欠</h1>
+            <div id="who"></div>
+            <nav id="tabs" hidden><button data-v="plan" onclick="switchTo('plan')">練習予定</button><button data-v="all"
+                    onclick="switchTo('all')">全体の出欠</button><button data-v="mine"
+                    onclick="switchTo('mine')">自分の出欠<span id="left" hidden></span></button></nav>
+        </section>
+    </header>
+    <main id="app">読み込み中…</main>
+    <footer hidden id="foot">
+        <div class="row"><span id="msg" role="status"></span><button id="undo" hidden onclick="undo()">取り消す</button><button id="save" disabled onclick="save()">変更を保存</button>
+        </div>
+    </footer>
+    <footer class="site">
+        <div>
+            <p>Powered by <a href="https://github.com/kieastyr/particuera" target="_blank"
+                    rel="noopener noreferrer">PartiCuera</a></p>
+            <p>オーケストラの予定を一枚の総譜に。</p>
+            <p>© 2026 Kai Kudo</p>
+        </div>
+    </footer>
+    <script>
+{{SCRIPT}}
+    </script>
+</body>
+
+</html>
