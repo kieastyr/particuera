@@ -307,3 +307,29 @@ small {
 .slot .error {
     display: inline-block
 }
+
+/* 外部連携の開閉。閉じていても、名前の下で使っているかどうかが分かるようにする */
+summary {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    padding-left: 18px;
+    cursor: pointer
+}
+
+summary::-webkit-details-marker {
+    display: none
+}
+
+summary b::before {
+    content: "▶";
+    display: inline-block;
+    width: 18px;
+    margin-left: -18px;
+    font-size: 10px;
+    color: #a51f19
+}
+
+details[open] > summary b::before {
+    content: "▼"
+}

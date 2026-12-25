@@ -41,7 +41,7 @@ function enter() {
 }
 function pick(group) {
     const last = recall(), known = names.some(m => m.id === last && (!group || m.section === group));
-    $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '"' + (m.id === last ? ' selected' : '') + '>' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label>' + (known ? '<p class="muted">前回の氏名を選んであります。違う場合は選び直してください。</p>' : '') + '<button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
+    $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options([...new Set(names.map(m => m.section).filter(Boolean))], group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '"' + (m.id === last ? ' selected' : '') + '>' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label>' + (known ? '<p class="muted">前回の氏名を選んであります。違う場合は選び直してください。</p>' : '') + '<button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
 }
 function start() {
     if (busy) return;

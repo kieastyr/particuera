@@ -6,7 +6,7 @@ function settingsState_() {
     // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
     return {
         ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
-        composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET')
+        composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), auto: ready && formTriggers_().length > 0, notion: notionState_()
     };
 }
 // 画面に出すフォームの列。フォームを使っていなければ空
@@ -104,10 +104,15 @@ function saveSettings_(d) {
             // カレンダーの設定は画面にないので、控えから直接写す。先に登録されていれば変えない
             for (const k of ['CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];
         }
-        if (now.ready && out.FORM_SHEET !== now.form.trim() && formTriggers_().length) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。メニューの「フォーム送信時の自動取り込み」→「設定する」をもう一度実行してください');
+        // Notion は初期化の後に設定する
+        if (now.ready && d.notion !== undefined) Object.assign(out, notionSettings_(d.notion));
+        const auto = now.ready && out.FORM_SHEET !== now.form.trim() ? formTriggers_() : [];
+        if (auto.length && use) notes.push('フォーム送信時の自動取り込みは、前の回答先のままです。運営パネルの「外部連携」→「フォームの設定を変える」で「自動取り込みを解除する」を押してから、「フォーム送信時に自動で取り込む」を押し直してください');
         const keep = Object.fromEntries(Object.entries(out).filter(([, v]) => v));
         prop_().setProperties(keep, false);
         for (const k of Object.keys(out)) if (!out[k]) prop_().deleteProperty(k);
+        // フォームを使わなくなったら、送信のたびに失敗しないよう自動取り込みも止める
+        if (auto.length && !use) { auto.forEach(t => ScriptApp.deleteTrigger(t)); notes.push('フォーム送信時の自動取り込みも解除しました') }
         if (now.ready) keepSettings_(book_());
         return { state: settingsState_(), notes };
     })

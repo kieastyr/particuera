@@ -4,7 +4,14 @@ function book_() {
     return SpreadsheetApp.openById(id);
 }
 const SLOTS_ = '時間割詳細';
-const rows_ = s => book_().getSheetByName(s).getDataRange().getDisplayValues().slice(1).filter(r => r[0]);
+// 使わなくなった列。残っていると後ろの列を1つずつ読み違えるので、読み書きする前に止める
+const GONE_ = { 練習: [7, '打楽器'], パート: [2, '打楽器なしの練習で除外'] };
+function fit_(name, rows) {
+    const g = GONE_[name];
+    if (g && String(rows[0]?.[g[0]] ?? '').trim() === g[1]) throw Error('練習タブのH列「打楽器」と、パートタブのC列「打楽器なしの練習で除外」は使わなくなりました。残っているほうを列ごと削除してから、開き直してください');
+    return rows;
+}
+const rows_ = s => fit_(s, book_().getSheetByName(s).getDataRange().getDisplayValues()).slice(1).filter(r => r[0]);
 const uuid_ = () => Utilities.getUuid();
 const today_ = () => Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
 const now_ = () => Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm:ss');

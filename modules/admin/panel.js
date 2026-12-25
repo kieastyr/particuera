@@ -18,19 +18,35 @@ function panel() {
     const q = D.entries, wait = q.todo + q.check;
     return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>このスプレッドシートの団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
         act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
-        (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
-        act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
-        (D.form ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
-        '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')") : '') + calendarBox() + '</div>' +
+        act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) + '</div>' +
+        '<h2>練習</h2><div class="box menu">' + strayBox() + (D.fresh ? '<div><span class="tag">対象の確認待ち ' + D.fresh + ' 件</span></div><small>Notion から取り込んだ練習です。練習タブのG列（対象）には全セクションが「, 」区切りで入っています。分奏などは、出ないセクションを消してください。確認できたらK列（段階）を「詳細未定」にすると、団員に公開され、この表示も消えます。</small>' : '') + act('曲順検討を開く', "openView('planner')") + '</div>' +
+        '<h2>外部連携</h2>' + linkBox('Google フォーム → エントリー', D.auto ? '自動で取り込み中' : D.form ? '使用中' : '', formBox()) + linkBox('Notion → 練習', D.notion ? '使用中' : '', notionBox()) + linkBox('練習 → Google カレンダー', D.calendar ? D.calendarLink ? '使用中' : '団員に未案内' : D.calendarLink ? 'ID が未登録' : '', calendarBox()) +
         '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
         act('タブを新しい版に合わせる', "run('upgrade','タブを確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
 }
+// 対象の書き間違い。その人たちが黙って対象外になるので、直し方と一緒に知らせる
+function strayBox() {
+    const a = D.stray || [];
+    return a.length ? '<p class="error">対象を確認してください: ' + a.slice(0, 5).map(x => '「' + esc(x.title) + '」（' + (x.empty ? '空欄' : esc(x.names.join('、'))) + '）').join('、') + (a.length > 5 ? ' ほか ' + (a.length - 5) + ' 件' : '') + '</p><small>練習タブのG列（対象）には、パートタブにあるセクション名を「, 」で区切って入れます。空欄や違う名前だと、回答できない団員が出ます。</small>' : ''
+}
+// 外部連携の1つ分。名前は、データが「どこから → どこへ」動くかで書く。使っているものは開いておき、使っていないものは閉じて名前だけを見せる
+const linkBox = (name, state, body) => '<details class="box menu"' + (state ? ' open' : '') + '><summary><b>' + name + '</b><span class="' + (state ? 'tag' : 'muted') + '">' + (state || '使っていません') + '</span></summary>' + body + '</details>';
+function formBox() {
+    return D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')", D.auto ? 'フォームが送信されるたびに、自動でも取り込んでいます。' : '') + act('フォームの設定を変える', "openPart('form')", '使う列と、自動取り込みを変えられます。') :
+        act('フォームとの連携を設定する', "openPart('form')", '入団フォームなどの回答から名簿を作るときに使います。')
+}
+function notionBox() {
+    return D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')", 'Notion には書き込みません。新しい練習は「開催未定」で入ります。') + act('Notion の設定を変える', "openPart('notion')") :
+        act('Notion との連携を設定する', "openPart('notion')", '練習予定を Notion のデータベースで管理しているときに使います。')
+}
+// 連携ごとの設定画面。Notion は設定しに来た画面なので、印は付けた状態で始める。やめるときに外して保存する
+function openPart(name) { call('settings', {}, '読み込んでいます…', r => { enter(r.state); part = name; if (name === 'notion') F.notion.on = true; $('title').textContent = name === 'form' ? 'Google フォームの設定' : 'Notion の設定' }) }
 // カレンダー連携。作る → 書き出す → 公開範囲を決めて団員に案内する、の順に出す。書き出し先がなければ書き出しのボタンは出さない
 function calendarBox() {
     if (!D.calendar) return D.calendarLink ? '<p class="error">CALENDAR_ID が未登録のため、Google カレンダーに書き出せません</p><small>団員画面の「カレンダーに追加」も出していません。スクリプト プロパティ CALENDAR_ID に、CALENDAR_LINK と同じカレンダーのIDを登録して開き直してください。</small>' :
         act('練習予定用の Google カレンダーを作る', "run('calendarNew','カレンダーを作っています…')", '任意です。このアカウントに新しいカレンダーを作ります。団員にはまだ見えません。');
     return act('Google カレンダーに上書きする', "run('calendar','カレンダーに上書きしています… 数分かかることがあります。')", '練習タブの内容で、前に入れた予定を更新します。手で追加した予定は変わりません。') + (D.calendarLink ? '' :
-        '<div class="note"><b>カレンダーは、団員にまだ案内していません</b><ol><li><a target="_blank" rel="noopener noreferrer" href="' + esc(D.calendarSettings) + '">カレンダーの設定</a>の「アクセス権限」で、「一般公開して誰でも利用できるようにする」を選びます。URLを知っている人は、誰でも日時・会場・指導者名を見られます</li><li>下のボタンを押します</li></ol>' + button('団員画面に「カレンダーに追加」を出す', "run('calendarShow','設定しています…')") + '</div>')
+        '<div class="note"><b>カレンダーは、団員にまだ案内していません</b><ol><li><a target="_blank" rel="noopener noreferrer" href="' + esc(D.calendarSettings) + '">カレンダーの設定</a>の「アクセス権限」で、「一般公開して誰でも利用できるようにする」を選びます。URLを知っている人は、誰でも日時・会場・練習形態（指揮者名など）を見られます</li><li>下のボタンを押します</li></ol>' + button('団員画面に「カレンダーに追加」を出す', "run('calendarShow','設定しています…')") + '</div>')
 }
 // 新しい管理表への移転。写す前に止め、新しい団員画面ができたら案内に切り替える
 let moveTo = '';

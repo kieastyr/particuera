@@ -3,7 +3,7 @@ const norm_ = s => String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerC
 function sync_() {
     return locked_(() => {
         const FORM = sheetId_('FORM_SHEET'); if (!FORM || FORM === prop_().getProperty('db')) throw Error('FORM_SHEET を確認してください');
-        const cfg = formCfg_(), sheet = formTab_(SpreadsheetApp.openById(FORM), cfg.tab), again = '。メニューの「設定の確認・変更」で、フォームの列を選び直してください';
+        const cfg = formCfg_(), sheet = formTab_(SpreadsheetApp.openById(FORM), cfg.tab), again = '。運営パネルの「外部連携」→「フォームの設定を変える」で、フォームの列を選び直してください';
         if (!sheet) throw Error('フォームの回答先に「' + cfg.tab + '」タブがありません' + again);
         const h = formHead_(sheet), keys = ['name', 'kana', 'part', 'stamp', 'action', 'wish'];
         // 必須は氏名とパート。ほかは指定したときだけ探す。回答日時はフォームが自動で付ける列なので、なければ空にする

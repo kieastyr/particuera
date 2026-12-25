@@ -13,7 +13,7 @@ const partOrder = p => { const i = (D.parts || []).indexOf(p); return i < 0 ? 1e
 // 回答のチップ。色は data-s の値で決まる
 const chip = (s, extra) => '<span class="chip" data-s="' + esc(s) + '">' + esc(label(s) + (extra ? ' ' + extra : '')) + '</span>';
 const order = ['出席', '代奏', '遅刻', '早退', '途中参加', '一部参加', '時刻未定', '未定', '欠席', '未回答'];
-// セクションが対象に入っている練習か。練習の対象ではヴァイオリン・中低弦を「弦」と書く
-const calls = (e, g) => !g || e.group.includes(['中低弦', 'ヴァイオリン'].includes(g) ? '弦' : g);
+// セクションが対象に入っている練習か。セクションを選んでいなければ、すべての練習
+const calls = (e, g) => !g || called_(e.group, g);
 const trial = typeof google === 'undefined';
 let layer = '', planLayer = '', names = [], sampleData;

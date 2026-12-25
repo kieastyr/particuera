@@ -1,6 +1,5 @@
 // 団員画面と運営画面の共通部品
 const $ = s => document.getElementById(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), join = a => a.join('');
-const groups = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
 // 保存値「途中参加」は旧データとの互換のため変えず、表示だけを言い換える
 const label = s => s === '途中参加' ? '遅刻かつ早退' : s;
 const day = e => e.d.slice(5).replace('-', '/') + '(' + '日月火水木金土'[new Date(e.d + 'T12:00:00').getDay()] + ')';

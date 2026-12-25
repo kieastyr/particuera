@@ -552,16 +552,30 @@
             color: #6e5754
         }
 
+        /* セクションの数は団体ごとに違う。3個ずつ並べ、余りが出るときは最初の1〜2行を2個ずつにして、行の端までそろえる（下の行のほうが多くなる） */
         .layers {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(6, minmax(0, 1fr));
             gap: 5px;
             margin: 12px 0
         }
 
         .layers button {
+            grid-column: span 2;
             padding: 3px;
-            font-size: 14px
+            font-size: 14px;
+            overflow-wrap: anywhere
+        }
+
+        /* 3で割って2余るとき（最初の2個） */
+        .layers button:first-child:nth-last-child(3n+2),
+        .layers button:nth-child(2):nth-last-child(3n+1),
+        /* 1余るとき（最初の4個） */
+        .layers button:first-child:nth-last-child(3n+1),
+        .layers button:nth-child(2):nth-last-child(3n),
+        .layers button:nth-child(3):nth-last-child(3n+2),
+        .layers button:nth-child(4):nth-last-child(3n+1) {
+            grid-column: span 3
         }
 
         nav button {
@@ -700,10 +714,16 @@
         // ==== shared/rules.js ====
         // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
         // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
-        // 練習の対象か。セクションはパートタブで決まり、練習タブG列ではヴァイオリン・中低弦を「弦」と書く
+        // 練習タブG列（対象）を、セクション名の一覧に分ける
+        const targets_ = group => String(group || '').split(/[,、，\n]/).map(x => x.trim()).filter(Boolean);
+        // 対象にセクションが入っているか。名前が一部だけ同じ別のセクションと混ざらないよう、全体が同じときだけ当てはまる
+        // 「弦」とだけ書けば、ヴァイオリンと中低弦の両方も指す
+        function called_(group, section) {
+            return !!section && targets_(group).some(x => x === section || x === '弦' && ['ヴァイオリン', '中低弦'].includes(section));
+        }
+        // 練習の対象か。セクションはパートタブで決まる
         function eligible_(m, e, x) {
-            const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
-            return !!g && e.group.includes(g) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+            return called_(e.group, m.section) && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
         }
         // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
         function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
@@ -732,7 +752,6 @@
         // ==== shared/screen.js ====
         // 団員画面と運営画面の共通部品
         const $ = s => document.getElementById(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), join = a => a.join('');
-        const groups = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
         // 保存値「途中参加」は旧データとの互換のため変えず、表示だけを言い換える
         const label = s => s === '途中参加' ? '遅刻かつ早退' : s;
         const day = e => e.d.slice(5).replace('-', '/') + '(' + '日月火水木金土'[new Date(e.d + 'T12:00:00').getDay()] + ')';
@@ -764,8 +783,8 @@
         // 回答のチップ。色は data-s の値で決まる
         const chip = (s, extra) => '<span class="chip" data-s="' + esc(s) + '">' + esc(label(s) + (extra ? ' ' + extra : '')) + '</span>';
         const order = ['出席', '代奏', '遅刻', '早退', '途中参加', '一部参加', '時刻未定', '未定', '欠席', '未回答'];
-        // セクションが対象に入っている練習か。練習の対象ではヴァイオリン・中低弦を「弦」と書く
-        const calls = (e, g) => !g || e.group.includes(['中低弦', 'ヴァイオリン'].includes(g) ? '弦' : g);
+        // セクションが対象に入っている練習か。セクションを選んでいなければ、すべての練習
+        const calls = (e, g) => !g || called_(e.group, g);
         const trial = typeof google === 'undefined';
         let layer = '', planLayer = '', names = [], sampleData;
 
@@ -776,7 +795,7 @@
             composers.splice(0, composers.length, ...(d.composers || []));
             $('brand').textContent = d.label || 'DEMO';
             // 練習予定は自分のセクションから見せる。保存後の再表示では、選び直したセクションを保つ
-            const first = !D; D = d; me = D.people.find(m => m.id === D.my); if (first) planLayer = groups.includes(me.section) ? me.section : '';
+            const first = !D; D = d; me = D.people.find(m => m.id === D.my); if (first) planLayer = D.sections.includes(me.section) ? me.section : '';
             $('who').textContent = nameP(me.p) + '　' + me.n + (typeof google === 'undefined' ? '　｜ 体験版・架空データ' : ''); $('who').innerHTML += ' <button class="logout" onclick="logout()">ログアウト</button>'; render()
         }
         // 全体の出欠は、他のタブから開くたびに直近（今日以降で最も近い）の練習から見せる
@@ -804,7 +823,7 @@
         const phaseTag = e => '<span class="tag">' + (e.phase === '詳細確定' ? '詳細確定' : '詳細未定 ・ 出欠受付中') + '</span>';
         const access = e => /^https:\/\//.test(e.url) ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(e.url) + '">アクセス ↗</a>' : '';
         function info(e, flat) {
-            return '<p class="muted">' + esc(e.teacher) + '　' + esc(e.group) + (e.perc === '無' ? ' ・打楽器なし' : '') + '</p>' + (e.limit ? '<small class="' + (e.limit < D.today ? 'warn' : '') + '">回答期限 ' + esc(e.limit) + '</small>' : '') + join(e.slots.map(([s, a, b]) => '<div>' + esc(a + ' – ' + b + '　' + work(s)) + '</div>')) + (e.detail ? (flat ? '<b>進行予定</b><pre>' + esc(e.detail) + '</pre>' : '<details><summary>進行予定</summary><pre>' + esc(e.detail) + '</pre></details>') : '')
+            return '<p class="muted">' + esc(e.teacher) + '　' + esc(e.group) + '</p>' + (e.limit ? '<small class="' + (e.limit < D.today ? 'warn' : '') + '">回答期限 ' + esc(e.limit) + '</small>' : '') + join(e.slots.map(([s, a, b]) => '<div>' + esc(a + ' – ' + b + '　' + work(s)) + '</div>')) + (e.detail ? (flat ? '<b>進行予定</b><pre>' + esc(e.detail) + '</pre>' : '<details><summary>進行予定</summary><pre>' + esc(e.detail) + '</pre></details>') : '')
         }
         function heading(e) {
             return phaseTag(e) + '<div class="row"><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b></div><h2>' + esc(e.time || '時間未定') + '</h2><p>' + esc(e.place || '会場未定') + ' ' + access(e) + '</p>' + info(e, false)
@@ -830,7 +849,7 @@
 
         // ==== member/plan.js ====
         function layers(plan) {
-            return '<div class="layers">' + join(['', ...groups].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + g + '">' + (g || '全体') + '</button>')) + '</div>'
+            return '<div class="layers">' + join(['', ...D.sections].map(g => '<button class="' + ((plan ? planLayer : layer) === g ? 'active' : '') + '" onclick="' + (plan ? 'planLayer' : 'layer') + '=this.dataset.g;render()" data-g="' + esc(g) + '">' + esc(g || '全体') + '</button>')) + '</div>'
         }
         function calGuide(b) { const n = $('calnote'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', String(!n.hidden)) }
         function calendar() {
@@ -1019,7 +1038,7 @@
         }
         function pick(group) {
             const last = recall(), known = names.some(m => m.id === last && (!group || m.section === group));
-            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options(groups, group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '"' + (m.id === last ? ' selected' : '') + '>' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label>' + (known ? '<p class="muted">前回の氏名を選んであります。違う場合は選び直してください。</p>' : '') + '<button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
+            $('app').innerHTML = '<article><h2>ご自分の名前を選択</h2><label>セクション<select onchange="pick(this.value)"><option value="">すべて</option>' + options([...new Set(names.map(m => m.section).filter(Boolean))], group) + '</select></label><label>氏名<select id="member"><option value="">選択してください</option>' + join(names.filter(m => !group || m.section === group).map(m => '<option value="' + esc(m.id) + '"' + (m.id === last ? ' selected' : '') + '>' + esc(names.filter(x => x.n === m.n).length > 1 ? m.n + '（' + nameP(m.p) + '）' : m.n) + '</option>')) + '</select></label>' + (known ? '<p class="muted">前回の氏名を選んであります。違う場合は選び直してください。</p>' : '') + '<button class="active" id="go" onclick="start()">出欠表を開く</button><p class="warn" id="err"></p></article>'
         }
         function start() {
             if (busy) return;
@@ -1033,7 +1052,7 @@
         // 体験版の架空データ。練習日だけは開いた日に合わせて動かし、それ以外は乱数を使わず毎回同じ内容にする
         function demo(today = localDate()) {
             // 体験版のパートマスタ（GASではパートタブから作る）
-            const master = [['フルート', '木管'], ['オーボエ', '木管'], ['クラリネット', '木管'], ['ファゴット', '木管'], ['ホルン', '金管'], ['トランペット', '金管'], ['トロンボーン', '金管'], ['チューバ', '金管'], ['打楽器', '打楽器', true], ['鍵盤', '打楽器'], ['ヴァイオリン', 'ヴァイオリン'], ['ヴィオラ', '中低弦'], ['チェロ', '中低弦'], ['コントラバス', '中低弦']];
+            const master = [['フルート', '木管'], ['オーボエ', '木管'], ['クラリネット', '木管'], ['ファゴット', '木管'], ['ホルン', '金管'], ['トランペット', '金管'], ['トロンボーン', '金管'], ['チューバ', '金管'], ['打楽器', '打楽器'], ['鍵盤', '打楽器'], ['ヴァイオリン', 'ヴァイオリン'], ['ヴィオラ', '中低弦'], ['チェロ', '中低弦'], ['コントラバス', '中低弦']];
             // 氏名、パート、乗り番（序曲・組曲・交響曲）
             const people = [
                 ['青山 澪', 'コントラバス', '○', '降り番', '○'], ['西野 悠', 'コントラバス', '○', '○', '○'], ['波多野 凪', 'フルート', '1st', '', 'Picc'], ['星野 葵', 'フルート', '2nd', '1st', ''],
@@ -1044,7 +1063,7 @@
                 ['熊谷 匠', 'チューバ', '○', '降り番', '○'], ['吉良 望', '打楽器', '○', '降り番', '○'], ['音羽 詩', '鍵盤', '降り番', '○', '降り番'], ['桐島 直', 'ヴァイオリン', '1st', '1st', '1st'],
                 ['早瀬 花', 'ヴァイオリン', '2nd', '1st', '2nd'], ['白石 朔', 'ヴァイオリン', '2nd', '降り番', '2nd'], ['椎名 光', 'ヴァイオリン', '2nd', '2nd', '2nd'], ['小松原 環', 'ヴィオラ', '○', '○', '○'],
                 ['冬木 圭', 'チェロ', '○', '○', '○'], ['有馬 雫', 'チェロ', '○', '降り番', '○']
-            ].map(([n, p, ...roles], i) => { const r = master.find(x => x[0] === p); return { id: 'p' + i, n, p, roles, section: r[1], percOff: !!r[2], split: p === 'ヴァイオリン' } });
+            ].map(([n, p, ...roles], i) => { const r = master.find(x => x[0] === p); return { id: 'p' + i, n, p, roles, section: r[1], split: p === 'ヴァイオリン' } });
             const tutti = '木管, 金管, 弦, 打楽器', hall = '市民文化センター　大ホール', room = '市民文化センター　練習室', full = [['交響曲', '13:15', '14:30'], ['組曲', '14:45', '15:45'], ['序曲', '16:00', '16:45']];
             // 練習日は開いた日から決める。基準は4〜10日後の日曜日で、いつ開いても過去3件・今後6件になる
             const at = n => { const [y, m, d] = today.split('-').map(Number), t = new Date(y, m - 1, d + n, 12); return [t.getFullYear(), String(t.getMonth() + 1).padStart(2, '0'), String(t.getDate()).padStart(2, '0')].join('-') };
@@ -1059,7 +1078,7 @@
                 ['e4', on(14), '合奏 C', tutti, hall, '客演指揮', '13:00〜17:00', '詳細確定', on(7), [full[0], full[1], ['休憩', '15:45', '16:00'], full[2]], '12:30　会場準備\n16:45　連絡・片付け'],
                 ['e5', on(28), '合奏 D', tutti, '', '団指揮', '', '詳細未定', on(21), []],
                 ['e6', on(35), '組曲の集中練習', tutti, room, '団指揮', '18:00〜21:00', '詳細確定', on(28), [['組曲', '18:15', '20:45']]]
-            ].map(([id, d, title, group, place, teacher, time, phase, limit, slots, detail]) => ({ id, d, title, group, place, teacher, time, phase, limit, slots, detail: detail || '', perc: '', url: '' }));
+            ].map(([id, d, title, group, place, teacher, time, phase, limit, slots, detail]) => ({ id, d, title, group, place, teacher, time, phase, limit, slots, detail: detail || '', url: '' }));
             // 出席を多めにした回答の並び。先の練習ほど未回答を増やす。青山さんの今後の練習は、試せるように未回答のまま残す
             const mix = ['出席', '出席', '出席', '遅刻', '出席', '出席', '欠席', '出席', '出席', '未定', '出席', '早退', '出席', '出席', '欠席', '出席', '途中参加', '出席', '未回答'], answers = {};
             events.forEach((e, j) => people.forEach((m, i) => {
@@ -1073,7 +1092,7 @@
             Object.assign(answers, { 'p0/h0': { ...blank(), s: '出席' }, 'p0/h1': { ...blank(), s: '欠席' }, 'p0/e0': { ...blank(), s: '遅刻', a: '14:30' } });
             // 合奏 C の組曲: フルートの星野さんが欠席し、降り番の波多野さんが代奏する
             answers['p3/e4'] = { ...blank(), s: '欠席' }; answers['p2/e4'] = { ...blank(), s: '出席', c: { '組曲': '代奏' } };
-            return { people, parts: master.map(x => x[0]), events, answers, composers: ['シュルト', 'ラムース', 'ベーヴェン'], today, my: 'p0' }
+            return { people, parts: master.map(x => x[0]), sections: [...new Set(master.map(x => x[1]))], events, answers, composers: ['シュルト', 'ラムース', 'ベーヴェン'], today, my: 'p0' }
         }
 
         // ==== member/start.js ====
