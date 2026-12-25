@@ -340,7 +340,7 @@
             D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
             step = 0; notes = []; error = ''; fill(d); show()
         }
-        function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, leaderFirst: d.leaderFirst, empty: !d.source } }
+        function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source } }
         // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
         const get = path => path.split('.').reduce((o, k) => o[k], F);
         function set(path, v) { const [k, i] = path.split('.'); if (i === undefined) F[k] = v; else F[k][i] = v }
@@ -413,7 +413,7 @@
         }
         function editing() {
             return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。</small>' + composerFields() +
-                '<h2>名簿</h2>' + formField() + '<label><input type="checkbox"' + (F.leaderFirst ? ' checked' : '') + ' onchange="F.leaderFirst=this.checked">パートリーダー（パトリ）をパートの先頭に並べる</label><small>次に「エントリーを団員に反映」を実行したときに並び替わります。</small>' +
+                '<h2>名簿</h2>' + formField() +
                 notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
         }
         function created() {
@@ -435,7 +435,7 @@
             const ok = r => { busy = ''; done(r); show() }, ng = e => { busy = ''; error = String(e?.message || e).replace(/^(?:Error|エラー): /, ''); show() };
             if (D.demo && !SETUP.includes(action)) return setTimeout(() => ok(demoReply(action, data)), 300);
             if (D.demo && action === 'source') return setTimeout(() => ok({ songs: ['序曲', '組曲', ''], skipped: 0, counts: { members: 30, events: 9, answers: 180, entries: 32 } }), 300);
-            if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, leaderFirst: F.leaderFirst, hasPassword: true, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);
+            if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, hasPassword: true, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);
             google.script.run.withSuccessHandler(ok).withFailureHandler(ng).admin(D.token, action, data)
         }
         const SETUP = ['columns', 'source', 'save', 'initialize'];
@@ -514,7 +514,7 @@
             if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }
             return { state: demoPanel(), notes: action === 'panel' ? [] : ['体験版では実行されません'] }
         }
-        function demoSetup() { return { mode: 'setup', demo: true, ready: false, block: '', hasPassword: false, title: '', songs: ['', '', ''], composers: ['', '', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, source: '', leaderFirst: true } }
+        function demoSetup() { return { mode: 'setup', demo: true, ready: false, block: '', hasPassword: false, title: '', songs: ['', '', ''], composers: ['', '', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, source: '' } }
         // 単体で開いたときは架空データで動かす。GASでは開くときに boot(...) が追記される
         // #setup を付けて開くと、初期設定の画面を架空の設定で試せる
         window.addEventListener('load', () => { if (!D) boot(({ '#setup': demoSetup, '#panel': demoPanel }[window.location?.hash] || demo)()) });

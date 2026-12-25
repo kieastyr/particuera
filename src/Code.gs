@@ -34,9 +34,11 @@ const columns_ = () => [0, 1, 2].map(j => slots_.find(x => x.j === j)?.name || '
 // 列: パート名、セクション、打楽器なしの練習で除外（○）
 const SECTIONS_ = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
 // 乗り番の入力方式（パートタブD列）。1st・2nd のパートは、曲ごとの乗り番で出欠の表示を分ける。空欄ならセクションから決める
-const STYLE_HEAD_ = '乗り番の入力', STYLES_ = ['1st・2nd', '○', '自由入力'];
-const styleOf_ = (style, section) => STYLES_.includes(String(style || '').trim()) ? String(style).trim() : section === 'ヴァイオリン' ? STYLES_[0] : section === '中低弦' ? STYLES_[1] : STYLES_[2];
-const PART_DEFAULTS_ = [['フルート', '木管', '', '自由入力'], ['オーボエ', '木管', '', '自由入力'], ['クラリネット', '木管', '', '自由入力'], ['ファゴット', '木管', '', '自由入力'], ['ホルン', '金管', '', '自由入力'], ['トランペット', '金管', '', '自由入力'], ['トロンボーン', '金管', '', '自由入力'], ['チューバ', '金管', '', '自由入力'], ['打楽器', '打楽器', '○', '自由入力'], ['鍵盤', '打楽器', '', '自由入力'], ['ヴァイオリン', 'ヴァイオリン', '', '1st・2nd'], ['ヴィオラ', '中低弦', '', '○'], ['チェロ', '中低弦', '', '○'], ['コントラバス', '中低弦', '', '○']];
+// STYLES_ は [プルダウンの候補, 処理での呼び名]。候補名を変える前の値（呼び名と同じ）も読む
+const STYLE_HEAD_ = '乗り番の入力', STYLES_ = [['管打（自由入力）', '自由入力'], ['Vn（1st or 2nd）', '1st・2nd'], ['中低弦（○）', '○']];
+const styleOf_ = (style, section) => STYLES_.find(x => x.includes(String(style || '').trim()))?.[1] || (section === 'ヴァイオリン' ? '1st・2nd' : section === '中低弦' ? '○' : '自由入力');
+const styleLabel_ = (style, section) => STYLES_.find(x => x[1] === styleOf_(style, section))[0];
+const PART_DEFAULTS_ = [['フルート', '木管', '', '管打（自由入力）'], ['オーボエ', '木管', '', '管打（自由入力）'], ['クラリネット', '木管', '', '管打（自由入力）'], ['ファゴット', '木管', '', '管打（自由入力）'], ['ホルン', '金管', '', '管打（自由入力）'], ['トランペット', '金管', '', '管打（自由入力）'], ['トロンボーン', '金管', '', '管打（自由入力）'], ['チューバ', '金管', '', '管打（自由入力）'], ['打楽器', '打楽器', '○', '管打（自由入力）'], ['鍵盤', '打楽器', '', '管打（自由入力）'], ['ヴァイオリン', 'ヴァイオリン', '', 'Vn（1st or 2nd）'], ['ヴィオラ', '中低弦', '', '中低弦（○）'], ['チェロ', '中低弦', '', '中低弦（○）'], ['コントラバス', '中低弦', '', '中低弦（○）']];
 // パート名の照合用。全角半角・空白・大文字小文字と、先頭の番号（「1. 」「01_」など）を無視する
 // 番号の後に記号か空白があるときだけ番号とみなす（「1st Violin」の 1 は残す）
 const partKey_ = s => String(s || '').normalize('NFKC').replace(/^\s*\d+\s*(?:[._。、:)\-]\s*|\s+)/, '').replace(/\s/g, '').toLowerCase();
@@ -54,7 +56,7 @@ function parts_() {
 }
 const partOf_ = (list, s) => list.find(p => partKey_(p.name) === partKey_(s));
 // 団員に所属セクション、打楽器除外の有無、1st・2nd で分けるか（split）を付ける（判定はすべてパートタブによる）
-function withPart_(list, m) { const p = partOf_(list, m.p); return { ...m, section: p?.section || '', percOff: !!p?.percOff, split: p?.style === STYLES_[0] } }
+function withPart_(list, m) { const p = partOf_(list, m.p); return { ...m, section: p?.section || '', percOff: !!p?.percOff, split: p?.style === '1st・2nd' } }
 // 練習の段階。旧版の値（保留・募集・確定）も同じ意味として読む
 const PHASES_ = ['開催未定', '詳細未定', '詳細確定', '中止'];
 const OLD_PHASES_ = { 保留: '開催未定', 募集: '詳細未定', 確定: '詳細確定' };
@@ -97,25 +99,39 @@ function byKana_(a, b) {
     const i = x.findIndex((v, j) => v !== y[j]);
     return i < 0 ? 0 : x[i] < y[i] ? -1 : 1;
 }
-// 団員タブJ列のパートリーダー（パトリ）の印。○の人をパートの先頭に置く。スクリプト プロパティ LEADER_FIRST が NO なら、印があってもかな順のままにする
-const LEADER_ = 'パトリ', LEADER_COL_ = 10;
-const leaderFirst_ = () => String(prop_().getProperty('LEADER_FIRST') || '').trim().toUpperCase() !== 'NO';
-// 旧版の「予備1」列を「パトリ」列に切り替える。何か入力されていれば変えずに false を返す
-function upgradeLeader_(sh) {
-    const [head, ...rows] = sh.getDataRange().getDisplayValues(), now = String(head[LEADER_COL_ - 1] || '').trim();
-    if (now === LEADER_) return true;
-    if (now !== '予備1' || rows.some(r => String(r[LEADER_COL_ - 1] || '').trim())) return false;
-    dropdown_(sh, DROPDOWNS_.find(x => x[0] === '団員'));
-    sh.getRange(1, LEADER_COL_).setValue(LEADER_);
+// 団員タブJ列の「順序強制」。数字の人を小さい順にパートの先頭へ並べ、空欄の人はその後ろにかな順で並べる。数字でない値は空欄と同じに扱う
+const ORDER_ = '順序強制', ORDER_COL_ = 10;
+const order_ = v => { const t = String(v ?? '').normalize('NFKC').trim(); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null };
+// 数字だけを受け付ける。列が文字列の書式なので、数値の入力規則ではなく文字の形で確かめる
+function orderRule_(sh) {
+    sh.getRange(2, ORDER_COL_, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=REGEXMATCH(TO_TEXT($J2),"^-?[0-9０-９]+([.．][0-9０-９]+)?$")').setAllowInvalid(false)
+        .setHelpText('任意。数字を入れた人は「エントリーを団員に反映」で、パートの先頭に小さい順で並ぶ。空欄の人は、その後ろにかな順で並ぶ').build());
+}
+// 旧版の「予備1」「パトリ」列を「順序強制」列に切り替える。パトリの ○ は 1 にする（同じ数字はかな順なので、並びは変わらない）
+// 「予備1」に何か入力されているか、見出しが違えば、変えずに false を返す
+function upgradeOrder_(sh) {
+    const [head, ...rows] = sh.getDataRange().getDisplayValues(), now = String(head[ORDER_COL_ - 1] || '').trim(), cell = r => String(r[ORDER_COL_ - 1] || '').trim();
+    if (now === ORDER_) return true;
+    if (now !== 'パトリ' && (now !== '予備1' || rows.some(cell))) return false;
+    // 前の一覧にない値は書き込めないので、先に入力規則を新しくする
+    orderRule_(sh);
+    rows.forEach((r, i) => { if (cell(r) === '○') sh.getRange(i + 2, ORDER_COL_).setNumberFormat('@').setValue('1') });
+    sh.getRange(1, ORDER_COL_).setValue(ORDER_);
     return true;
 }
-// 旧版のパートタブに「乗り番の入力」列を足し、セクションに応じた値を入れる。D列を別の用途に使っていれば触らない（値はセクションから決まる）
+// 旧版のパートタブに「乗り番の入力」列を足し、セクションに応じた値を入れる。候補名を変える前の値は今の候補名に直す
+// D列を別の用途に使っていれば触らない（値はセクションから決まる）
 function upgradeParts_() {
-    const sh = book_().getSheetByName('パート'), rows = sh?.getDataRange().getDisplayValues() || [];
-    if (!rows.length || rows.some(r => String(r[3] || '').trim())) return;
+    const sh = book_().getSheetByName('パート'), rows = sh?.getDataRange().getDisplayValues() || [], now = rows.map(r => String(r[3] || '').trim());
+    if (!rows.length) return;
+    const empty = now.every(x => !x), old = now[0] === STYLE_HEAD_ && now.slice(1).some(x => STYLES_.some(y => y[1] === x));
+    if (!empty && !old) return;
     if (sh.getMaxColumns() < 4) sh.insertColumnAfter(3);
-    if (rows.length > 1) sh.getRange(2, 4, rows.length - 1, 1).setNumberFormat('@').setValues(rows.slice(1).map(r => [String(r[0]).trim() ? styleOf_('', String(r[1]).trim()) : '']));
+    // 一覧にない値は書き込めないので、先にプルダウンを新しくする
     dropdown_(sh, DROPDOWNS_.find(x => x[0] === 'パート' && x[1] === 4));
+    rows.forEach((r, i) => {
+        if (i && (empty ? String(r[0]).trim() : STYLES_.some(y => y[1] === now[i]))) sh.getRange(i + 1, 4).setNumberFormat('@').setValue(styleLabel_(now[i], String(r[1]).trim()));
+    });
     sh.getRange(1, 4).setValue(STYLE_HEAD_).setBackground('#BC241D').setFontColor('white');
 }
 // 団員タブに交互の背景色を付ける。セルの色ではなくシートの機能を使うので、並べ替えても縞が崩れない
@@ -126,14 +142,14 @@ function stripe_(sh) {
         sh.getRange(2, 1, sh.getMaxRows() - 1, 11).applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false).setFirstRowColor('#ffffff').setSecondRowColor('#f8eeec');
     } catch (e) { console.warn('交互の背景色を付けられませんでした: ' + e.message) }
 }
-// 団員タブ全体を、パートタブの順、（パトリ）、かな順に並べ替える。パートが不明の行、IDのない行の順で最後に置く
+// 団員タブ全体を、パートタブの順、順序強制の数字の順、かな順に並べ替える。パートが不明の行、IDのない行の順で最後に置く
 // 書式やメモも行と一緒に動くように、右端に順位の列を一時的に足してシートの並べ替えを使う。戻り値: 並びが変わったか
-function sortMembers_(parts, leader) {
+function sortMembers_(parts, ordered) {
     const sh = book_().getSheetByName('団員'), rows = sh.getDataRange().getDisplayValues().slice(1);
     const list = rows.map((r, i) => {
-        const part = parts.indexOf(partOf_(parts, r[3]));
-        return { r, i, at: [r[0] ? 0 : 1, part < 0 ? parts.length : part, leader && String(r[LEADER_COL_ - 1] || '').trim() === '○' ? 0 : 1] };
-    }).sort((a, b) => a.at[0] - b.at[0] || (a.at[0] ? 0 : a.at[1] - b.at[1] || a.at[2] - b.at[2] || byKana_(a.r, b.r)) || a.i - b.i);
+        const part = parts.indexOf(partOf_(parts, r[3])), n = ordered ? order_(r[ORDER_COL_ - 1]) : null;
+        return { r, i, at: [r[0] ? 0 : 1, part < 0 ? parts.length : part, n === null ? 1 : 0, n ?? 0] };
+    }).sort((a, b) => a.at[0] - b.at[0] || (a.at[0] ? 0 : a.at[1] - b.at[1] || a.at[2] - b.at[2] || a.at[3] - b.at[3] || byKana_(a.r, b.r)) || a.i - b.i);
     if (list.every((x, i) => x.i === i)) return false;
     const rank = []; list.forEach((x, i) => rank[x.i] = [String(i).padStart(6, '0')]);
     const col = sh.getMaxColumns() + 1;
@@ -239,7 +255,7 @@ function saveRoles_(d) {
             if (i < 1 || seen.has(x.id)) throw Error('団員が見つかりません。画面を開き直してください。何も保存していません');
             seen.add(x.id);
             if (!ok(x.was) || !ok(x.roles)) throw Error('変更を確認してください');
-            const now = roles_(row.slice(4, 7)), style = partOf_(parts, row[3])?.style || STYLES_[2], allow = style === STYLES_[0] ? ['', '1st', '2nd', '降り番'] : style === STYLES_[1] ? ['', '○', '降り番'] : null;
+            const now = roles_(row.slice(4, 7)), style = partOf_(parts, row[3])?.style || '自由入力', allow = style === '1st・2nd' ? ['', '1st', '2nd', '降り番'] : style === '○' ? ['', '○', '降り番'] : null;
             if (now.join('\n') !== x.was.join('\n')) throw Error(row[1] + ' さんの乗り番が、画面を開いた後に変わっています。画面を開き直してください。何も保存していません');
             const cells = row.slice(4, 7);
             x.roles.forEach((v, j) => {
@@ -263,7 +279,7 @@ function settingsState_() {
     // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
     return {
         ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
-        composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), leaderFirst: leaderFirst_()
+        composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET')
     };
 }
 // 画面に出すフォームの列。フォームを使っていなければ空
@@ -314,8 +330,6 @@ function saveSettings_(d) {
             out.SOURCE_SHEET = text(d.source, '前の管理表', 500);
         }
         composers.forEach((c, i) => out['COMPOSER_' + (i + 1)] = c);
-        if (typeof d.leaderFirst !== 'boolean') throw Error('パートリーダーの並び順を確認してください');
-        out.LEADER_FIRST = d.leaderFirst ? '' : 'NO';
         out.FORM_SHEET = text(d.form, 'フォームの回答先', 500);
         // フォームの列。見出しには改行も使えるので、長さだけを確かめる
         const cols = { tab: d.tab, ...d.cols }, use = !!out.FORM_SHEET;
@@ -372,7 +386,7 @@ function empty_() { setup_(true) }
 const unused_ = j => '曲' + (j + 1) + '（未使用）';
 const heads_ = songs => ({
     [ENTRY_]: ['エントリーID', '元行', '氏名', 'かな', 'パート', '申請内容', '候補ID', '処理', '団員ID', '回答日時', '乗り番・持ち替え希望'],
-    団員: ['ID', '氏名', 'かな', 'パート', ...songs.map((s, j) => s || unused_(j)), '参加開始日', '辞退日(当日から除外)', LEADER_, '予備2'],
+    団員: ['ID', '氏名', 'かな', 'パート', ...songs.map((s, j) => s || unused_(j)), '参加開始日', '辞退日(当日から除外)', ORDER_, '予備2'],
     パート: ['パート名', 'セクション', '打楽器なしの練習で除外', STYLE_HEAD_],
     練習: ['ID', '日付', '名称', '時間', '会場', '指導', '対象', '打楽器', '詳細', 'アクセス', '締切日', '段階', 'Notion ID', '同期状態'],
     履歴: ['団員ID', '練習ID', '回答', '到着', '退出', '運営保管欄', '曲別JSON', '更新日時', '版', '期限後'],
@@ -436,8 +450,7 @@ const DROPDOWNS_ = [
     [ENTRY_, 8, Object.values(ENTRY_STATE_), '登録・復帰する人と、氏名・かな・パートを直した人は「登録する」、登録しない人と退団・休団する人は「登録しない」にして、メニューの「エントリーを団員に反映」を実行。「登録済（自動）」はスクリプトが入れる値で、選ばない'],
     ['パート', 2, SECTIONS_, '団員画面の絞り込みと、練習タブG列（対象）の判定に使うセクション'],
     ['パート', 3, ['○'], '練習タブH列が「無」の練習で対象外にするパートに○'],
-    ['パート', 4, STYLES_, '運営パネルでの乗り番の入力方法。1st・2nd のパートは、全体の出欠も曲ごとの1st・2ndで分かれる'],
-    ['団員', LEADER_COL_, ['○'], 'パートリーダーに○。「エントリーを団員に反映」で、名簿のパートの先頭に並ぶ']
+    ['パート', 4, STYLES_.map(x => x[0]), '運営パネルでの乗り番の入力方法。「Vn（1st or 2nd）」のパートは、全体の出欠も曲ごとの1st・2ndで分かれる']
 ];
 // 処理が済んだ行（登録済（自動）・登録しない）を灰色にし、未処理の行を目立たせる
 function entryFormat_(b) {
@@ -454,6 +467,7 @@ function dropdowns_(b) {
         if (!sh) throw Error(x[0] + ' タブがありません');
         dropdown_(sh, x);
     }
+    orderRule_(b.getSheetByName('団員'));
 }
 const norm_ = s => String(s || '').normalize('NFKC').replace(/\s/g, '').toLowerCase();
 // 戻り値: エントリーに追加した件数
@@ -585,8 +599,8 @@ function approve_() {
         upgradeParts_();
         append_('団員', fresh);
         for (const t of todo) q.getRange(t.i + 1, 8).setValue(ENTRY_STATE_.done);
-        // 登録する人がいなくても、名簿全体を毎回並べ替える（かなやパトリの印を直した後にも使える）
-        const members = book_().getSheetByName('団員'), leader = upgradeLeader_(members), sorted = sortMembers_(parts, leader && leaderFirst_());
+        // 登録する人がいなくても、名簿全体を毎回並べ替える（かなや順序強制を直した後にも使える）
+        const members = book_().getSheetByName('団員'), ordered = upgradeOrder_(members), sorted = sortMembers_(parts, ordered);
         stripe_(members);
         const added = new Set(fresh.map(m => m[0])), rows = members.getDataRange().getDisplayValues().flatMap((r, i) => i && added.has(r[0]) ? [i + 1] : []);
         // 続いた行は「3〜5」のようにまとめる
@@ -598,7 +612,9 @@ function approve_() {
         if (back.length) msg.push('復帰: ' + names(back) + '（' + back.length + ' 人）');
         if (left.length) msg.push('退団・休団: ' + names(left) + '（' + left.length + ' 人、' + today_() + ' から）');
         if (sorted) msg.push('名簿を並べ替えました');
-        if (!leader) msg.push('団員タブJ列に入力があるか、見出しが違うため、パトリの印は使えません。J列を空にして見出しを「予備1」にし、もう一度実行してください');
+        if (!ordered) msg.push('団員タブJ列に入力があるか、見出しが違うため、順序強制は使えません。J列を空にして見出しを「予備1」にし、もう一度実行してください');
+        const odd = ordered ? members.getDataRange().getDisplayValues().slice(1).filter(r => String(r[ORDER_COL_ - 1] || '').trim() && order_(r[ORDER_COL_ - 1]) === null) : [];
+        if (odd.length) msg.push('順序強制が数字でないため、空欄と同じに並べました: ' + names(odd));
         if (stray.length) msg.push('エントリー ' + stray.slice(0, 5).join('・') + (stray.length > 5 ? ' ほか' : '') + ' 行目は「' + ENTRY_STATE_.done + '」ですが団員タブにいません。登録するなら H列を「' + ENTRY_STATE_.yes + '」にして、もう一度実行してください');
         notify_(msg.join('。'), 20)
         return { added: fresh.length, known, changed: changed.map(t => t.to[1]), back: back.map(m => m[1]), left: left.map(m => m[1]), rows, stray };
