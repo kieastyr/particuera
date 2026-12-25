@@ -11,6 +11,7 @@ function demoReply(action, data) {
     if (action === 'planner') return { state: demo() };
     if (action === 'saveSlots') { demoSlots[data.id] = [...data.rows].sort((x, y) => x[1].localeCompare(y[1])); if (data.final) demoFixed.push(data.id); return { state: demo(), notes: [data.final ? '確定しました（体験版では、この画面の表示だけが変わります）' : '下書きを保存しました（体験版では、ページを開いている間だけ残ります）'] } }
     if (action === 'settings') return { state: { ...demoSetup(), ready: true, hasPassword: true, songs: ['序曲', '組曲', '交響曲'] } };
+    if (action === 'notionColumns') return { source: 'demo', sources: [{ id: 'demo', name: '練習予定' }], columns: [['Name', 'title'], ['日付', 'date'], ['時間', 'rich_text'], ['会場名', 'rollup'], ['指揮者', 'rollup'], ['打楽器', 'checkbox'], ['アクセス', 'url']].map(([name, type]) => ({ name, type })) };
     if (action === 'roles') return { state: demoList() };
     if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }
     if (action === 'move') { demoMoved = data.to; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }

@@ -1,16 +1,67 @@
 // 任意の取り込み（Notion は読むだけ）。Notion の合奏予定DB
+// 使う列は「設定の確認・変更」で選ぶ。一つも登録されていなければ NC_ の列名を使う。登録があれば、空の項目は「使わない」とみなす
 const NC_ = { title: 'Name', date: '日付', time: '時間', place: '会場名', url: 'アクセス', teacher: '指揮者', perc: '打楽器' };
-function notion_(path, body) {
-    const token = prop_().getProperty('NOTION_TOKEN');
+const NOTION_KEYS_ = { title: 'NOTION_COL_TITLE', date: 'NOTION_COL_DATE', time: 'NOTION_COL_TIME', place: 'NOTION_COL_PLACE', url: 'NOTION_COL_URL', teacher: 'NOTION_COL_TEACHER', perc: 'NOTION_COL_PERC' };
+const NOTION_TYPES_ = ['title', 'rich_text', 'select', 'status', 'multi_select', 'formula', 'rollup', 'date', 'checkbox', 'people', 'url', 'number', 'email', 'phone_number'];
+function notionCols_() {
+    const own = Object.fromEntries(Object.entries(NOTION_KEYS_).map(([k, p]) => [k, prop_().getProperty(p) || '']));
+    return Object.values(own).some(Boolean) ? own : { ...NC_ };
+}
+// 画面に渡す設定。シークレットは値を渡さず、設定済みかどうかだけを渡す
+function notionState_() {
+    const get = k => (prop_().getProperty(k) || '').trim();
+    return { on: get('NOTION_ENABLED') === 'YES', hasToken: !!get('NOTION_TOKEN'), url: get('NOTION_DATABASE_ID'), source: get('NOTION_SOURCE_ID'), cols: notionCols_() };
+}
+// データベースのURLかIDから、末尾の32文字のIDを読む。読めなければ空文字
+function notionId_(raw) { const m = String(raw).trim().replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/-/g, '').match(/[0-9a-f]{32}$/i); return m ? m[0].toLowerCase() : '' }
+// データベースの列を読み、画面で選べるようにする。保存はしない。ページの中身は読まない
+// d: { token: 空なら保存済みのもの, url, source: データソースが複数あるときに選んだID }
+function notionColumns_(d) {
+    if (!d || ![d.token, d.url, d.source].every(v => typeof v === 'string' && v.length <= 1000)) throw Error('Notion の設定を確認してください');
+    const token = d.token.trim() || prop_().getProperty('NOTION_TOKEN') || '', id = notionId_(d.url);
+    if (!token) throw Error('Notion のシークレットを入力してください');
+    if (!/^[\x21-\x7e]+$/.test(token)) throw Error('Notion のシークレットに使えない文字があります。コピーし直してください');
+    if (d.url.trim() ? !id : !notionId_(d.source)) throw Error('Notion のデータベースのURLを入力してください。データベースをページとして開いたときのURLです');
+    const sources = id ? (notion_('databases/' + id, null, token).data_sources || []).map(s => ({ id: s.id, name: s.name || '（名前なし）' })) : [{ id: d.source, name: '' }];
+    if (!sources.length) throw Error('このデータベースからは練習予定を読めません。リンクドビューの場合は、元のデータベースのURLを入力してください');
+    const source = (sources.find(s => notionId_(s.id) === notionId_(d.source)) || sources[0]).id;
+    const columns = Object.entries(notion_('data_sources/' + source, null, token).properties || {}).filter(([, p]) => NOTION_TYPES_.includes(p.type)).map(([name, p]) => ({ name, type: p.type }));
+    return { source, sources, columns };
+}
+// 設定画面から保存する値を確かめる。戻り値はスクリプト プロパティに書く値（空文字は削除）
+function notionSettings_(d) {
+    if (!d || typeof d.on !== 'boolean') throw Error('Notion の設定を確認してください');
+    if (!d.on) return { NOTION_ENABLED: '' };
+    const now = notionState_(), cols = d.cols || {}, out = { NOTION_ENABLED: 'YES' };
+    for (const [k, p] of Object.entries(NOTION_KEYS_)) {
+        if (typeof cols[k] !== 'string' || cols[k].length > 500) throw Error('Notion の列を確認してください');
+        out[p] = cols[k];
+    }
+    if (!cols.title || !cols.date) throw Error('Notion の列を読み込み、名称と日付の列を選んでください');
+    const picked = Object.keys(NOTION_KEYS_).map(k => cols[k]).filter(Boolean);
+    if (new Set(picked).size !== picked.length) throw Error('Notion の列は、項目ごとに別の列を選んでください');
+    // Notion に関わる値を変えたときだけ調べる。Notion につながらないときも、ほかの設定は変えられるようにする
+    if (now.on && !String(d.token).trim() && d.url === now.url && d.source === now.source && Object.keys(NOTION_KEYS_).every(k => cols[k] === now.cols[k])) return {};
+    const r = notionColumns_(d), lack = picked.filter(x => !r.columns.some(c => c.name === x));
+    if (d.source && notionId_(r.source) !== notionId_(d.source)) throw Error('Notion のデータベースが変わっています。列を読み込み直してください');
+    if (lack.length) throw Error('Notion のデータベースに' + lack.map(x => '「' + x + '」').join('') + 'の列がありません。列を読み込み直してください');
+    out.NOTION_DATABASE_ID = notionId_(d.url); out.NOTION_SOURCE_ID = r.source;
+    if (d.token.trim()) out.NOTION_TOKEN = d.token.trim();
+    return out;
+}
+function notion_(path, body, token = prop_().getProperty('NOTION_TOKEN')) {
     if (!token) throw Error('NOTION_TOKEN 未設定');
     const opt = { headers: { Authorization: 'Bearer ' + token, 'Notion-Version': '2025-09-03' }, followRedirects: false, muteHttpExceptions: true };
     if (body) Object.assign(opt, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body) });
     const response = UrlFetchApp.fetch('https://api.notion.com/v1/' + path, opt);
-    if (response.getResponseCode() !== 200) throw Error('Notion取得失敗 ' + response.getResponseCode() + ' 接続権限とIDを確認');
+    if (response.getResponseCode() !== 200) {
+        const code = response.getResponseCode();
+        throw Error('Notion取得失敗 ' + code + '。' + (code === 401 ? 'シークレットを確認してください' : code === 404 ? 'データベースのURLと、データベースにインテグレーションの接続を追加したかを確認してください' : '時間をおいてやり直し、続くときはインテグレーションの権限を確認してください'));
+    }
     return JSON.parse(response.getContentText());
 }
 function field_(p) {
-    if (!p) throw Error('Notion列名とNC_設定を確認');
+    if (!p) throw Error('列がありません。「設定の確認・変更」の Notion 連携で、列を読み込んで選び直してください');
     const x = p[p.type];
     switch (p.type) {
         case 'title': case 'rich_text': return x.map(i => i.plain_text).join('');
@@ -48,14 +99,16 @@ function syncNotion_() {
         if (cursor) Utilities.sleep(400);
     } while (cursor);
     // ロールアップが空の件数。リレーション先DBに接続がないと、エラーにならず空で返る
-    const emptyRollup = {};
+    const emptyRollup = {}, cols = notionCols_();
     const items = pages.map(page => {
+        // 使わない列は undefined にして、練習タブの今の値を残す
         const read = k => {
-            const p = page.properties[NC_[k]]; let v;
-            try { v = field_(p) } catch (e) { throw Error('Notionの「' + NC_[k] + '」列: ' + e.message) }
-            if (p.type === 'rollup' && !v) emptyRollup[NC_[k]] = (emptyRollup[NC_[k]] || 0) + 1;
+            if (!cols[k]) return undefined;
+            const p = page.properties[cols[k]]; let v;
+            try { v = field_(p) } catch (e) { throw Error('Notionの「' + cols[k] + '」列: ' + e.message) }
+            if (p.type === 'rollup' && !v) emptyRollup[cols[k]] = (emptyRollup[cols[k]] || 0) + 1;
             return v;
-        }, link = page.properties[NC_.url];
+        }, link = page.properties[cols.url];
         const url = link?.rich_text?.find(x => x.href)?.href || read('url');
         const d = date_(read('date')), title = read('title');
         if (!d || !title || !page.id) throw Error('日付・名称のない行があります。取り込みを中止しました');
@@ -76,8 +129,8 @@ function merge_(items) {
     if (new Set(ids).size !== ids.length) throw Error('練習タブのNotion ID重複');
     const actions = [], fresh = [];
     for (const item of items) {
-        const { id, d, title, time, place, url, teacher, perc } = item;
-        const idx = rows.findIndex(r => r[12] === id);
+        const idx = rows.findIndex(r => r[12] === item.id), old = rows[idx] || [], or = (v, c) => v === undefined ? old[c] ?? '' : v;
+        const { id, d, title } = item, time = or(item.time, 3), place = or(item.place, 4), teacher = or(item.teacher, 5), perc = or(item.perc, 7), url = or(item.url, 9);
         if (idx < 0) {
             fresh.push([uuid_(), d, title, time, place, teacher, /分奏/.test(title) ? '' : '木管, 金管, 弦, 打楽器', perc, '', url, '', '開催未定', id, '新規・対象確認']);
             continue;

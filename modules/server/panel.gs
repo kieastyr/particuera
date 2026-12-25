@@ -2,7 +2,7 @@
 // google.script.run から呼ぶ関数は末尾 _ を付けられず、団員向けWebアプリからも呼べてしまう。そこで入口を admin だけにし、
 // 管理表のメニューから開いたときに発行した鍵（6時間有効）がない呼び出しは、何もせずに断る
 const ADMIN_KEY_ = 'admin/';
-const ADMIN_ACTIONS_ = { columns: d => formColumns_(d), source: d => sourceInfo_(d), save: d => saveSettings_(d), initialize: d => initialize_(d),
+const ADMIN_ACTIONS_ = { columns: d => formColumns_(d), notionColumns: d => notionColumns_(d), source: d => sourceInfo_(d), save: d => saveSettings_(d), initialize: d => initialize_(d),
     panel: () => ({ state: panelState_(), notes: [] }), settings: () => ({ state: { ...settingsState_(), mode: 'setup' }, notes: [] }), planner: () => ({ state: plannerData_(), notes: [] }),
     roles: () => ({ state: rolesState_(), notes: [] }), saveRoles: d => { const n = saveRoles_(d); return { state: rolesState_(), notes: [n + ' 人の乗り番を保存しました'] } },
     saveSlots: d => { const n = saveSlots_(d); return { state: plannerData_(), notes: [n] } },

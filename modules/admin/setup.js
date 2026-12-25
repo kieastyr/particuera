@@ -7,7 +7,7 @@ function bootSetup(d) {
     D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
     step = 0; notes = []; error = ''; fill(d); show()
 }
-function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false } }
+function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false, notion: { on: false, hasToken: false, url: '', source: '', ...d.notion, token: '', cols: { ...d.notion?.cols }, sheet: null } } }
 // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
 const get = path => path.split('.').reduce((o, k) => o[k], F);
 function set(path, v) { const [k, i] = path.split('.'); if (i === undefined) F[k] = v; else F[k][i] = v }
@@ -34,6 +34,31 @@ function columns() {
     call('columns', { form: F.form, tab: F.tab }, 'フォームの列を読み込んでいます…', r => {
         F.sheet = r; F.tab = r.tab;
         for (const [k] of COLUMNS) if (!r.columns.includes(F.cols[k])) F.cols[k] = guess(k, r.columns)
+    })
+}
+// Notion 連携。列はデータベースから読み込んで選ぶ。シークレットは画面に戻ってこないので、変えるときだけ入れる
+const NOTION_COLUMNS = [['title', '名称（必須）', /^name$|名称|名前|タイトル/i, ['title']], ['date', '日付（必須）', /日付|日時|date/i, ['date']], ['time', '時間（任意）', /時間|時刻/], ['place', '会場（任意）', /会場|場所/], ['teacher', '指導（任意）', /指揮|指導|講師|トレーナー/], ['perc', '打楽器の有無（任意）', /打楽器/], ['url', 'アクセスのURL（任意）', /アクセス|地図|url/i]];
+function notionFields() {
+    const n = F.notion, pick = (value, list, action) => '<select onchange="' + action + '">' + options(list, value) + '</select></label>';
+    return '<label><input type="checkbox"' + (n.on ? ' checked' : '') + ' onchange="F.notion.on=this.checked;show()">Notion から練習予定を取り込む</label>' + (!n.on ? '<small>練習予定を Notion のデータベースで管理しているときだけ使います。Notion には書き込みません。</small>' :
+        '<small>先に Notion で内部インテグレーションを作り、練習予定のデータベースの「接続」に追加します。会場などを別のデータベースから引いているときは、そのデータベースにも追加します。</small>' +
+        '<label>シークレット<input type="password" autocomplete="off" spellcheck="false" value="' + esc(n.token) + '" oninput="F.notion.token=this.value"' + (n.hasToken ? ' placeholder="変えるときだけ入力"' : '') + '><small>' + (n.hasToken ? '設定済みです。空欄なら今のもののままです。' : 'インテグレーションの画面に出る「内部インテグレーションシークレット」です。') + '</small></label>' +
+        field('notion.url', 'データベースのURL', '練習予定のデータベースをページとして開いたときのURLです。') + '<p>' + button('列を読み込む', 'notionColumns()') + '</p>' +
+        (n.sheet ? '<div class="box">' + (n.sheet.sources.length > 1 ? '<label>データソース' + pick(n.source, n.sheet.sources.map(s => [s.id, s.name]), 'F.notion.source=this.value;notionColumns()') : '') +
+            NOTION_COLUMNS.map(([k, t]) => '<label>' + t + pick(n.cols[k] || '', [['', k === 'title' || k === 'date' ? '選んでください' : '使わない'], ...n.sheet.columns.map(c => [c.name, c.name])], 'F.notion.cols.' + k + '=this.value')).join('') +
+            '<small>使わない項目は、取り込んでも練習タブの今の値を変えません。</small></div>' :
+            n.hasToken && n.url + n.source ? '<small>今の列: ' + NOTION_COLUMNS.filter(([k]) => n.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + esc(n.cols[k])).join('、') + '</small>' : ''))
+}
+function notionColumns() {
+    const n = F.notion;
+    call('notionColumns', { token: n.token, url: n.url, source: n.source }, 'Notion の列を読み込んでいます…', r => {
+        n.sheet = r; n.source = r.source;
+        const names = r.columns.map(c => c.name), used = NOTION_COLUMNS.map(([k]) => n.cols[k]).filter(x => names.includes(x));
+        // 今の列がなければ、種類と列名から推測する。同じ列は2度選ばない
+        for (const [k, , re, types] of NOTION_COLUMNS) if (!names.includes(n.cols[k])) {
+            const free = r.columns.filter(c => !used.includes(c.name)), kind = types ? free.filter(c => types.includes(c.type)) : free;
+            n.cols[k] = (kind.find(c => re.test(c.name)) || types && kind[0] || {}).name || ''; if (n.cols[k]) used.push(n.cols[k])
+        }
     })
 }
 const composerFields = () => [0, 1, 2].map(i => (D.ready || !F.empty) && !F.songs[i] ? '' : D.ready || !F.empty ? field('composers.' + i, '「' + esc(F.songs[i]) + '」の作曲者（任意）') :
@@ -88,7 +113,7 @@ function move(n) {
 }
 function editing() {
     return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。</small>' + composerFields() +
-        '<h2>名簿</h2>' + formField() +
+        '<h2>名簿</h2>' + formField() + '<h2>Notion 連携（任意）</h2>' + notionFields() +
         notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
 }
 function created() {
@@ -98,7 +123,7 @@ function created() {
     if (!F.empty) return '<h2>タブができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>団員・練習・履歴のタブに、前のスプレッドシートの内容が入っていることを確かめます</li><li>Notion 連携とフォームの自動取り込みを使っていた場合は、もう一度設定します</li><li>このスプレッドシートの Apps Script の「デプロイ」で団員画面を公開し、URLをコピーします</li><li>前のスプレッドシートの「運営パネル」→「新しいスプレッドシートへの移転」に、そのURLを入れます。前のURLを開いた団員に、新しい画面を案内します。この項目がない版（0.4.0 まで）では、前の Apps Script でデプロイをアーカイブします</li><li>新しいURLを団員にも知らせます</li>' + last + '</li></ol>' + open;
     return '<h2>タブができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>「パート」タブを、団体で使うパート名に合わせます</li><li>名簿と乗り番を入れます</li><li>練習予定を入れます</li><li>Apps Script の「デプロイ」で団員画面を公開します</li>' + last + '。乗り番は「運営パネル」からも入力できます</li></ol>' + open + '<p><small>詳しい手順は、導入ガイドの手順4以降にあります。途中で閉じても、作ったタブはそのまま残ります。</small></p>'
 }
-const values = () => ({ ...F, sheet: undefined, from: undefined, loaded: undefined, source: F.empty ? '' : F.source });
+const values = () => ({ ...F, sheet: undefined, from: undefined, loaded: undefined, source: F.empty ? '' : F.source, notion: D.ready ? { on: F.notion.on, token: F.notion.token, url: F.notion.url, source: F.notion.source, cols: F.notion.cols } : undefined });
 function save() { call('save', values(), '保存しています…', r => { D = { ...D, ...r.state }; notes = ['保存しました', ...r.notes]; fill(D) }) }
 // 保存と作成は別の呼び出しにする（曲名は呼び出しの始めに読み込まれるため）
 function create() {
@@ -112,7 +137,7 @@ function call(action, data, text, done) {
     const ok = r => { busy = ''; done(r); show() }, ng = e => { busy = ''; error = String(e?.message || e).replace(/^(?:Error|エラー): /, ''); show() };
     if (D.demo && !SETUP.includes(action)) return setTimeout(() => ok(demoReply(action, data)), 300);
     if (D.demo && action === 'source') return setTimeout(() => ok({ songs: ['序曲', '組曲', ''], skipped: 0, counts: { members: 30, events: 9, answers: 180, entries: 32 }, settings: { title: '架空フィルハーモニー', composers: ['シュルト', 'ラムース', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, calendar: true } }), 300);
-    if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, hasPassword: true, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);
+    if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, hasPassword: true, notion: { ...F.notion, sheet: null, token: '', hasToken: F.notion.hasToken || !!F.notion.token }, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);
     google.script.run.withSuccessHandler(ok).withFailureHandler(ng).admin(D.token, action, data)
 }
 const SETUP = ['columns', 'source', 'save', 'initialize'];
