@@ -38,7 +38,7 @@ function readKeep_(file) {
 function openInput_(k, name, raw) {
     let id, file;
     try { id = sheetId_(k, raw) } catch (e) { throw Error(name + 'は、スプレッドシートのURLを入力してください。フォームの編集画面や回答画面のURLではありません') }
-    if (id === SpreadsheetApp.getActiveSpreadsheet().getId()) throw Error(name + 'に、この管理表が指定されています。別のスプレッドシートのURLを入力してください');
+    if (id === SpreadsheetApp.getActiveSpreadsheet().getId()) throw Error(name + 'に、このスプレッドシートが指定されています。別のスプレッドシートのURLを入力してください');
     try { file = SpreadsheetApp.openById(id) } catch (e) { throw Error(name + 'を開けませんでした。URLと、このアカウントで開けるかを確認してください') }
     return file;
 }
@@ -77,7 +77,7 @@ function saveSettings_(d) {
             if (!used.length) throw Error('曲名を1曲以上入力してください');
             if (new Set(used).size !== used.length || used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
             songs.forEach((s, i) => { if (!s && composers[i]) throw Error('曲' + (i + 1) + ' の曲名を入力するか、作曲者を消してください'); out['SONG_' + (i + 1)] = s });
-            out.SOURCE_SHEET = text(d.source, '前の管理表', 500);
+            out.SOURCE_SHEET = text(d.source, '前のスプレッドシート', 500);
         }
         composers.forEach((c, i) => out['COMPOSER_' + (i + 1)] = c);
         out.FORM_SHEET = text(d.form, 'フォームの回答先', 500);
@@ -98,8 +98,8 @@ function saveSettings_(d) {
         }
         if (out.SOURCE_SHEET) {
             // 曲名は出欠の記録や時間割を結び付ける鍵なので、空白も含めて元の表と同じ文字で保存する
-            const file = openInput_('SOURCE_SHEET', '前の管理表', out.SOURCE_SHEET), songs = readSource_(file).songs, kept = readKeep_(file);
-            if (songs.some((x, i) => x.trim() !== out['SONG_' + (i + 1)])) throw Error('曲名が前の管理表と違います。前の画面に戻り、前の管理表を読み込み直してください');
+            const file = openInput_('SOURCE_SHEET', '前のスプレッドシート', out.SOURCE_SHEET), songs = readSource_(file).songs, kept = readKeep_(file);
+            if (songs.some((x, i) => x.trim() !== out['SONG_' + (i + 1)])) throw Error('曲名が前のスプレッドシートと違います。前の画面に戻り、前のスプレッドシートを読み込み直してください');
             songs.forEach((x, i) => out['SONG_' + (i + 1)] = x);
             // カレンダーの設定は画面にないので、控えから直接写す。先に登録されていれば変えない
             for (const k of ['CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];

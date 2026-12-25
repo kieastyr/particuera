@@ -12,7 +12,7 @@ const ADMIN_ACTIONS_ = { columns: d => formColumns_(d), source: d => sourceInfo_
 };
 function adminToken_() { const t = uuid_() + uuid_(); CacheService.getScriptCache().put(ADMIN_KEY_ + t, '1', 21600); return t }
 function admin(token, action, data) {
-    if (typeof token !== 'string' || !/^[\w-]{20,100}$/.test(token) || CacheService.getScriptCache().get(ADMIN_KEY_ + token) !== '1') throw Error('画面を開いてから時間がたったため、操作できません。管理表の「PartiCuera」メニューから開き直してください');
+    if (typeof token !== 'string' || !/^[\w-]{20,100}$/.test(token) || CacheService.getScriptCache().get(ADMIN_KEY_ + token) !== '1') throw Error('画面を開いてから時間がたったため、操作できません。スプレッドシートの「PartiCuera」メニューから開き直してください');
     if (typeof action !== 'string' || !Object.prototype.hasOwnProperty.call(ADMIN_ACTIONS_, action)) throw Error('操作を確認してください');
     return ADMIN_ACTIONS_[action](data);
 }

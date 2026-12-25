@@ -5,7 +5,7 @@ function initialize_(d) {
     setup_(d.empty);
     // カレンダーは管理表ができてから作る。失敗しても管理表はそのまま使えるので、知らせるだけにする
     const notes = [];
-    if (d.calendar === true && !prop_().getProperty('CALENDAR_ID')) try { calendarNew_(); notes.push(notice_ + '。練習予定を入れた後、運営パネルで書き出しと団員への案内をします') } catch (e) { notes.push('Google カレンダーは作れませんでした（' + e.message + '）。管理表はできています。カレンダーは、後から運営パネルで作れます') }
+    if (d.calendar === true && !prop_().getProperty('CALENDAR_ID')) try { calendarNew_(); notes.push(notice_ + '。練習予定を入れた後、運営パネルで書き出しと団員への案内をします') } catch (e) { notes.push('Google カレンダーは作れませんでした（' + e.message + '）。タブはできています。カレンダーは、後から運営パネルで作れます') }
     return { state: settingsState_(), notes };
 }
 // 初期化で作るタブ（左からの順）
@@ -13,10 +13,10 @@ const TABS_ = [ENTRY_, '団員', 'パート', '練習', '履歴', SLOTS_];
 // 初期化してよい表か。当てはまった理由ごとに、直し方を添えて止める
 function blank_(db, SRC, FORM) {
     const known = prop_().getProperty('db'), again = '新しい空のスプレッドシートを作り、Apps Script を入れて手順1からやり直してください';
-    if (known === db.getId()) throw Error('この管理表は初期化済みです（スクリプト プロパティ db にこの表のIDがあります）。初期化をやり直す必要はありません。作り直したい場合は、' + again);
-    if (known) throw Error('このスクリプトは別の管理表で初期化済みです（スクリプト プロパティ db に別の表のIDがあります）。' + again + '。db を消すと、元の管理表の団員画面が動かなくなります');
-    if (db.getId() === SRC) throw Error('この表は SOURCE_SHEET（前の管理表）に指定されています。引き継ぎ先には、それとは別の、新しい空のスプレッドシートを使ってください');
-    if (db.getId() === FORM) throw Error('この表は FORM_SHEET（フォームの回答先）に指定されています。管理表にはフォームの回答先とは別の、新しい空のスプレッドシートを使ってください');
+    if (known === db.getId()) throw Error('このスプレッドシートは初期化済みです（スクリプト プロパティ db にこの表のIDがあります）。初期化をやり直す必要はありません。作り直したい場合は、' + again);
+    if (known) throw Error('このスクリプトは別のスプレッドシートで初期化済みです（スクリプト プロパティ db に別の表のIDがあります）。' + again + '。db を消すと、元のスプレッドシートの団員画面が動かなくなります');
+    if (db.getId() === SRC) throw Error('この表は SOURCE_SHEET（前のスプレッドシート）に指定されています。引き継ぎ先には、それとは別の、新しい空のスプレッドシートを使ってください');
+    if (db.getId() === FORM) throw Error('この表は FORM_SHEET（フォームの回答先）に指定されています。PartiCuera にはフォームの回答先とは別の、新しい空のスプレッドシートを使ってください');
     // ほかのタブがあっても、作るタブと名前が重ならなければよい。既存のタブには書き込まない
     const same = db.getSheets().map(s => s.getName()).filter(n => TABS_.includes(n));
     // 前に使った表の控えが隠れて残っていても、初期化のときに書き直すので止めない
@@ -38,14 +38,14 @@ const heads_ = songs => ({
 // 戻り値: { songs: E〜G列ぶんの曲名, tables: { タブ名: 行 }, skipped: IDなどがなく移さない行の数 }
 function readSource_(file) {
     const q = a => a.map(x => '「' + x + '」').join(''), lack = TABS_.filter(n => !file.getSheetByName(n));
-    if (lack.length) throw Error('前の管理表に' + q(lack) + 'タブがありません（今あるタブ: ' + q(file.getSheets().map(s => s.getName())) + '）。PartiCuera で作った管理表のURLを指定してください');
+    if (lack.length) throw Error('前のスプレッドシートに' + q(lack) + 'タブがありません（今あるタブ: ' + q(file.getSheets().map(s => s.getName())) + '）。PartiCuera で作ったスプレッドシートのURLを指定してください');
     const values = Object.fromEntries(TABS_.map(n => [n, file.getSheetByName(n).getDataRange().getDisplayValues()]));
     const songs = [4, 5, 6].map((c, j) => { const t = String(values.団員[0]?.[c] || ''); return t === unused_(j) ? '' : t }), used = songs.filter(x => x.trim());
-    if (!used.length || new Set(used).size !== used.length) throw Error('前の管理表の団員タブのE〜G列の見出しから、曲名を読み取れません');
+    if (!used.length || new Set(used).size !== used.length) throw Error('前のスプレッドシートの団員タブのE〜G列の見出しから、曲名を読み取れません');
     const tables = {}; let skipped = 0;
     for (const [n, head] of Object.entries(heads_(songs))) {
         const bad = head.findIndex((h, c) => String(values[n][0]?.[c] || '') !== h);
-        if (bad >= 0) throw Error('前の管理表の「' + n + '」タブの ' + String.fromCharCode(65 + bad) + ' 列の見出しが「' + head[bad] + '」ではありません（今の見出し:「' + (values[n][0]?.[bad] || '空') + '」）。版の違う管理表か、見出しを変えた管理表は引き継げません');
+        if (bad >= 0) throw Error('前のスプレッドシートの「' + n + '」タブの ' + String.fromCharCode(65 + bad) + ' 列の見出しが「' + head[bad] + '」ではありません（今の見出し:「' + (values[n][0]?.[bad] || '空') + '」）。版の違うスプレッドシートか、見出しを変えたスプレッドシートは引き継げません');
         const rows = values[n].slice(1).filter(x => x.slice(0, head.length).some(v => String(v).trim()));
         tables[n] = rows.filter(x => x[0]).map(x => head.map((_, c) => x[c] ?? ''));
         skipped += rows.length - tables[n].length;
@@ -54,8 +54,8 @@ function readSource_(file) {
 }
 // 引き継ぐ内容を画面で確かめるための件数。氏名や回答は返さない
 function sourceInfo_(d) {
-    if (typeof d?.source !== 'string' || !d.source.trim()) throw Error('前の管理表のURLを入力してください');
-    const file = openInput_('SOURCE_SHEET', '前の管理表', d.source), { songs, tables, skipped } = readSource_(file), k = readKeep_(file);
+    if (typeof d?.source !== 'string' || !d.source.trim()) throw Error('前のスプレッドシートのURLを入力してください');
+    const file = openInput_('SOURCE_SHEET', '前のスプレッドシート', d.source), { songs, tables, skipped } = readSource_(file), k = readKeep_(file);
     const settings = k && { title: k.TITLE, composers: [k.COMPOSER_1, k.COMPOSER_2, k.COMPOSER_3], form: k.FORM_SHEET, tab: k.FORM_TAB, cols: Object.fromEntries(['name', 'part', 'kana', 'wish'].map(c => [c, k[FORM_KEYS_[c]]])), calendar: !!k.CALENDAR_ID };
     return { songs, skipped, settings, counts: { members: tables.団員.length, events: tables.練習.length, answers: tables.履歴.length, entries: tables[ENTRY_].length } };
 }
@@ -68,7 +68,7 @@ function setup_(empty) {
         blank_(db, SRC, FORM);
         // 引き継ぐときは、IDを含めてそのまま写す。団員・練習・回答の結び付きが保たれる
         const from = empty ? null : readSource_(SpreadsheetApp.openById(SRC)), show = a => a.map(x => x || '（空）').join('、');
-        if (from && from.songs.join('\n') !== columns_().join('\n')) throw Error('曲名（スクリプト プロパティ SONG_1〜3）が前の管理表と違います。前の管理表: ' + show(from.songs) + '／設定: ' + show(columns_()));
+        if (from && from.songs.join('\n') !== columns_().join('\n')) throw Error('曲名（スクリプト プロパティ SONG_1〜3）が前のスプレッドシートと違います。前のスプレッドシート: ' + show(from.songs) + '／設定: ' + show(columns_()));
         // 途中で失敗したら、db と作ったタブを消して実行前に戻す（同じ表でやり直せるようにする）
         const made = [], had = !!db.getSheetByName(KEEP_);
         prop_().setProperty('db', db.getId());

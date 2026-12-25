@@ -1,6 +1,6 @@
 function book_() {
     const id = prop_().getProperty('db');
-    if (!id) throw Error('管理表が初期化されていません（スクリプト プロパティ db がありません）。PartiCuera メニューの「初期設定」を先に済ませてください。初期化済みの管理表で db を消した場合は、この管理表のIDを db に登録し直します');
+    if (!id) throw Error('スプレッドシートの初期設定が済んでいません（スクリプト プロパティ db がありません）。PartiCuera メニューの「初期設定」を先に済ませてください。初期化済みのスプレッドシートで db を消した場合は、このスプレッドシートのIDを db に登録し直します');
     return SpreadsheetApp.openById(id);
 }
 const SLOTS_ = '時間割詳細';

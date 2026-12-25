@@ -16,14 +16,14 @@ function run(action, text, data = {}) { call(action, data, text, r => { enter(r.
 const act = (name, js, hint, main) => button(name, js, main) + (hint ? '<small>' + hint + '</small>' : '');
 function panel() {
     const q = D.entries, wait = q.todo + q.check;
-    return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>この管理表の団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
+    return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>このスプレッドシートの団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
         act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
         (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
-        act('エントリーを団員に反映', "run('approve','反映しています… 管理表に確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
+        act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
         (D.form ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
         '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')") : '') + calendarBox() + '</div>' +
         '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
-        act('管理表を更新する', "run('upgrade','管理表を確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
+        act('タブを新しい版に合わせる', "run('upgrade','タブを確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
 }
 // カレンダー連携。作る → 書き出す → 公開範囲を決めて団員に案内する、の順に出す。書き出し先がなければ書き出しのボタンは出さない
 function calendarBox() {
@@ -36,12 +36,12 @@ function calendarBox() {
 let moveTo = '';
 function moving() {
     const on = D.moved && D.moved !== 'PAUSE';
-    return '<h2>新しい管理表への移転</h2><div class="box menu"><small>新しい版の管理表へ引き継ぐときに使います。</small>' +
+    return '<h2>新しいスプレッドシートへの移転</h2><div class="box menu"><small>新しい版のスプレッドシートへ引き継ぐときに使います。</small>' +
         (D.moved ? '' : act('団員画面を止める', "run('move','団員画面を止めています…',{to:'PAUSE'})", '引き継ぐ前に押します。団員には移転の準備中と表示し、回答を受け付けません。')) +
         (on ? '<div style="overflow-wrap:anywhere"><small>案内先: ' + esc(D.moved) + '</small></div>' : '') +
         '<label>新しい団員画面のURL<input type="text" autocomplete="off" spellcheck="false" value="' + esc(moveTo) + '" oninput="moveTo=this.value"></label>' +
         act(on ? '案内先を変える' : '新しい画面を案内する', 'sendTo()', '前のURLを開いた団員に、新しい画面へのリンクを表示します。') +
-        (D.moved ? act('この団員画面を再開する', "run('move','再開しています…',{to:''})", '移転をやめて、この管理表を使い続けるときに押します。') : '') + '</div>'
+        (D.moved ? act('この団員画面を再開する', "run('move','再開しています…',{to:''})", '移転をやめて、このスプレッドシートを使い続けるときに押します。') : '') + '</div>'
 }
 function sendTo() {
     if (!moveTo.trim()) { notes = []; error = '新しい団員画面のURLを入力してください'; show(); return window.scrollTo?.(0, 0) }
