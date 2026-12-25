@@ -307,6 +307,8 @@ planLayer='';render();assert.equal(($('app').innerHTML.match(/data-s="未回答"
 const plan=$('app').innerHTML;assert.equal(view,'plan');assert($('foot').hidden);assert.equal((plan.match(/<details class="plan">/g)||[]).length,9);assert(!/class="plan" open/.test(plan));assert(/<h3 class="month">\\d{4}年\\d{1,2}月</.test(plan));assert(plan.includes('シュルト：序曲'));assert(plan.includes('体験版では無効'));
 D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().includes('href="https://calendar.google.com/calendar/u/0?cid=x"'));assert(calendar().startsWith('<div class="planhead"><h2>練習予定</h2><a class="cal"'));assert(calendar().includes('<svg'));
 assert($('who').innerHTML.includes('<button class="logout" onclick="logout()">ログアウト</button>'));D.calendar='';
+// 練習予定から、その練習の全体の出欠へ移る。セクションは引き継ぎ、前の曲と絞り込みは残さない
+{const keep=[layer,planLayer,selected,song,filter];planLayer='中低弦';switchTo('plan');assert($('app').innerHTML.includes('data-id="e4">この練習の出欠を見る<'));song='組曲';filter='欠席';openAll('e4');assert.deepEqual([view,selected,layer,song,filter],['all','e4','中低弦','','']);assert($('app').innerHTML.includes(D.events.find(e=>e.id==='e4').title));assert($('foot').hidden);[layer,planLayer,selected,song,filter]=keep;assert.equal($('top').className,'in');}
 switchTo('mine');assert(!$('foot').hidden);assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,4);
 assert.equal(nameP('1. ヴァイオリン'),'ヴァイオリン');assert.equal(nameP('１３．打楽器'),'打楽器');assert.equal(nameP('1st Violin'),'1st Violin');pick('');assert($('app').innerHTML.includes('>青山 澪</option>'));assert(!$('app').innerHTML.includes('コントラバス　青山'));
 // 同じ氏名が複数いるときだけ、パートを添えて見分ける
