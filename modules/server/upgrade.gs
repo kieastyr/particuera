@@ -9,11 +9,9 @@ function upgrade_() {
         if (upgradeSections_(b.getSheetByName('パート'))) done.push('パートタブの「セクション」列（自由に入力できます）');
         if (upgradeParts_()) done.push('パートタブの「' + STYLE_HEAD_ + '」列');
         if (upgradePhases_(events)) done.push('練習タブの「段階」列');
-        let ng = ok ? '' : ORDER_NG_;
-        try { if (targetDropdown_(b)) done.push('練習タブの「対象」列（複数選べます）') } catch (e) { ng += (ng && '。') + targetNg_(e) }
         stripe_(members);
         keepSettings_(b);
-        notify_([done.length ? '新しい版に合わせました: ' + done.join('、') : ng ? '' : 'タブは最新の状態です', ng].filter(Boolean).join('。'), 10);
+        notify_((done.length ? '新しい版に合わせました: ' + done.join('、') : ok ? 'タブは最新の状態です' : '') + (ok ? '' : (done.length ? '。' : '') + ORDER_NG_), 10);
     });
 }
 
