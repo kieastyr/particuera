@@ -37,7 +37,7 @@ function columns() {
     })
 }
 const composerFields = () => [0, 1, 2].map(i => (D.ready || !F.empty) && !F.songs[i] ? '' : D.ready || !F.empty ? field('composers.' + i, '「' + esc(F.songs[i]) + '」の作曲者（任意）') :
-    '<div class="box">' + field('songs.' + i, '曲' + (i + 1) + ' の曲名' + (i ? '（任意）' : ''), i ? '' : '正式名称でなくてもかまいません。団員が区別できる短い名前にすると、スマートフォンで見やすくなります。例: 交響曲第5番 → 交響曲') + field('composers.' + i, '作曲者（任意）') + '</div>').join('');
+    '<div class="box">' + field('songs.' + i, '曲' + (i + 1) + ' の曲名' + (i ? '（任意）' : ''), i ? '' : '正式名称でなくてもかまいません。団員が区別できる短い名前にすると、スマートフォンで見やすくなります。<br>例: 交響曲第5番 → 交響曲<br>例: 「ニュルンベルクのマイスタージンガー」第1幕への前奏曲 → マイスタージンガー、あるいはマイジン') + field('composers.' + i, '作曲者（任意）') + '</div>').join('');
 const notices = () => (error ? '<p class="error" role="alert">' + esc(error) + '</p>' : '') + notes.map(n => '<p class="note">' + esc(n) + '</p>').join('');
 const button = (text, action, main) => '<button' + (main ? ' class="main"' : '') + ' onclick="' + action + '">' + text + '</button>';
 function show() {
