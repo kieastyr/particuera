@@ -50,6 +50,18 @@ function notionFields() {
             '<small>使わない項目は、取り込んでも練習タブの今の値を変えません。名称が空の練習には「練習-01」のような番号を付けます。会場の文字に地図のリンクを付けているときは、「アクセスのURL」に会場と同じ列を選べます。</small></div>' :
             n.hasToken && n.url + n.source ? '<small>今の列: ' + NOTION_COLUMNS.filter(([k]) => n.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + esc(n.cols[k])).join('、') + '</small>' : ''))
 }
+// 保存ボタンは、列を選べるようになってから出す。連携をやめるときは、使っている場合だけ出す
+// 取り込むと日時の変わった練習が「開催未定」に戻るので、保存だけのボタンも残す
+function notionSave() {
+    if (!F.notion.on) return D.notion?.on ? '<p>' + button('保存する', 'save()', true) + '</p>' : '';
+    return F.notion.sheet ? '<div class="row">' + button('保存して取り込む', 'saveImport()', true) + button('保存する', 'save()') + '</div>' : ''
+}
+function saveImport() {
+    call('save', values(), '保存しています…', saved => {
+        D = { ...D, ...saved.state }; fill(D);
+        call('notion', {}, 'Notion から取り込んでいます…', r => { enter(r.state); notes = ['設定を保存しました', ...saved.notes, ...r.notes] }, () => { error = '設定は保存しましたが、取り込めませんでした。' + error })
+    })
+}
 function notionColumns() {
     const n = F.notion;
     call('notionColumns', { token: n.token, url: n.url, source: n.source }, 'Notion の列を読み込んでいます…', r => {
@@ -113,7 +125,7 @@ function move(n) {
     if (!error) step += n; show()
 }
 function editing() {
-    if (part === 'notion') return backLink() + notionFields() + notices() + '<p>' + button('保存する', 'save()', true) + '</p>';
+    if (part === 'notion') return backLink() + notionFields() + notices() + notionSave();
     return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。</small>' + composerFields() +
         '<h2>名簿</h2>' + formField() +
         notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
@@ -134,9 +146,10 @@ function create() {
         call('initialize', { empty: F.empty, calendar: F.empty && F.calendar }, 'タブを作っています… 1分ほどかかることがあります。', r => { D = { ...D, ...r.state, created: true }; notes = [...saved.notes, ...r.notes] })
     })
 }
-function call(action, data, text, done) {
+// fail: 失敗したときに、error を書き足すなどの追加の処理
+function call(action, data, text, done, fail) {
     busy = text; error = ''; notes = []; show();
-    const ok = r => { busy = ''; done(r); show() }, ng = e => { busy = ''; error = String(e?.message || e).replace(/^(?:Error|エラー): /, ''); show() };
+    const ok = r => { busy = ''; done(r); show() }, ng = e => { busy = ''; error = String(e?.message || e).replace(/^(?:Error|エラー): /, ''); fail?.(); show() };
     if (D.demo && !SETUP.includes(action)) return setTimeout(() => ok(demoReply(action, data)), 300);
     if (D.demo && action === 'source') return setTimeout(() => ok({ songs: ['序曲', '組曲', ''], skipped: 0, counts: { members: 30, events: 9, answers: 180, entries: 32 }, settings: { title: '架空フィルハーモニー', composers: ['シュルト', 'ラムース', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, calendar: true } }), 300);
     if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, hasPassword: true, notion: { ...F.notion, sheet: null, token: '', hasToken: F.notion.hasToken || !!F.notion.token }, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);

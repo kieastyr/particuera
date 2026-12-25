@@ -15,6 +15,7 @@ function demoReply(action, data) {
     if (action === 'roles') return { state: demoList() };
     if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }
     if (action === 'move') { demoMoved = data.to; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }
+    if (action === 'notion') return { state: { ...demoPanel(), notion: true }, notes: ['体験版では実行されません'] };
     return { state: demoPanel(), notes: action === 'panel' ? [] : ['体験版では実行されません'] }
 }
 function demoSetup() { return { mode: 'setup', demo: true, ready: false, block: '', hasPassword: false, title: '', songs: ['', '', ''], composers: ['', '', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, source: '' } }
