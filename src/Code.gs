@@ -220,9 +220,11 @@ function upgrade_() {
         if (upgradeSections_(b.getSheetByName('パート'))) done.push('パートタブの「セクション」列（自由に入力できます）');
         if (upgradeParts_()) done.push('パートタブの「' + STYLE_HEAD_ + '」列');
         if (upgradePhases_(events)) done.push('練習タブの「段階」列');
+        let ng = ok ? '' : ORDER_NG_;
+        try { if (targetDropdown_(b)) done.push('練習タブの「対象」列（複数選べます）') } catch (e) { ng += (ng && '。') + targetNg_(e) }
         stripe_(members);
         keepSettings_(b);
-        notify_((done.length ? '新しい版に合わせました: ' + done.join('、') : ok ? 'タブは最新の状態です' : '') + (ok ? '' : (done.length ? '。' : '') + ORDER_NG_), 10);
+        notify_([done.length ? '新しい版に合わせました: ' + done.join('、') : ng ? '' : 'タブは最新の状態です', ng].filter(Boolean).join('。'), 10);
     });
 }
 
@@ -560,6 +562,7 @@ function initialize_(d) {
     setup_(d.empty);
     // カレンダーは管理表ができてから作る。失敗しても管理表はそのまま使えるので、知らせるだけにする
     const notes = [];
+    try { targetDropdown_(book_()) } catch (e) { notes.push(targetNg_(e)) }
     if (d.calendar === true && !prop_().getProperty('CALENDAR_ID')) try { calendarNew_(); notes.push(notice_ + '。練習予定を入れた後、運営パネルで書き出しと団員への案内をします') } catch (e) { notes.push('Google カレンダーは作れませんでした（' + e.message + '）。タブはできています。カレンダーは、後から運営パネルで作れます') }
     refreshMenu_();
     return { state: settingsState_(), notes };
@@ -659,6 +662,22 @@ function entryFormat_(b) {
 function dropdown_(sh, [, col, list, help]) {
     sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(false).setHelpText(help).build());
 }
+// 練習タブG列（対象）に、パートタブB列を候補にした複数選択のプルダウンを付ける。戻り値: 付けたら true、付いていれば false
+// 複数選択は SpreadsheetApp では指定できないので、サービスの Google Sheets API を使う
+// 「弦」や、複数選択に対応しないスマホでの手入力も使えるよう、候補にない値は拒否せず警告にする
+function targetDropdown_(b) {
+    if (typeof Sheets === 'undefined') throw Error('Apps Script の「サービス」に Google Sheets API がありません');
+    SpreadsheetApp.flush();
+    const id = b.getId(), sheetId = b.getSheetByName('練習').getSheetId();
+    const now = Sheets.Spreadsheets.get(id, { ranges: ["'練習'!G2"], fields: 'sheets.data.rowData.values.dataValidation' }).sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0]?.dataValidation;
+    if (now?.condition?.allowMultipleSelections) return false;
+    Sheets.Spreadsheets.batchUpdate({ requests: [{ setDataValidation: {
+        range: { sheetId, startRowIndex: 1, startColumnIndex: 6, endColumnIndex: 7 },
+        rule: { condition: { type: 'ONE_OF_RANGE', values: [{ userEnteredValue: "='パート'!$B$2:$B" }], allowMultipleSelections: true }, inputMessage: '参加するセクション（複数選べます）。候補はパートタブのB列です', strict: false, showCustomUi: true, customUiMode: 'CHIP' }
+    } }] }, id);
+    return true;
+}
+const targetNg_ = e => '練習タブの「対象」列に、複数選べるプルダウンを付けられませんでした（' + e.message + '）。セクション名を「, 」で区切って入力すれば、そのまま使えます。付けるには、Apps Script の「サービス」に Google Sheets API を追加してから、運営パネルの「タブを新しい版に合わせる」を押します';
 function dropdowns_(b) {
     for (const x of DROPDOWNS_) {
         const sh = b.getSheetByName(x[0]);
