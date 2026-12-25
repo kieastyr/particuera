@@ -355,7 +355,7 @@
             const pick = (value, list, action) => '<select onchange="' + action + '">' + options(list, value) + '</select></label>';
             return '<div class="box"><label>タブ' + pick(F.tab, F.sheet.tabs.map(t => [t, t]), 'F.tab=this.value;columns()') +
                 COLUMNS.map(([k, t]) => '<label>' + t + pick(F.cols[k], [['', k === 'name' || k === 'part' ? '選んでください' : '使わない'], ...F.sheet.columns.map(c => [c, c])], "set('cols." + k + "',this.value)")).join('') +
-                '<small>ふりがなを使わないと、名簿ではパートの中が登録した順に並びます。</small></div>'
+                '<small>ふりがなを使わないと、名簿ではパートごとに登録した順に並びます。</small></div>'
         }
         // 見出しの文字から列を推測する。選び直せるので、当てはまらなければ空のままにする
         function guess(k, list) {
