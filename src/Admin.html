@@ -371,7 +371,7 @@
         }
         // 練習の対象か。セクションはパートタブで決まる
         function eligible_(m, e, x) {
-            return called_(e.group, m.section) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+            return called_(e.group, m.section) && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
         }
         // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
         function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
@@ -446,7 +446,7 @@
         }
         function render() {
             const e = D.events.find(t => t.id === selected);
-            if (!e) { $('app').innerHTML = backLink() + notices() + '<p>詳細未定の練習はありません。練習タブのL列（段階）を「詳細未定」にすると表示します。</p>'; return }
+            if (!e) { $('app').innerHTML = backLink() + notices() + '<p>詳細未定の練習はありません。練習タブのK列（段階）を「詳細未定」にすると表示します。</p>'; return }
             const list = D.people.filter(m => inLayer(m) && eligible_(m, e, ans(m, e)) && (!song || takes(m, song)));
             const all = list.map(m => result(ans(m, e), '', null));
             $('app').innerHTML = backLink() + notices() + '<label>練習<select onchange="selected=this.value;P.ask=false;P.wrong=\'\';notes=[];error=\'\';render()">' + options(D.events.map(t => [t.id, day(t) + ' ' + t.title + (changed(t) ? '（未保存）' : '')]), selected) + '</select></label>' +
@@ -599,7 +599,7 @@
             })
         }
         // Notion 連携。列はデータベースから読み込んで選ぶ。シークレットは画面に戻ってこないので、変えるときだけ入れる
-        const NOTION_COLUMNS = [['title', '名称（任意）'], ['date', '日付（必須）'], ['time', '時間（任意）'], ['place', '会場（任意）'], ['teacher', '練習形態（任意）'], ['perc', '打楽器の有無（任意）'], ['url', 'アクセスのURL（任意）']];
+        const NOTION_COLUMNS = [['title', '名称（任意）'], ['date', '日付（必須）'], ['time', '時間（任意）'], ['place', '会場（任意）'], ['teacher', '練習形態（任意）'], ['url', 'アクセスのURL（任意）']];
         function notionFields() {
             const n = F.notion, pick = (value, list, action) => '<select onchange="' + action + '">' + options(list, value) + '</select></label>';
             return '<label><input type="checkbox"' + (n.on ? ' checked' : '') + ' onchange="F.notion.on=this.checked;show()">Notion から練習予定を取り込む</label>' + (!n.on ? '<small>練習予定を Notion のデータベースで管理しているときだけ使います。Notion には書き込みません。</small>' :
@@ -732,7 +732,7 @@
             return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>このスプレッドシートの団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
                 act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
                 act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) + '</div>' +
-                '<h2>練習</h2><div class="box menu">' + (D.fresh ? '<div><span class="tag">対象の確認待ち ' + D.fresh + ' 件</span></div><small>Notion から取り込んだ練習です。分奏などは、練習タブのG列（対象）を参加するセクションだけに直してから、L列（段階）を「詳細未定」にします。</small>' : '') + act('曲順検討を開く', "openView('planner')") + '</div>' +
+                '<h2>練習</h2><div class="box menu">' + (D.fresh ? '<div><span class="tag">対象の確認待ち ' + D.fresh + ' 件</span></div><small>Notion から取り込んだ練習です。分奏などは、練習タブのG列（対象）を参加するセクションだけに直してから、K列（段階）を「詳細未定」にします。</small>' : '') + act('曲順検討を開く', "openView('planner')") + '</div>' +
                 '<h2>外部連携</h2>' + linkBox('Google フォーム → エントリー', D.auto ? '自動で取り込み中' : D.form ? '使用中' : '', formBox()) + linkBox('Notion → 練習', D.notion ? '使用中' : '', notionBox()) + linkBox('練習 → Google カレンダー', D.calendar ? D.calendarLink ? '使用中' : '団員に未案内' : D.calendarLink ? 'ID が未登録' : '', calendarBox()) +
                 '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
                 act('タブを新しい版に合わせる', "run('upgrade','タブを確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
@@ -821,7 +821,7 @@
             if (action === 'saveSlots') { demoSlots[data.id] = [...data.rows].sort((x, y) => x[1].localeCompare(y[1])); if (data.final) demoFixed.push(data.id); return { state: demo(), notes: [data.final ? '確定しました（体験版では、この画面の表示だけが変わります）' : '下書きを保存しました（体験版では、ページを開いている間だけ残ります）'] } }
             if (action === 'settings') return { state: { ...demoSetup(), ready: true, hasPassword: true, songs: ['序曲', '組曲', '交響曲'], form: 'https://docs.google.com/spreadsheets/d/demo/edit', tab: 'フォームの回答 1', cols: { name: '氏名（漢字）', part: '希望パート', kana: '氏名（ふりがな）', wish: '' }, auto: demoAuto } };
             if (action === 'autoOn' || action === 'autoOff') { demoAuto = action === 'autoOn'; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }
-            if (action === 'notionColumns') return { source: 'demo', sources: [{ id: 'demo', name: '練習予定' }], columns: [['Name', 'title'], ['日付', 'date'], ['時間', 'rich_text'], ['会場名', 'rollup'], ['指揮者', 'rollup'], ['打楽器', 'checkbox'], ['アクセス', 'url']].map(([name, type]) => ({ name, type })) };
+            if (action === 'notionColumns') return { source: 'demo', sources: [{ id: 'demo', name: '練習予定' }], columns: [['Name', 'title'], ['日付', 'date'], ['時間', 'rich_text'], ['会場名', 'rollup'], ['指揮者', 'rollup'], ['アクセス', 'url']].map(([name, type]) => ({ name, type })) };
             if (action === 'roles') return { state: demoList() };
             if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }
             if (action === 'move') { demoMoved = data.to; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }
@@ -833,8 +833,8 @@
         // #setup を付けて開くと、初期設定の画面を架空の設定で試せる
         window.addEventListener('load', () => { if (!D) boot(({ '#setup': demoSetup, '#panel': demoPanel }[window.location?.hash] || demo)()) });
         function demo() {
-            const people = ['青山 澪', '西野 悠', '波多野 凪', '星野 葵', '森川 奏', '浜田 春', '北原 陸', '花井 桃'].map((n, i) => ({ n, id: 'p' + i, p: ['コントラバス', 'コントラバス', 'フルート', 'フルート', 'ホルン', '打楽器', 'ヴィオラ', 'ヴァイオリン'][i], section: ['中低弦', '中低弦', '木管', '木管', '金管', '打楽器', '中低弦', 'ヴァイオリン'][i], percOff: i === 5, roles: i === 0 ? ['○', '降り番', '○'] : i === 2 ? ['1st', '', 'Picc'] : i === 3 ? ['2nd', '1st', ''] : i === 4 ? ['1st', '1st', '2nd'] : ['○', '○', '○'] }));
-            const events = [['e1', '2027-01-11', '合奏 B'], ['e5', '2027-02-11', '合奏 D']].map(([id, d, title]) => ({ id, d, title, group: '木管, 金管, 弦, 打楽器', time: '13:00〜17:00', perc: '', phase: '詳細未定', slots: demoSlots[id] || [] })).filter(e => !demoFixed.includes(e.id));
+            const people = ['青山 澪', '西野 悠', '波多野 凪', '星野 葵', '森川 奏', '浜田 春', '北原 陸', '花井 桃'].map((n, i) => ({ n, id: 'p' + i, p: ['コントラバス', 'コントラバス', 'フルート', 'フルート', 'ホルン', '打楽器', 'ヴィオラ', 'ヴァイオリン'][i], section: ['中低弦', '中低弦', '木管', '木管', '金管', '打楽器', '中低弦', 'ヴァイオリン'][i], roles: i === 0 ? ['○', '降り番', '○'] : i === 2 ? ['1st', '', 'Picc'] : i === 3 ? ['2nd', '1st', ''] : i === 4 ? ['1st', '1st', '2nd'] : ['○', '○', '○'] }));
+            const events = [['e1', '2027-01-11', '合奏 B'], ['e5', '2027-02-11', '合奏 D']].map(([id, d, title]) => ({ id, d, title, group: '木管, 金管, 弦, 打楽器', time: '13:00〜17:00', phase: '詳細未定', slots: demoSlots[id] || [] })).filter(e => !demoFixed.includes(e.id));
             const answers = {}; events.forEach(e => people.forEach((m, i) => answers[m.id + '/' + e.id] = { s: ['', '出席', '遅刻', '欠席', '出席', '未定', '出席', '出席'][i], a: i === 2 ? '14:00' : '', b: '' }));
             return { people, events, answers, songs: ['序曲', '組曲', '交響曲'], composers: ['シュルト', 'ラムース', 'ベーヴェン'], today: '2026-12-23', demo: true }
         }

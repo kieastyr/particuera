@@ -6,7 +6,7 @@ function called_(group, section) {
 }
 // 練習の対象か。セクションはパートタブで決まる
 function eligible_(m, e, x) {
-    return called_(e.group, m.section) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+    return called_(e.group, m.section) && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
 }
 // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
 function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }

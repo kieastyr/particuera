@@ -21,7 +21,7 @@ function state_(key) {
     // 曲名と一致しない行は「休憩」などの自由記入として見せるだけにし、出欠の計算では数えない
     const badTime = slots.find(([id, s, a, b]) => songs_.includes(s) && (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b));
     if (badTime) throw Error('時間割の時刻（練習ID ' + badTime[0] + '、' + badTime[1] + '、' + badTime[2] + '〜' + badTime[3] + '）を確認してください。HH:mm 形式で、開始は終了より前にします');
-    const events = rows_('練習').map(([id, d, title, time, place, teacher, group, perc, detail, url, limit, raw]) => ({ phase: phase_(raw), id, d, title, time, place, teacher, group, perc, detail: phase_(raw) === "詳細確定" ? detail : "", url, limit, slots: phase_(raw) === "詳細確定" ? slots.filter(r => r[0] === id).map(r => r.slice(1)) : [] })).filter(e => ['詳細未定', '詳細確定'].includes(e.phase)).sort((a, b) => a.d.localeCompare(b.d));
+    const events = rows_('練習').map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => ({ phase: phase_(raw), id, d, title, time, place, teacher, group, detail: phase_(raw) === "詳細確定" ? detail : "", url, limit, slots: phase_(raw) === "詳細確定" ? slots.filter(r => r[0] === id).map(r => r.slice(1)) : [] })).filter(e => ['詳細未定', '詳細確定'].includes(e.phase)).sort((a, b) => a.d.localeCompare(b.d));
     // 表示する練習と名簿にいる団員の回答だけを、最新の行から作る。曲別JSONは詳細確定の練習で、許される回答だけを残す
     const byM = new Map(people.map(m => [m.id, m])), byE = new Map(events.map(e => [e.id, e]));
     const answers = latest_((mid, eid) => byM.has(mid) && byE.has(eid), ([mid, eid, s, a, b, n, c, ts, v, late]) => {

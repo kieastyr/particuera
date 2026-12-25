@@ -1,7 +1,7 @@
 // 任意の取り込み（Notion は読むだけ）。Notion の合奏予定DB
 // 使う列は運営パネルの「外部連携」で選ぶ。一つも登録されていなければ NC_ の列名を使う。登録があれば、空の項目は「使わない」とみなす
-const NC_ = { title: 'Name', date: '日付', time: '時間', place: '会場名', url: 'アクセス', teacher: '指揮者', perc: '打楽器' };
-const NOTION_KEYS_ = { title: 'NOTION_COL_TITLE', date: 'NOTION_COL_DATE', time: 'NOTION_COL_TIME', place: 'NOTION_COL_PLACE', url: 'NOTION_COL_URL', teacher: 'NOTION_COL_TEACHER', perc: 'NOTION_COL_PERC' };
+const NC_ = { title: 'Name', date: '日付', time: '時間', place: '会場名', url: 'アクセス', teacher: '指揮者' };
+const NOTION_KEYS_ = { title: 'NOTION_COL_TITLE', date: 'NOTION_COL_DATE', time: 'NOTION_COL_TIME', place: 'NOTION_COL_PLACE', url: 'NOTION_COL_URL', teacher: 'NOTION_COL_TEACHER' };
 const NOTION_TYPES_ = ['title', 'rich_text', 'select', 'status', 'multi_select', 'formula', 'rollup', 'date', 'checkbox', 'people', 'url', 'number', 'email', 'phone_number'];
 function notionCols_() {
     const own = Object.fromEntries(Object.entries(NOTION_KEYS_).map(([k, p]) => [k, prop_().getProperty(p) || '']));
@@ -91,6 +91,7 @@ function field_(p) {
 function syncNotion_() {
     const props = prop_();
     if (props.getProperty('NOTION_ENABLED') !== 'YES') throw Error('Notion からの取り込みは無効です');
+    rows_('練習'); // 使わなくなった列が残っていないかを、通信の前に確かめる
     let source = props.getProperty('NOTION_SOURCE_ID');
     if (!source) {
         const id = props.getProperty('NOTION_DATABASE_ID') || '';
@@ -122,7 +123,7 @@ function syncNotion_() {
         const url = href_(page.properties[cols.url]) || (same && !/^https?:/.test(text) ? '' : text);
         const d = date_(read('date')), title = read('title');
         if (!d || !page.id) throw Error('日付のない行があります。取り込みを中止しました');
-        return { id: page.id, d, title, time: read('time'), place, url, teacher: read('teacher'), perc: read('perc') };
+        return { id: page.id, d, title, time: read('time'), place, url, teacher: read('teacher') };
     });
     const result = locked_(() => merge_(items));
     const empty = Object.entries(emptyRollup);
@@ -133,9 +134,9 @@ function syncNotion_() {
 function merge_(items) {
     const sh = book_().getSheetByName('練習');
     upgradePhases_(sh);
-    const rows = sh.getDataRange().getDisplayValues().slice(1);
+    const rows = fit_('練習', sh.getDataRange().getDisplayValues()).slice(1);
     if (new Set(items.map(x => x.id)).size !== items.length) throw Error('Notion ID重複');
-    const ids = rows.map(r => r[12]).filter(Boolean);
+    const ids = rows.map(r => r[11]).filter(Boolean);
     if (new Set(ids).size !== ids.length) throw Error('練習タブのNotion ID重複');
     // 新しい練習の対象は、パートタブにあるセクションすべて。分奏などは、取り込んだ後に運営が直す
     const actions = [], fresh = [], all = [...new Set(parts_().map(p => p.section))].join(', ');
@@ -143,20 +144,20 @@ function merge_(items) {
     let no = Math.max(0, ...rows.map(r => Number(/^練習-(\d+)$/.exec(r[2])?.[1] || 0)));
     const order = x => x.d + ' ' + (x.time || '');
     for (const item of [...items].sort((a, b) => order(a).localeCompare(order(b)))) {
-        const idx = rows.findIndex(r => r[12] === item.id), old = rows[idx] || [], or = (v, c) => v === undefined ? old[c] ?? '' : v;
-        const { id, d } = item, title = item.title?.trim() || old[2] || '練習-' + String(++no).padStart(2, '0'), time = or(item.time, 3), place = or(item.place, 4), teacher = or(item.teacher, 5), perc = or(item.perc, 7), url = or(item.url, 9);
+        const idx = rows.findIndex(r => r[11] === item.id), old = rows[idx] || [], or = (v, c) => v === undefined ? old[c] ?? '' : v;
+        const { id, d } = item, title = item.title?.trim() || old[2] || '練習-' + String(++no).padStart(2, '0'), time = or(item.time, 3), place = or(item.place, 4), teacher = or(item.teacher, 5), url = or(item.url, 8);
         if (idx < 0) {
-            fresh.push([uuid_(), d, title, time, place, teacher, all, perc, '', url, '', '開催未定', id, '新規・対象確認']);
+            fresh.push([uuid_(), d, title, time, place, teacher, all, '', url, '', '開催未定', id, '新規・対象確認']);
             continue;
         }
         const r = rows[idx], changed = r[1] !== d || r[3] !== time;
-        actions.push([idx, [r[0], d, title, time, place, teacher, r[6], perc, r[8], url, r[10], changed ? '開催未定' : r[11], id, changed ? '日時変更・要確認' : phase_(r[11]) === '開催未定' ? r[13] : '同期済']]);
+        actions.push([idx, [r[0], d, title, time, place, teacher, r[6], r[7], url, r[9], changed ? '開催未定' : r[10], id, changed ? '日時変更・要確認' : phase_(r[10]) === '開催未定' ? r[12] : '同期済']]);
     }
-    rows.forEach((r, i) => { if (r[12] && !items.some(t => t.id === r[12])) actions.push([i, [...r.slice(0, 11), '開催未定', r[12], '取得外・要確認']]) });
-    actions.forEach(([i, r]) => sh.getRange(i + 2, 1, 1, 14).setNumberFormat('@').setValues([r.map(v => String(v ?? '').replace(/^=/, "'="))]));
+    rows.forEach((r, i) => { if (r[11] && !items.some(t => t.id === r[11])) actions.push([i, [...r.slice(0, 10), '開催未定', r[11], '取得外・要確認']]) });
+    actions.forEach(([i, r]) => sh.getRange(i + 2, 1, 1, 13).setNumberFormat('@').setValues([r.map(v => String(v ?? '').replace(/^=/, "'="))]));
     append_('練習', fresh);
     // 練習タブを日付の昇順（同じ日は時間順）に並べる。行は練習IDで参照するので、並べ替えても記録には影響しない
     const n = sh.getLastRow();
-    if (n > 2) sh.getRange(2, 1, n - 1, 14).sort([{ column: 2, ascending: true }, { column: 4, ascending: true }]);
+    if (n > 2) sh.getRange(2, 1, n - 1, 13).sort([{ column: 2, ascending: true }, { column: 4, ascending: true }]);
     return fresh.length;
 }

@@ -706,7 +706,7 @@
         }
         // 練習の対象か。セクションはパートタブで決まる
         function eligible_(m, e, x) {
-            return called_(e.group, m.section) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+            return called_(e.group, m.section) && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
         }
         // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
         function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
@@ -807,7 +807,7 @@
         const phaseTag = e => '<span class="tag">' + (e.phase === '詳細確定' ? '詳細確定' : '詳細未定 ・ 出欠受付中') + '</span>';
         const access = e => /^https:\/\//.test(e.url) ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(e.url) + '">アクセス ↗</a>' : '';
         function info(e, flat) {
-            return '<p class="muted">' + esc(e.teacher) + '　' + esc(e.group) + (e.perc === '無' ? ' ・打楽器なし' : '') + '</p>' + (e.limit ? '<small class="' + (e.limit < D.today ? 'warn' : '') + '">回答期限 ' + esc(e.limit) + '</small>' : '') + join(e.slots.map(([s, a, b]) => '<div>' + esc(a + ' – ' + b + '　' + work(s)) + '</div>')) + (e.detail ? (flat ? '<b>進行予定</b><pre>' + esc(e.detail) + '</pre>' : '<details><summary>進行予定</summary><pre>' + esc(e.detail) + '</pre></details>') : '')
+            return '<p class="muted">' + esc(e.teacher) + '　' + esc(e.group) + '</p>' + (e.limit ? '<small class="' + (e.limit < D.today ? 'warn' : '') + '">回答期限 ' + esc(e.limit) + '</small>' : '') + join(e.slots.map(([s, a, b]) => '<div>' + esc(a + ' – ' + b + '　' + work(s)) + '</div>')) + (e.detail ? (flat ? '<b>進行予定</b><pre>' + esc(e.detail) + '</pre>' : '<details><summary>進行予定</summary><pre>' + esc(e.detail) + '</pre></details>') : '')
         }
         function heading(e) {
             return phaseTag(e) + '<div class="row"><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b></div><h2>' + esc(e.time || '時間未定') + '</h2><p>' + esc(e.place || '会場未定') + ' ' + access(e) + '</p>' + info(e, false)
@@ -1047,7 +1047,7 @@
                 ['熊谷 匠', 'チューバ', '○', '降り番', '○'], ['吉良 望', '打楽器', '○', '降り番', '○'], ['音羽 詩', '鍵盤', '降り番', '○', '降り番'], ['桐島 直', 'ヴァイオリン', '1st', '1st', '1st'],
                 ['早瀬 花', 'ヴァイオリン', '2nd', '1st', '2nd'], ['白石 朔', 'ヴァイオリン', '2nd', '降り番', '2nd'], ['椎名 光', 'ヴァイオリン', '2nd', '2nd', '2nd'], ['小松原 環', 'ヴィオラ', '○', '○', '○'],
                 ['冬木 圭', 'チェロ', '○', '○', '○'], ['有馬 雫', 'チェロ', '○', '降り番', '○']
-            ].map(([n, p, ...roles], i) => { const r = master.find(x => x[0] === p); return { id: 'p' + i, n, p, roles, section: r[1], percOff: !!r[2], split: p === 'ヴァイオリン' } });
+            ].map(([n, p, ...roles], i) => { const r = master.find(x => x[0] === p); return { id: 'p' + i, n, p, roles, section: r[1], split: p === 'ヴァイオリン' } });
             const tutti = '木管, 金管, 弦, 打楽器', hall = '市民文化センター　大ホール', room = '市民文化センター　練習室', full = [['交響曲', '13:15', '14:30'], ['組曲', '14:45', '15:45'], ['序曲', '16:00', '16:45']];
             // 練習日は開いた日から決める。基準は4〜10日後の日曜日で、いつ開いても過去3件・今後6件になる
             const at = n => { const [y, m, d] = today.split('-').map(Number), t = new Date(y, m - 1, d + n, 12); return [t.getFullYear(), String(t.getMonth() + 1).padStart(2, '0'), String(t.getDate()).padStart(2, '0')].join('-') };
@@ -1062,7 +1062,7 @@
                 ['e4', on(14), '合奏 C', tutti, hall, '客演指揮', '13:00〜17:00', '詳細確定', on(7), [full[0], full[1], ['休憩', '15:45', '16:00'], full[2]], '12:30　会場準備\n16:45　連絡・片付け'],
                 ['e5', on(28), '合奏 D', tutti, '', '団指揮', '', '詳細未定', on(21), []],
                 ['e6', on(35), '組曲の集中練習', tutti, room, '団指揮', '18:00〜21:00', '詳細確定', on(28), [['組曲', '18:15', '20:45']]]
-            ].map(([id, d, title, group, place, teacher, time, phase, limit, slots, detail]) => ({ id, d, title, group, place, teacher, time, phase, limit, slots, detail: detail || '', perc: '', url: '' }));
+            ].map(([id, d, title, group, place, teacher, time, phase, limit, slots, detail]) => ({ id, d, title, group, place, teacher, time, phase, limit, slots, detail: detail || '', url: '' }));
             // 出席を多めにした回答の並び。先の練習ほど未回答を増やす。青山さんの今後の練習は、試せるように未回答のまま残す
             const mix = ['出席', '出席', '出席', '遅刻', '出席', '出席', '欠席', '出席', '出席', '未定', '出席', '早退', '出席', '出席', '欠席', '出席', '途中参加', '出席', '未回答'], answers = {};
             events.forEach((e, j) => people.forEach((m, i) => {

@@ -12,7 +12,7 @@ function demoReply(action, data) {
     if (action === 'saveSlots') { demoSlots[data.id] = [...data.rows].sort((x, y) => x[1].localeCompare(y[1])); if (data.final) demoFixed.push(data.id); return { state: demo(), notes: [data.final ? '確定しました（体験版では、この画面の表示だけが変わります）' : '下書きを保存しました（体験版では、ページを開いている間だけ残ります）'] } }
     if (action === 'settings') return { state: { ...demoSetup(), ready: true, hasPassword: true, songs: ['序曲', '組曲', '交響曲'], form: 'https://docs.google.com/spreadsheets/d/demo/edit', tab: 'フォームの回答 1', cols: { name: '氏名（漢字）', part: '希望パート', kana: '氏名（ふりがな）', wish: '' }, auto: demoAuto } };
     if (action === 'autoOn' || action === 'autoOff') { demoAuto = action === 'autoOn'; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }
-    if (action === 'notionColumns') return { source: 'demo', sources: [{ id: 'demo', name: '練習予定' }], columns: [['Name', 'title'], ['日付', 'date'], ['時間', 'rich_text'], ['会場名', 'rollup'], ['指揮者', 'rollup'], ['打楽器', 'checkbox'], ['アクセス', 'url']].map(([name, type]) => ({ name, type })) };
+    if (action === 'notionColumns') return { source: 'demo', sources: [{ id: 'demo', name: '練習予定' }], columns: [['Name', 'title'], ['日付', 'date'], ['時間', 'rich_text'], ['会場名', 'rollup'], ['指揮者', 'rollup'], ['アクセス', 'url']].map(([name, type]) => ({ name, type })) };
     if (action === 'roles') return { state: demoList() };
     if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }
     if (action === 'move') { demoMoved = data.to; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }
@@ -24,8 +24,8 @@ function demoSetup() { return { mode: 'setup', demo: true, ready: false, block: 
 // #setup を付けて開くと、初期設定の画面を架空の設定で試せる
 window.addEventListener('load', () => { if (!D) boot(({ '#setup': demoSetup, '#panel': demoPanel }[window.location?.hash] || demo)()) });
 function demo() {
-    const people = ['青山 澪', '西野 悠', '波多野 凪', '星野 葵', '森川 奏', '浜田 春', '北原 陸', '花井 桃'].map((n, i) => ({ n, id: 'p' + i, p: ['コントラバス', 'コントラバス', 'フルート', 'フルート', 'ホルン', '打楽器', 'ヴィオラ', 'ヴァイオリン'][i], section: ['中低弦', '中低弦', '木管', '木管', '金管', '打楽器', '中低弦', 'ヴァイオリン'][i], percOff: i === 5, roles: i === 0 ? ['○', '降り番', '○'] : i === 2 ? ['1st', '', 'Picc'] : i === 3 ? ['2nd', '1st', ''] : i === 4 ? ['1st', '1st', '2nd'] : ['○', '○', '○'] }));
-    const events = [['e1', '2027-01-11', '合奏 B'], ['e5', '2027-02-11', '合奏 D']].map(([id, d, title]) => ({ id, d, title, group: '木管, 金管, 弦, 打楽器', time: '13:00〜17:00', perc: '', phase: '詳細未定', slots: demoSlots[id] || [] })).filter(e => !demoFixed.includes(e.id));
+    const people = ['青山 澪', '西野 悠', '波多野 凪', '星野 葵', '森川 奏', '浜田 春', '北原 陸', '花井 桃'].map((n, i) => ({ n, id: 'p' + i, p: ['コントラバス', 'コントラバス', 'フルート', 'フルート', 'ホルン', '打楽器', 'ヴィオラ', 'ヴァイオリン'][i], section: ['中低弦', '中低弦', '木管', '木管', '金管', '打楽器', '中低弦', 'ヴァイオリン'][i], roles: i === 0 ? ['○', '降り番', '○'] : i === 2 ? ['1st', '', 'Picc'] : i === 3 ? ['2nd', '1st', ''] : i === 4 ? ['1st', '1st', '2nd'] : ['○', '○', '○'] }));
+    const events = [['e1', '2027-01-11', '合奏 B'], ['e5', '2027-02-11', '合奏 D']].map(([id, d, title]) => ({ id, d, title, group: '木管, 金管, 弦, 打楽器', time: '13:00〜17:00', phase: '詳細未定', slots: demoSlots[id] || [] })).filter(e => !demoFixed.includes(e.id));
     const answers = {}; events.forEach(e => people.forEach((m, i) => answers[m.id + '/' + e.id] = { s: ['', '出席', '遅刻', '欠席', '出席', '未定', '出席', '出席'][i], a: i === 2 ? '14:00' : '', b: '' }));
     return { people, events, answers, songs: ['序曲', '組曲', '交響曲'], composers: ['シュルト', 'ラムース', 'ベーヴェン'], today: '2026-12-23', demo: true }
 }

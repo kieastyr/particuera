@@ -27,7 +27,7 @@ function planning(e, list) {
 }
 function render() {
     const e = D.events.find(t => t.id === selected);
-    if (!e) { $('app').innerHTML = backLink() + notices() + '<p>詳細未定の練習はありません。練習タブのL列（段階）を「詳細未定」にすると表示します。</p>'; return }
+    if (!e) { $('app').innerHTML = backLink() + notices() + '<p>詳細未定の練習はありません。練習タブのK列（段階）を「詳細未定」にすると表示します。</p>'; return }
     const list = D.people.filter(m => inLayer(m) && eligible_(m, e, ans(m, e)) && (!song || takes(m, song)));
     const all = list.map(m => result(ans(m, e), '', null));
     $('app').innerHTML = backLink() + notices() + '<label>練習<select onchange="selected=this.value;P.ask=false;P.wrong=\'\';notes=[];error=\'\';render()">' + options(D.events.map(t => [t.id, day(t) + ' ' + t.title + (changed(t) ? '（未保存）' : '')]), selected) + '</select></label>' +

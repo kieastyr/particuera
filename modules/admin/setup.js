@@ -58,7 +58,7 @@ function columns() {
     })
 }
 // Notion 連携。列はデータベースから読み込んで選ぶ。シークレットは画面に戻ってこないので、変えるときだけ入れる
-const NOTION_COLUMNS = [['title', '名称（任意）'], ['date', '日付（必須）'], ['time', '時間（任意）'], ['place', '会場（任意）'], ['teacher', '練習形態（任意）'], ['perc', '打楽器の有無（任意）'], ['url', 'アクセスのURL（任意）']];
+const NOTION_COLUMNS = [['title', '名称（任意）'], ['date', '日付（必須）'], ['time', '時間（任意）'], ['place', '会場（任意）'], ['teacher', '練習形態（任意）'], ['url', 'アクセスのURL（任意）']];
 function notionFields() {
     const n = F.notion, pick = (value, list, action) => '<select onchange="' + action + '">' + options(list, value) + '</select></label>';
     return '<label><input type="checkbox"' + (n.on ? ' checked' : '') + ' onchange="F.notion.on=this.checked;show()">Notion から練習予定を取り込む</label>' + (!n.on ? '<small>練習予定を Notion のデータベースで管理しているときだけ使います。Notion には書き込みません。</small>' :
