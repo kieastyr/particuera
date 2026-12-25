@@ -651,7 +651,7 @@
                 (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
                 act('エントリーを団員に反映', "run('approve','反映しています… 管理表に確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
                 (D.form ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
-                '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion と同期しています…')") : '') + calendarBox() + '</div>' +
+                '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion から取り込んでいます…')") : '') + calendarBox() + '</div>' +
                 '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
                 act('管理表を更新する', "run('upgrade','管理表を確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
         }
@@ -659,7 +659,7 @@
         function calendarBox() {
             if (!D.calendar) return D.calendarLink ? '<p class="error">CALENDAR_ID が未登録のため、Google カレンダーに書き出せません</p><small>団員画面の「カレンダーに追加」も出していません。スクリプト プロパティ CALENDAR_ID に、CALENDAR_LINK と同じカレンダーのIDを登録して開き直してください。</small>' :
                 act('練習予定用の Google カレンダーを作る', "run('calendarNew','カレンダーを作っています…')", '任意です。このアカウントに新しいカレンダーを作ります。団員にはまだ見えません。');
-            return act('Google カレンダーに書き出す', "run('calendar','カレンダーと同期しています… 数分かかることがあります。')") + (D.calendarLink ? '' :
+            return act('Google カレンダーに書き出す', "run('calendar','カレンダーに書き出しています… 数分かかることがあります。')") + (D.calendarLink ? '' :
                 '<div class="note"><b>カレンダーは、団員にまだ案内していません</b><ol><li><a target="_blank" rel="noopener noreferrer" href="' + esc(D.calendarSettings) + '">カレンダーの設定</a>の「アクセス権限」で、「一般公開して誰でも利用できるようにする」を選びます。URLを知っている人は、誰でも日時・会場・指導者名を見られます</li><li>下のボタンを押します</li></ol>' + button('団員画面に「カレンダーに追加」を出す', "run('calendarShow','設定しています…')") + '</div>')
         }
         // 新しい管理表への移転。写す前に止め、新しい団員画面ができたら案内に切り替える

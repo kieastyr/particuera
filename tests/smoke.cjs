@@ -23,7 +23,7 @@ const ctx={assert,console,tables,triggers,book:db,form,shown,props,calEvents,cal
 vm.runInNewContext(fs.readFileSync('src/Code.gs','utf8')+`
 // メニューは作業の流れの順。初期化前だけ初期化のサブメニューを出す
 const flat=m=>m.items.map(x=>x==='-'?'-':x.sub?{sub:x.sub,items:x.items.map(y=>y[0])}:x[0]);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['初期設定','-','フォーム差分確認','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）']);
+onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['初期設定','-','フォームの新しい回答を取り込む','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion から練習予定を取り込む','Google カレンダーに書き出す','-','曲順検討（運営用）']);
 for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal(typeof this[x[1]],'function',x[1]);
 assert.throws(()=>rows_('練習'),/管理表が初期化されていません/);assert.throws(()=>merge_([]),/管理表が初期化されていません/);
 // 初期化できない表は、理由ごとに分けて止める
@@ -61,7 +61,7 @@ tables.練習.rules[12]=old;tables.練習[1][11]='確定';merge_([]);assert.equa
 tables.練習.forEach((r,k)=>{if(k)r[11]=P[k]});}
 assert.equal(phase_('保留'),'開催未定');assert.equal(phase_('募集'),'詳細未定');assert.equal(phase_(' 確定 '),'詳細確定');assert.equal(phase_('中止'),'中止');assert.equal(phase_('詳細確定'),'詳細確定');
 assert.equal(Object.keys(tables.練習.rules).length,1);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['運営パネル','-','フォーム差分確認','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion同期','Googleカレンダー同期','-','曲順検討（運営用）','-','設定の確認・変更']);
+onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['運営パネル','-','フォームの新しい回答を取り込む','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion から練習予定を取り込む','Google カレンダーに書き出す','-','曲順検討（運営用）','-','設定の確認・変更']);
 sync_();sync_();
 assert.deepEqual(Object.keys(tables),[...TABS_,KEEP_]);assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.エントリー.length,3);assert.equal(tables.エントリー[2][7],'要確認（重複の疑い）');
 tables.エントリー[1][7]='登録する';approve_();approve_();assert.equal(tables.団員.length,7);
@@ -483,7 +483,7 @@ assert.equal(withPart_(parts_(),{p:'ヴァイオリン'}).split,true);assert.equ
 // 操作の結果はパネルにも返る。エラーはそのまま伝わる
 tables.エントリー[1][7]='登録する';r=plain(admin(T,'approve',{}));assert(r.notes[0].includes('1 人を追加しました'));assert.equal(r.state.members,5);
 tables.エントリー[1][7]='登録しない';shown.answer='cancel';assert(admin(T,'approve',{}).notes[0].includes('キャンセル'));shown.answer='ok';tables.エントリー[1][7]='登録済（自動）';
-assert.throws(()=>admin(T,'notion',{}),/Notion同期は無効/);assert.equal(b.form,false);props.FORM_SHEET=input.form;assert(admin(T,'autoOn',{}).state.auto);assert(!admin(T,'autoOff',{}).state.auto);assert(admin(T,'sync',{}).notes[0].includes('エントリーに追加しました'));assert.equal(admin(T,'settings',{}).state.mode,'setup');assert(Array.isArray(plain(admin(T,'planner',{}).state.events)));
+assert.throws(()=>admin(T,'notion',{}),/取り込みは無効/);assert.equal(b.form,false);props.FORM_SHEET=input.form;assert(admin(T,'autoOn',{}).state.auto);assert(!admin(T,'autoOff',{}).state.auto);assert(admin(T,'sync',{}).notes[0].includes('エントリーに追加しました'));assert.equal(admin(T,'settings',{}).state.mode,'setup');assert(Array.isArray(plain(admin(T,'planner',{}).state.events)));
 {const keep={...props},C='https://calendar.google.com/calendar/',cid='bmV3QGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20';props.CALENDAR_ID=' ';props.CALENDAR_LINK=C+'u/0?cid=x';let s=panelState_();assert.equal(s.calendar,false);assert.equal(s.calendarLink,true);assert.throws(()=>admin(T,'calendarNew',{}),/CALENDAR_LINK が登録/);delete props.CALENDAR_LINK;assert.equal(panelState_().calendarLink,false);assert.throws(()=>admin(T,'calendarShow',{}),/先に CALENDAR_ID/);
 props.TITLE='架空団';let q=admin(T,'calendarNew',{});assert.equal(shown.newCal.join(),'架空団 練習予定,Asia/Tokyo');assert.equal(props.CALENDAR_ID,'new@group.calendar.google.com');assert(q.state.calendar&&!q.state.calendarLink);assert.equal(q.state.calendarSettings,C+'r/settings/calendar/'+cid);assert(q.notes[0].includes('まだ非公開'));assert.throws(()=>admin(T,'calendarNew',{}),/登録済み/);
 q=admin(T,'calendarShow',{});assert.equal(props.CALENDAR_LINK,C+'u/0?cid='+cid);assert(q.state.calendarLink);for(const k of Object.keys(props))delete props[k];Object.assign(props,keep);keepSettings_(book_());}

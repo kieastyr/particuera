@@ -16,7 +16,7 @@ function calendarItems_() {
         if (/^https:\/\//.test(url)) lines.push('アクセス ' + url);
         // 時間割と進行予定はアプリと同じく確定後だけ載せる
         if (phase === '詳細確定') { const own = slots.filter(r => r[0] === id); if (own.length) lines.push('', ...own.map(([, s, a, b]) => a + '–' + b + '　' + work(s))); if (detail) lines.push('', detail) }
-        lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次の同期で上書きされます。');
+        lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次の書き出しで上書きされます。');
         return { id, title: title + (phase === '詳細未定' ? '（詳細未定）' : ''), d, timed, start: timed ? start : null, end: timed ? end : null, location: place, description: lines.join('\n') };
     }).filter(Boolean);
     return { items, skipped };
@@ -76,7 +76,7 @@ function calendarSync_() {
             const ev = x.timed ? cal.createEvent(x.title, x.start, x.end, opts(x)) : cal.createAllDayEvent(x.title, calendarDay_(x.d), opts(x));
             ev.setTag(CAL_TAG_, x.id); ev.setTag(CAL_HASH_, calendarHash_(x)); n.add++; Utilities.sleep(100);
         }
-        const msg = 'カレンダー同期: 追加 ' + n.add + '、更新 ' + n.update + '、削除 ' + n.remove + '、変更なし ' + n.keep + (skipped.length ? '。日付形式の誤りで ' + skipped.length + ' 件を飛ばしました（練習ID ' + skipped.join(', ') + '）' : '');
+        const msg = 'カレンダーに書き出しました: 追加 ' + n.add + '、更新 ' + n.update + '、削除 ' + n.remove + '、変更なし ' + n.keep + (skipped.length ? '。日付形式の誤りで ' + skipped.length + ' 件を飛ばしました（練習ID ' + skipped.join(', ') + '）' : '');
         notify_(msg, 10)
         return { ...n, skipped };
     })

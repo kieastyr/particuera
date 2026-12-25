@@ -1,4 +1,4 @@
-// 任意の読み取り専用同期。Notion の合奏予定DB
+// 任意の取り込み（Notion は読むだけ）。Notion の合奏予定DB
 const NC_ = { title: 'Name', date: '日付', time: '時間', place: '会場名', url: 'アクセス', teacher: '指揮者', perc: '打楽器' };
 function notion_(path, body) {
     const token = prop_().getProperty('NOTION_TOKEN');
@@ -31,7 +31,7 @@ function field_(p) {
 }
 function syncNotion_() {
     const props = prop_();
-    if (props.getProperty('NOTION_ENABLED') !== 'YES') throw Error('Notion同期は無効です');
+    if (props.getProperty('NOTION_ENABLED') !== 'YES') throw Error('Notion からの取り込みは無効です');
     let source = props.getProperty('NOTION_SOURCE_ID');
     if (!source) {
         const id = props.getProperty('NOTION_DATABASE_ID') || '';
@@ -58,12 +58,12 @@ function syncNotion_() {
         }, link = page.properties[NC_.url];
         const url = link?.rich_text?.find(x => x.href)?.href || read('url');
         const d = date_(read('date')), title = read('title');
-        if (!d || !title || !page.id) throw Error('日付・名称のない行があります。同期を中止しました');
+        if (!d || !title || !page.id) throw Error('日付・名称のない行があります。取り込みを中止しました');
         return { id: page.id, d, title, time: read('time'), place: read('place'), url, teacher: read('teacher'), perc: read('perc') };
     });
     const result = locked_(() => merge_(items));
     const empty = Object.entries(emptyRollup);
-    const msg = 'Notion同期: ' + items.length + '件を取得' + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
+    const msg = 'Notion から ' + items.length + ' 件を取り込みました' + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
     notify_(msg, 15)
     return { result, emptyRollup };
 }

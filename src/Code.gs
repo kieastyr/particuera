@@ -249,9 +249,9 @@ function onOpen() {
     try { ready = !!prop_().getProperty('db') } catch (e) { }
     if (!ready) menu.addItem('初期設定', 'settings_').addSeparator();
     else menu.addItem('運営パネル', 'panel_').addSeparator();
-    menu.addItem('フォーム差分確認', 'sync_').addItem('エントリーを団員に反映', 'approve_')
+    menu.addItem('フォームの新しい回答を取り込む', 'sync_').addItem('エントリーを団員に反映', 'approve_')
         .addSubMenu(ui.createMenu('フォーム送信時の自動取り込み').addItem('設定する', 'formTrigger_').addItem('解除する', 'formTriggerOff_')).addSeparator()
-        .addItem('Notion同期', 'syncNotion_').addItem('Googleカレンダー同期', 'calendarSync_').addSeparator()
+        .addItem('Notion から練習予定を取り込む', 'syncNotion_').addItem('Google カレンダーに書き出す', 'calendarSync_').addSeparator()
         .addItem('曲順検討（運営用）', 'planner_');
     if (ready) menu.addSeparator().addItem('設定の確認・変更', 'settings_');
     menu.addToUi();
@@ -666,7 +666,7 @@ function sync_() {
         return out.length;
     })
 }
-// フォーム送信時の自動取り込み。FORM_SHEET への送信をきっかけに、フォーム差分確認（sync_）と同じ処理を行う
+// フォーム送信時の自動取り込み。FORM_SHEET への送信をきっかけに、「フォームの新しい回答を取り込む」（sync_）と同じ処理を行う
 // トリガーから呼ぶ関数は末尾 _ を付けられないため公開の入口を置く。団員向けWebアプリから呼ばれても、
 // 登録済みトリガーのIDを伴わない呼び出しは何もしない（できるのはエントリーへの取り込みだけで、登録の判断は運営が行う）
 const FORM_HANDLER_ = 'onFormResponse';
@@ -891,7 +891,7 @@ function calendarItems_() {
         if (/^https:\/\//.test(url)) lines.push('アクセス ' + url);
         // 時間割と進行予定はアプリと同じく確定後だけ載せる
         if (phase === '詳細確定') { const own = slots.filter(r => r[0] === id); if (own.length) lines.push('', ...own.map(([, s, a, b]) => a + '–' + b + '　' + work(s))); if (detail) lines.push('', detail) }
-        lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次の同期で上書きされます。');
+        lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次の書き出しで上書きされます。');
         return { id, title: title + (phase === '詳細未定' ? '（詳細未定）' : ''), d, timed, start: timed ? start : null, end: timed ? end : null, location: place, description: lines.join('\n') };
     }).filter(Boolean);
     return { items, skipped };
@@ -951,14 +951,14 @@ function calendarSync_() {
             const ev = x.timed ? cal.createEvent(x.title, x.start, x.end, opts(x)) : cal.createAllDayEvent(x.title, calendarDay_(x.d), opts(x));
             ev.setTag(CAL_TAG_, x.id); ev.setTag(CAL_HASH_, calendarHash_(x)); n.add++; Utilities.sleep(100);
         }
-        const msg = 'カレンダー同期: 追加 ' + n.add + '、更新 ' + n.update + '、削除 ' + n.remove + '、変更なし ' + n.keep + (skipped.length ? '。日付形式の誤りで ' + skipped.length + ' 件を飛ばしました（練習ID ' + skipped.join(', ') + '）' : '');
+        const msg = 'カレンダーに書き出しました: 追加 ' + n.add + '、更新 ' + n.update + '、削除 ' + n.remove + '、変更なし ' + n.keep + (skipped.length ? '。日付形式の誤りで ' + skipped.length + ' 件を飛ばしました（練習ID ' + skipped.join(', ') + '）' : '');
         notify_(msg, 10)
         return { ...n, skipped };
     })
 }
 
 // ==== server/notion.gs ====
-// 任意の読み取り専用同期。Notion の合奏予定DB
+// 任意の取り込み（Notion は読むだけ）。Notion の合奏予定DB
 const NC_ = { title: 'Name', date: '日付', time: '時間', place: '会場名', url: 'アクセス', teacher: '指揮者', perc: '打楽器' };
 function notion_(path, body) {
     const token = prop_().getProperty('NOTION_TOKEN');
@@ -991,7 +991,7 @@ function field_(p) {
 }
 function syncNotion_() {
     const props = prop_();
-    if (props.getProperty('NOTION_ENABLED') !== 'YES') throw Error('Notion同期は無効です');
+    if (props.getProperty('NOTION_ENABLED') !== 'YES') throw Error('Notion からの取り込みは無効です');
     let source = props.getProperty('NOTION_SOURCE_ID');
     if (!source) {
         const id = props.getProperty('NOTION_DATABASE_ID') || '';
@@ -1018,12 +1018,12 @@ function syncNotion_() {
         }, link = page.properties[NC_.url];
         const url = link?.rich_text?.find(x => x.href)?.href || read('url');
         const d = date_(read('date')), title = read('title');
-        if (!d || !title || !page.id) throw Error('日付・名称のない行があります。同期を中止しました');
+        if (!d || !title || !page.id) throw Error('日付・名称のない行があります。取り込みを中止しました');
         return { id: page.id, d, title, time: read('time'), place: read('place'), url, teacher: read('teacher'), perc: read('perc') };
     });
     const result = locked_(() => merge_(items));
     const empty = Object.entries(emptyRollup);
-    const msg = 'Notion同期: ' + items.length + '件を取得' + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
+    const msg = 'Notion から ' + items.length + ' 件を取り込みました' + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
     notify_(msg, 15)
     return { result, emptyRollup };
 }
