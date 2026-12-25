@@ -325,7 +325,7 @@ override(6,1,'代奏');save();layer='';switchTo('all');go('e4');song='組曲';re
 e.time='13:50-15:10';assert.equal(list().join(),'14:00,14:15,14:30,14:45,15:00');e.time='9:45〜10:15';assert.equal(list().join(),'10:00');e.time=keep;for(const t of ['12:55','13:00','17:00'])assert(!h.includes('value="'+t+'"'));assert.equal(h.split('時刻未定</option>').length,3);
 edit(3).a='12:30';h=pickT();assert(h.includes('<option value="12:30" selected>12:30（練習時間外）'));const before=dirty.size;save();assert.equal(dirty.size,before);assert($('msg').textContent.includes('の時刻が練習時間外です'));
 edit(3).a='14:02';assert(pickT().includes('<option value="14:02" selected>14:02</option>'));
-for(const t of ['昼','']){e.time=t;assert.equal(span(e),null);assert.equal(pickT().split('type="time"').length,3);assert(!outside(e,'03:00'))}e.time=keep;dirty.clear();}
+for(const t of ['昼','']){e.time=t;assert.equal(span_(e.time),null);assert.equal(pickT().split('type="time"').length,3);assert(!outside(e,'03:00'))}e.time=keep;dirty.clear();}
 // 参加予定: 遅刻・早退も数え、欠席・未定・未回答は数えない。曲を選んだときは、その曲の時間にいない人を除く
 {const x=(s,a='',b='',c={})=>({...blank(),s,a,b,c}),q=[['組曲','14:45','15:45']];
 for(const s of ['出席','遅刻','早退','途中参加'])assert(joins(x(s),'',[]),s);for(const s of ['欠席','未定',''])assert(!joins(x(s),'',[]),s);
@@ -505,6 +505,9 @@ globalThis.ScriptApp??={};{const S=ScriptApp.getService;ScriptApp.getService=()=
 props.MOVED_TO='https://example.org/"><b>';assert(!doGet().content.includes('example.org'));assert.equal(go('').state.moved,'');assert.equal(doGet().file,'Index');assert(roster(pass).length);}`);
 console.log('setup server OK')}
 // 版の番号は2つのファイルでそろえる
+// src/ は modules/ から組み立てたものと同じ。src/ だけを直したり、組み立て直しや一覧への追加を忘れたりしていれば止める
+{const b=require('../scripts/build.cjs');assert.deepEqual(b.missing(),[],'scripts/build.cjs の一覧にないファイル');assert.deepEqual(b.stale(),[],'modules/ と違う。直接直した変更を modules/ に写し、node scripts/build.cjs を実行する');
+for(const f of ['src/Code.gs','src/Index.html','src/Admin.html']){const t=fs.readFileSync(f,'utf8');assert(!/\{\{[A-Z]+\}\}/.test(t),f);for(const n of ['eligible_','off_','span_'])assert.equal(t.split('function '+n+'(').length,2,f+' '+n)}}
 assert.equal(fs.readFileSync('src/Admin.html','utf8').match(/const VERSION = '([^']+)'/)[1],fs.readFileSync('src/Code.gs','utf8').match(/const VERSION_ = '([^']+)'/)[1]);
 // 配布物とソースにライセンスの表示がある
 assert(fs.readFileSync('LICENSE','utf8').includes('Apache License'));assert(fs.readFileSync('NOTICE','utf8').includes('Copyright 2026 Kai Kudo'));assert(/対象外/.test(fs.readFileSync('NOTICE','utf8'))&&/名称とロゴは、このライセンスの対象外/.test(fs.readFileSync('README.md','utf8')));assert(/HEAD LICENSE NOTICE /.test(fs.readFileSync('scripts/package.sh','utf8')));

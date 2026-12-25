@@ -276,35 +276,54 @@
         <p>© 2026 Kai Kudo</p>
     </footer>
     <script>
-        const $ = s => document.getElementById(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), join = a => a.join('');
-        const groups = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
-        let D, selected = '', layer = '', song = '';
-        // 判定は団員画面 Index.html と同じ規則。共通化は 0.6.0 のモジュール分割で行う
-        const label = s => s === '途中参加' ? '遅刻かつ早退' : s;
-        const work = s => { const c = (D.composers || [])[D.songs.indexOf(s)]; return c ? c + '：' + s : s };
-        const role = (m, s) => m.roles[D.songs.indexOf(s)] || '', takes = (m, s) => role(m, s) && role(m, s) !== '降り番';
-        const ans = (m, e) => D.answers[m.id + '/' + e.id] || { s: '', a: '', b: '' };
-        const day = e => e.d.slice(5).replace('-', '/') + '(' + '日月火水木金土'[new Date(e.d + 'T12:00:00').getDay()] + ')';
-        const options = (list, val) => list.map(([v, t]) => '<option value="' + esc(v) + '" ' + (val === v ? 'selected' : '') + '>' + esc(t) + '</option>').join('');
+        // modules/ から組み立てたファイル。直すときは modules/ を編集し、node scripts/build.cjs を実行する
+        // ==== shared/rules.js ====
+        // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
+        // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
+        // 練習の対象か。セクションはパートタブで決まり、練習タブG列ではヴァイオリン・中低弦を「弦」と書く
         function eligible_(m, e, x) {
             const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
             return !!g && e.group.includes(g) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
         }
-        function result(x, slot) {
+        // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
+        function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
+        // 練習タブの「時間」から開始・終了を読む（例 13:00-17:00）。読み取れない書き方（「昼」・空欄など）は null
+        function span_(time) {
+            const t = String(time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
+            return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null;
+        }
+
+        // ==== shared/screen.js ====
+        // 団員画面と運営画面の共通部品
+        const $ = s => document.getElementById(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), join = a => a.join('');
+        const groups = ['木管', '金管', '打楽器', 'ヴァイオリン', '中低弦'];
+        // 保存値「途中参加」は旧データとの互換のため変えず、表示だけを言い換える
+        const label = s => s === '途中参加' ? '遅刻かつ早退' : s;
+        const day = e => e.d.slice(5).replace('-', '/') + '(' + '日月火水木金土'[new Date(e.d + 'T12:00:00').getDay()] + ')';
+        // 1st・2nd で分けるパート（m.split）の区分。乗り番の書き方の違いは吸収し、読めないものは空にする
+        const sideOf = v => { const t = String(v || '').normalize('NFKC').toLowerCase().replace(/[\s.]/g, ''); return /^(?:vn|violin)?1(?:st)?(?:vn|violin)?$/.test(t) ? '1st' : /^(?:vn|violin)?2(?:nd)?(?:vn|violin)?$/.test(t) ? '2nd' : '' };
+        // その曲・その時間帯での出欠。s: 曲（空なら練習全体）、slot: [曲, 開始, 終了]（なければ時刻を見ない）
+        function result(x, s, slot) {
+            if (s && x.c[s]) return x.c[s];
             if (!slot || !['遅刻', '早退', '途中参加'].includes(x.s)) return x.s || '未回答';
             const [, start, end] = slot;
             if (x.a && x.a >= end || x.b && x.b <= start) return '欠席';
             if (x.s !== '早退' && !x.a || x.s !== '遅刻' && !x.b) return '時刻未定';
             return x.a && x.a > start || x.b && x.b < end ? '一部参加' : '出席'
         }
+
+        // ==== admin/planner.js ====
+        let D, selected = '', layer = '', song = '';
+        const work = s => { const c = (D.composers || [])[D.songs.indexOf(s)]; return c ? c + '：' + s : s };
+        const role = (m, s) => m.roles[D.songs.indexOf(s)] || '', takes = (m, s) => role(m, s) && role(m, s) !== '降り番';
+        const ans = (m, e) => D.answers[m.id + '/' + e.id] || { s: '', a: '', b: '' };
+        const options = (list, val) => list.map(([v, t]) => '<option value="' + esc(v) + '" ' + (val === v ? 'selected' : '') + '>' + esc(t) + '</option>').join('');
         function boot(d) {
             if (d.mode === 'setup') return bootSetup(d);
             if (d.mode) return bootPanel(d);
             D = d; $('title').textContent = '曲順検討'; layer = song = ''; $('brand').textContent = '運営用' + (d.label ? ' ｜ ' + d.label : '') + (d.demo ? ' ・ 体験版（架空データ）' : '');
             selected = (D.events.find(e => e.d >= D.today) || D.events.at(-1) || {}).id || ''; render()
         }
-        // 1st・2nd で分けるパート（m.split）の区分。乗り番の書き方の違いは吸収し、読めないものは空にする
-        const sideOf = v => { const t = String(v || '').normalize('NFKC').toLowerCase().replace(/[\s.]/g, ''); return /^(?:vn|violin)?1(?:st)?(?:vn|violin)?$/.test(t) ? '1st' : /^(?:vn|violin)?2(?:nd)?(?:vn|violin)?$/.test(t) ? '2nd' : '' };
         // 1st・2nd で分けるパートの絞り込み。曲を選べばその曲、選ばなければ乗り番のある全曲で決める
         function side(m) { const on = song ? [song].filter(s => takes(m, s)) : D.songs.filter(s => takes(m, s)), set = [...new Set(on.map(s => sideOf(role(m, s))))]; return set.includes('1st') && set.includes('2nd') ? '両方' : set.length === 1 ? set[0] : '' }
         const inLayer = m => { const [g, k] = layer.split('/'); return !layer || m.section === g && (!k || m.split && side(m) === k) };
@@ -316,7 +335,7 @@
             const fmt = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
             let out = '';
             for (let i = +t[1] * 60 + +t[2], end = +t[3] * 60 + +t[4]; i < end && end <= 1440; i += 30) {
-                const a = fmt(i), b = fmt(Math.min(end, i + 30)), n = list.filter(m => result(ans(m, e), ['', a, b]) === '出席').length;
+                const a = fmt(i), b = fmt(Math.min(end, i + 30)), n = list.filter(m => result(ans(m, e), '', ['', a, b]) === '出席').length;
                 out += '<div class="row"><span>' + a + ' – ' + b + '</span><b>' + n + ' / ' + list.length + ' 人</b></div><div class="bar"><div style="width:' + 100 * n / (list.length || 1) + '%"></div></div>'
             }
             return out
@@ -325,7 +344,7 @@
             const e = D.events.find(t => t.id === selected);
             if (!e) { $('app').innerHTML = backLink() + '<p>詳細未定の練習はありません。練習タブのL列（段階）を「詳細未定」にすると表示します。</p>'; return }
             const list = D.people.filter(m => inLayer(m) && eligible_(m, e, ans(m, e)) && (!song || takes(m, song)));
-            const all = list.map(m => result(ans(m, e), null));
+            const all = list.map(m => result(ans(m, e), '', null));
             $('app').innerHTML = backLink() + '<label>練習<select onchange="selected=this.value;render()">' + options(D.events.map(t => [t.id, day(t) + ' ' + t.title]), selected) + '</select></label>' +
                 '<label>セクション<select onchange="layer=this.value;render()">' + options(layers(), layer) + '</select></label>' +
                 '<label>曲（乗り番のある人だけで集計）<select onchange="song=this.value;render()">' + options([['', '全曲・全員'], ...D.songs.map(s => [s, work(s)])], song) + '</select></label>' +
@@ -333,9 +352,11 @@
                 '<h2>30分ごとの参加見込み</h2><small>各枠の全時間に参加できる人数です。時刻未定・未定・未回答は含みません。</small><div class="box">' + planning(e, list) + '</div>' +
                 (D.demo ? '' : '<small>開いた時点の保存済みデータです。最新にするには開き直してください。</small>')
         }
+
+        // ==== admin/setup.js ====
         // ---- 初期設定と設定変更（D.mode が setup のとき）。入力は F に持ち、確認の段で一度に保存する ----
-        // アプリの版。Code.gs の VERSION_ と同じにする
-        const VERSION = '0.5.0';
+        // アプリの版。Code.gs の VERSION_ と比べる
+        const VERSION = '0.6.0';
         let F, step = 0, notes = [], error = '', busy = '';
         const STEPS = ['公演と共通パスワード', '始め方', '曲', '確認'];
         function bootSetup(d) {
@@ -449,6 +470,8 @@
             google.script.run.withSuccessHandler(ok).withFailureHandler(ng).admin(D.token, action, data)
         }
         const SETUP = ['columns', 'source', 'save', 'initialize'];
+
+        // ==== admin/panel.js ====
         // ---- 運営パネル（D.mode が panel）と乗り番の入力（roles）。どの画面も同じサイドバーの中で切り替える ----
         function bootPanel(d) {
             D = d; notes = []; error = ''; $('brand').textContent = '運営用' + (d.label ? ' ｜ ' + d.label : '') + (d.demo ? ' ・ 体験版（保存されません）' : '');
@@ -524,6 +547,8 @@
             const changes = Object.entries(R.edit).map(([id, v]) => ({ id, was: D.people.find(m => m.id === id).roles, roles: v }));
             if (changes.length) call('saveRoles', { changes }, '乗り番を保存しています…', r => { const part = R.part; enter(r.state); R.part = part; notes = r.notes; window.scrollTo?.(0, 0) })
         }
+
+        // ==== admin/demo.js ====
         // 体験版の運営パネル。架空の名簿だけを使い、保存した乗り番はページを開いている間だけ残る
         let demoRoles, demoMoved = '';
         function demoPanel() { return { mode: 'panel', demo: true, label: '', members: 9, unset: demoList().people.filter(empty).length, entries: { todo: 2, check: 1, yes: 0 }, form: true, auto: false, notion: false, calendar: true, version: VERSION, moved: demoMoved } }
