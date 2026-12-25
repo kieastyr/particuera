@@ -8,7 +8,8 @@ function bootPanel(d) {
 const enter = d => boot({ ...d, token: D.token, demo: D.demo, panel: true });
 function openView(action) { call(action, {}, '読み込んでいます…', r => enter(r.state)) }
 function home() {
-    if (D.mode === 'roles' && Object.keys(R.edit).length && !R.sure) { R.sure = true; notes = []; error = '保存していない変更があります。捨てて戻るときは、もう一度「運営パネルに戻る」を押してください'; show(); return window.scrollTo?.(0, 0) }
+    const w = D.mode === 'roles' ? R : P, dirty = D.mode === 'roles' ? Object.keys(R.edit).length : !D.mode && D.events.some(changed);
+    if (dirty && !w.sure) { w.sure = true; notes = []; error = '保存していない変更があります。捨てて戻るときは、もう一度「運営パネルに戻る」を押してください'; show(); return window.scrollTo?.(0, 0) }
     openView('panel')
 }
 function run(action, text, data = {}) { call(action, data, text, r => { enter(r.state); notes = r.notes; if (action === 'move') moveTo = '' }); window.scrollTo?.(0, 0) }

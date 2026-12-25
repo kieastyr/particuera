@@ -25,7 +25,7 @@ function demo(today = localDate()) {
         ['e1', on(0), '合奏 B', tutti, hall, '団指揮', '13:00〜17:00', '詳細未定', on(-3), []],
         ['e2', on(6), '木管分奏', '木管', room, '木管トレーナー', '13:00〜16:00', '詳細確定', on(0), [['組曲', '13:15', '14:15'], ['交響曲', '14:30', '15:45']]],
         ['e3', on(6), '金管分奏', '金管', room, '金管トレーナー', '16:30〜19:00', '詳細確定', on(-11), [['交響曲', '16:45', '17:45'], ['序曲', '18:00', '18:45']]],
-        ['e4', on(14), '合奏 C', tutti, hall, '客演指揮', '13:00〜17:00', '詳細確定', on(7), full, '12:30　会場準備\n15:45　休憩\n16:45　連絡・片付け'],
+        ['e4', on(14), '合奏 C', tutti, hall, '客演指揮', '13:00〜17:00', '詳細確定', on(7), [full[0], full[1], ['休憩', '15:45', '16:00'], full[2]], '12:30　会場準備\n16:45　連絡・片付け'],
         ['e5', on(28), '合奏 D', tutti, '', '団指揮', '', '詳細未定', on(21), []],
         ['e6', on(35), '組曲の集中練習', tutti, room, '団指揮', '18:00〜21:00', '詳細確定', on(28), [['組曲', '18:15', '20:45']]]
     ].map(([id, d, title, group, place, teacher, time, phase, limit, slots, detail]) => ({ id, d, title, group, place, teacher, time, phase, limit, slots, detail: detail || '', perc: '', url: '' }));
@@ -33,7 +33,7 @@ function demo(today = localDate()) {
     const mix = ['出席', '出席', '出席', '遅刻', '出席', '出席', '欠席', '出席', '出席', '未定', '出席', '早退', '出席', '出席', '欠席', '出席', '途中参加', '出席', '未回答'], answers = {};
     events.forEach((e, j) => people.forEach((m, i) => {
         if (!eligible_(m, e)) return;
-        const off = e.phase === '詳細確定' && e.slots.every(([s]) => ['', '降り番'].includes(m.roles[songs.indexOf(s)])), s = mix[(i * 7 + j * 5 + i * j) % mix.length], x = blank();
+        const off = e.phase === '詳細確定' && played(e).every(([s]) => ['', '降り番'].includes(m.roles[songs.indexOf(s)])), s = mix[(i * 7 + j * 5 + i * j) % mix.length], x = blank();
         if (off || s === '未回答' || i === 0 || j > 6 && (i + j) % 3 === 0) return;
         const [h, k] = (e.time || '13:00〜17:00').split('〜').map(t => +t.slice(0, 2));
         x.s = s; if (['遅刻', '途中参加'].includes(s)) x.a = h + 1 + ':' + ['00', '30'][i % 2]; if (['早退', '途中参加'].includes(s)) x.b = k - 1 + ':' + ['00', '30'][i % 2];

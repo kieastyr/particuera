@@ -3,9 +3,11 @@ function book_() {
     if (!id) throw Error('管理表が初期化されていません（スクリプト プロパティ db がありません）。PartiCuera メニューの「初期設定」を先に済ませてください。初期化済みの管理表で db を消した場合は、この管理表のIDを db に登録し直します');
     return SpreadsheetApp.openById(id);
 }
+const SLOTS_ = '時間割詳細';
 const rows_ = s => book_().getSheetByName(s).getDataRange().getDisplayValues().slice(1).filter(r => r[0]);
 const uuid_ = () => Utilities.getUuid();
 const today_ = () => Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+const now_ = () => Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm:ss');
 function date_(s) { const m = s.match(/^(\d{4})[\/-](\d+)[\/-](\d+)/); return m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : '' }
 // 参加開始日・辞退日を比較できる形にそろえる（手入力の 2027/1/10 なども読む）。日付と読めない値はそのまま返す
 const day_ = v => { const t = String(v || '').trim(); return date_(t) || t };

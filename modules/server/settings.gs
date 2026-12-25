@@ -97,7 +97,7 @@ function saveSettings_(d) {
             if (lack.length) throw Error('フォームの回答先に' + lack.map(x => '「' + x + '」').join('') + 'の列がありません。列を読み込み直してください');
         }
         if (out.SOURCE_SHEET) {
-            // 曲名は出欠の記録や曲枠を結び付ける鍵なので、空白も含めて元の表と同じ文字で保存する
+            // 曲名は出欠の記録や時間割を結び付ける鍵なので、空白も含めて元の表と同じ文字で保存する
             const file = openInput_('SOURCE_SHEET', '前の管理表', out.SOURCE_SHEET), songs = readSource_(file).songs, kept = readKeep_(file);
             if (songs.some((x, i) => x.trim() !== out['SONG_' + (i + 1)])) throw Error('曲名が前の管理表と違います。前の画面に戻り、前の管理表を読み込み直してください');
             songs.forEach((x, i) => out['SONG_' + (i + 1)] = x);

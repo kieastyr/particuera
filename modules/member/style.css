@@ -384,6 +384,12 @@ main {
     .row>label {
         min-width: 110px
     }
+
+    /* ブラウザの「パスワードを保存しますか？」が画面の下端に出ても、保存ボタンに重なりにくくする */
+    #foot {
+        padding-bottom: 32px;
+        background: white
+    }
 }
 
 [hidden] {
