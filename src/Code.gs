@@ -251,7 +251,7 @@ function onOpen() {
     else menu.addItem('運営パネル', 'panel_').addSeparator();
     menu.addItem('フォームの新しい回答を取り込む', 'sync_').addItem('エントリーを団員に反映', 'approve_')
         .addSubMenu(ui.createMenu('フォーム送信時の自動取り込み').addItem('設定する', 'formTrigger_').addItem('解除する', 'formTriggerOff_')).addSeparator()
-        .addItem('Notion から練習予定を取り込む', 'syncNotion_').addItem('Google カレンダーに書き出す', 'calendarSync_').addSeparator()
+        .addItem('Notion から練習予定を取り込む', 'syncNotion_').addItem('Google カレンダーに上書きする', 'calendarSync_').addSeparator()
         .addItem('曲順検討（運営用）', 'planner_');
     if (ready) menu.addSeparator().addItem('設定の確認・変更', 'settings_');
     menu.addToUi();
@@ -376,7 +376,7 @@ function saveSlots_(d) {
         if (d.final) { upgradePhases_(events); events.getRange(at + 1, 12).setValue('詳細確定') }
         SpreadsheetApp.flush();
         if (!d.final) return '下書きを保存しました。団員にはまだ見えません';
-        return '「' + list[at][2] + '」を詳細確定にしました。団員の画面に時間割が出ます' + ((prop_().getProperty('CALENDAR_ID') || '').trim() ? '。Google カレンダーには、書き出しを実行すると反映されます' : '');
+        return '「' + list[at][2] + '」を詳細確定にしました。団員の画面に時間割が出ます' + ((prop_().getProperty('CALENDAR_ID') || '').trim() ? '。Google カレンダーには、「Google カレンダーに上書きする」を実行すると反映されます' : '');
     });
 }
 
@@ -891,7 +891,7 @@ function calendarItems_() {
         if (/^https:\/\//.test(url)) lines.push('アクセス ' + url);
         // 時間割と進行予定はアプリと同じく確定後だけ載せる
         if (phase === '詳細確定') { const own = slots.filter(r => r[0] === id); if (own.length) lines.push('', ...own.map(([, s, a, b]) => a + '–' + b + '　' + work(s))); if (detail) lines.push('', detail) }
-        lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次の書き出しで上書きされます。');
+        lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次に上書きしたときに管理表の内容に戻ります。');
         return { id, title: title + (phase === '詳細未定' ? '（詳細未定）' : ''), d, timed, start: timed ? start : null, end: timed ? end : null, location: place, description: lines.join('\n') };
     }).filter(Boolean);
     return { items, skipped };
@@ -951,7 +951,7 @@ function calendarSync_() {
             const ev = x.timed ? cal.createEvent(x.title, x.start, x.end, opts(x)) : cal.createAllDayEvent(x.title, calendarDay_(x.d), opts(x));
             ev.setTag(CAL_TAG_, x.id); ev.setTag(CAL_HASH_, calendarHash_(x)); n.add++; Utilities.sleep(100);
         }
-        const msg = 'カレンダーに書き出しました: 追加 ' + n.add + '、更新 ' + n.update + '、削除 ' + n.remove + '、変更なし ' + n.keep + (skipped.length ? '。日付形式の誤りで ' + skipped.length + ' 件を飛ばしました（練習ID ' + skipped.join(', ') + '）' : '');
+        const msg = 'カレンダーに上書きしました: 追加 ' + n.add + '、更新 ' + n.update + '、削除 ' + n.remove + '、変更なし ' + n.keep + (skipped.length ? '。日付形式の誤りで ' + skipped.length + ' 件を飛ばしました（練習ID ' + skipped.join(', ') + '）' : '');
         notify_(msg, 10)
         return { ...n, skipped };
     })

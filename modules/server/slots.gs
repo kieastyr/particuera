@@ -23,6 +23,6 @@ function saveSlots_(d) {
         if (d.final) { upgradePhases_(events); events.getRange(at + 1, 12).setValue('詳細確定') }
         SpreadsheetApp.flush();
         if (!d.final) return '下書きを保存しました。団員にはまだ見えません';
-        return '「' + list[at][2] + '」を詳細確定にしました。団員の画面に時間割が出ます' + ((prop_().getProperty('CALENDAR_ID') || '').trim() ? '。Google カレンダーには、書き出しを実行すると反映されます' : '');
+        return '「' + list[at][2] + '」を詳細確定にしました。団員の画面に時間割が出ます' + ((prop_().getProperty('CALENDAR_ID') || '').trim() ? '。Google カレンダーには、「Google カレンダーに上書きする」を実行すると反映されます' : '');
     });
 }
