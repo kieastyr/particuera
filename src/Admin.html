@@ -334,6 +334,8 @@
                 (D.demo ? '' : '<small>開いた時点の保存済みデータです。最新にするには開き直してください。</small>')
         }
         // ---- 初期設定と設定変更（D.mode が setup のとき）。入力は F に持ち、確認の段で一度に保存する ----
+        // アプリの版。Code.gs の VERSION_ と同じにする
+        const VERSION = '0.5.0';
         let F, step = 0, notes = [], error = '', busy = '';
         const STEPS = ['公演と共通パスワード', '始め方', '曲', '確認'];
         function bootSetup(d) {
@@ -385,7 +387,7 @@
             const body = [
                 () => field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。例: ○○交響楽団 第10回定期演奏会') + passwordField(),
                 () => '<fieldset><label><input type="radio" name="from"' + (F.empty ? ' checked' : '') + ' onchange="F.empty=true;show()">新しく始める</label><label><input type="radio" name="from"' + (F.empty ? '' : ' checked') + ' onchange="F.empty=false;show()">前の管理表から引き継ぐ</label></fieldset>' +
-                    (F.empty ? '' : field('source', '前の管理表のURL', 'PartiCuera で作った同じ版の管理表から、名簿・乗り番・練習・出欠・パートをすべて写します。元の表は変えません。')) + formField(),
+                    (F.empty ? '' : field('source', '前の管理表のURL', 'PartiCuera で作った同じ版の管理表から、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前の管理表の「運営パネル」→「新しい管理表への移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField(),
                 () => (F.empty ? '<p class="note"><b>曲名は、管理表を作った後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前の管理表のものをそのまま使います。</small>') + composerFields(),
                 () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前の管理表から引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
                     .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、管理表に6つのタブを作ります。</p>'
@@ -406,8 +408,16 @@
             error = n > 0 ? missing() : ''; notes = [];
             // 引き継ぐときは、先へ進む前に元の表を読み、曲名と件数を受け取る
             if (!error && n > 0 && step === 1 && !F.empty) return call('source', { source: F.source }, '前の管理表を読み込んでいます…', r => {
-                F.from = r; F.songs = r.songs.map(x => x.trim()); F.composers = F.composers.map((c, i) => F.songs[i] ? c : ''); step = 2;
-                notes = [carried() + 'を引き継ぎます。', ...(r.skipped ? ['ID がない行など、' + r.skipped + ' 行は引き継ぎません。必要なら、前の管理表のA列を入れてから読み込み直してください'] : [])]
+                const k = r.settings, first = F.loaded !== F.source.trim();
+                F.from = r; F.loaded = F.source.trim(); F.songs = r.songs.map(x => x.trim()); step = 2;
+                // 控えの値は、初めて読んだときに空欄だけへ入れる。後から直したり消したりした値は戻さない
+                if (k && first) {
+                    if (!F.title.trim()) F.title = k.title;
+                    F.composers = F.composers.map((c, i) => c.trim() ? c : k.composers[i]);
+                    if (!F.form.trim() && k.form) Object.assign(F, { form: k.form, tab: k.tab, cols: { ...k.cols }, sheet: null });
+                }
+                F.composers = F.composers.map((c, i) => F.songs[i] ? c : '');
+                notes = [carried() + 'を引き継ぎます。', k ? '団体名・作曲者・フォーム' + (k.calendar ? '・カレンダー' : '') + 'の設定も引き継ぎます。Notion の設定は、後で入れ直してください。' : '前の管理表に設定の控えがないため、団体名・フォームなどの設定は入れ直してください。', ...(r.skipped ? ['ID がない行など、' + r.skipped + ' 行は引き継ぎません。必要なら、前の管理表のA列を入れてから読み込み直してください'] : [])]
             });
             if (!error) step += n; show()
         }
@@ -418,10 +428,10 @@
         }
         function created() {
             const last = '<li>最後に、管理表のブラウザタブを再読み込みします。この画面は閉じ、メニューに「運営パネル」と「設定の確認・変更」が出ます';
-            if (!F.empty) return '<h2>管理表ができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>団員・練習・履歴のタブに、前の管理表の内容が入っていることを確かめます</li><li>Notion やカレンダーの連携、フォームの自動取り込みを使っていた場合は、もう一度設定します</li><li>前の管理表の Apps Script で、デプロイをアーカイブします。前のURLを開いたままにすると、そちらに入った回答は新しい管理表に入りません</li><li>新しい管理表の Apps Script の「デプロイ」で団員画面を公開し、新しいURLを団員に知らせます</li>' + last + '</li></ol>';
+            if (!F.empty) return '<h2>管理表ができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>団員・練習・履歴のタブに、前の管理表の内容が入っていることを確かめます</li><li>Notion 連携とフォームの自動取り込みを使っていた場合は、もう一度設定します</li><li>この管理表の Apps Script の「デプロイ」で団員画面を公開し、URLをコピーします</li><li>前の管理表の「運営パネル」→「新しい管理表への移転」に、そのURLを入れます。前のURLを開いた団員に、新しい画面を案内します。この項目がない版（0.4.0 まで）では、前の Apps Script でデプロイをアーカイブします</li><li>新しいURLを団員にも知らせます</li>' + last + '</li></ol>';
             return '<h2>管理表ができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>「パート」タブを、団体で使うパート名に合わせます</li><li>名簿と乗り番を入れます</li><li>練習予定を入れます</li><li>Apps Script の「デプロイ」で団員画面を公開します</li>' + last + '。乗り番は「運営パネル」からも入力できます</li></ol><p><small>詳しい手順は、導入ガイドの手順4以降にあります。途中で閉じても、作った管理表はそのまま残ります。</small></p>'
         }
-        const values = () => ({ ...F, sheet: undefined, from: undefined, source: F.empty ? '' : F.source });
+        const values = () => ({ ...F, sheet: undefined, from: undefined, loaded: undefined, source: F.empty ? '' : F.source });
         function save() { call('save', values(), '保存しています…', r => { D = { ...D, ...r.state }; notes = ['保存しました', ...r.notes]; fill(D) }) }
         // 保存と作成は別の呼び出しにする（曲名は呼び出しの始めに読み込まれるため）
         function create() {
@@ -434,7 +444,7 @@
             busy = text; error = ''; notes = []; show();
             const ok = r => { busy = ''; done(r); show() }, ng = e => { busy = ''; error = String(e?.message || e).replace(/^(?:Error|エラー): /, ''); show() };
             if (D.demo && !SETUP.includes(action)) return setTimeout(() => ok(demoReply(action, data)), 300);
-            if (D.demo && action === 'source') return setTimeout(() => ok({ songs: ['序曲', '組曲', ''], skipped: 0, counts: { members: 30, events: 9, answers: 180, entries: 32 } }), 300);
+            if (D.demo && action === 'source') return setTimeout(() => ok({ songs: ['序曲', '組曲', ''], skipped: 0, counts: { members: 30, events: 9, answers: 180, entries: 32 }, settings: { title: '架空フィルハーモニー', composers: ['シュルト', 'ラムース', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, calendar: true } }), 300);
             if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, hasPassword: true, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);
             google.script.run.withSuccessHandler(ok).withFailureHandler(ng).admin(D.token, action, data)
         }
@@ -452,17 +462,33 @@
             if (D.mode === 'roles' && Object.keys(R.edit).length && !R.sure) { R.sure = true; notes = []; error = '保存していない変更があります。捨てて戻るときは、もう一度「運営パネルに戻る」を押してください'; show(); return window.scrollTo?.(0, 0) }
             openView('panel')
         }
-        function run(action, text) { call(action, {}, text, r => { enter(r.state); notes = r.notes }) }
+        function run(action, text, data = {}) { call(action, data, text, r => { enter(r.state); notes = r.notes; if (action === 'move') moveTo = '' }); window.scrollTo?.(0, 0) }
         const act = (name, js, hint, main) => button(name, js, main) + (hint ? '<small>' + hint + '</small>' : '');
         function panel() {
             const q = D.entries, wait = q.todo + q.check;
-            return notices() + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
+            return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>この管理表の団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
                 act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
                 (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
                 act('エントリーを団員に反映', "run('approve','反映しています… 管理表に確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
                 (D.form ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
                 '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion と同期しています…')") : '') + (D.calendar ? act('Google カレンダーに書き出す', "run('calendar','カレンダーと同期しています… 数分かかることがあります。')") : '') + '</div>' +
-                '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>'
+                '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
+                act('管理表を更新する', "run('upgrade','管理表を確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
+        }
+        // 新しい管理表への移転。写す前に止め、新しい団員画面ができたら案内に切り替える
+        let moveTo = '';
+        function moving() {
+            const on = D.moved && D.moved !== 'PAUSE';
+            return '<h2>新しい管理表への移転</h2><div class="box menu"><small>新しい版の管理表へ引き継ぐときに使います。</small>' +
+                (D.moved ? '' : act('団員画面を止める', "run('move','団員画面を止めています…',{to:'PAUSE'})", '引き継ぐ前に押します。団員には移転の準備中と表示し、回答を受け付けません。')) +
+                (on ? '<div style="overflow-wrap:anywhere"><small>案内先: ' + esc(D.moved) + '</small></div>' : '') +
+                '<label>新しい団員画面のURL<input type="text" autocomplete="off" spellcheck="false" value="' + esc(moveTo) + '" oninput="moveTo=this.value"></label>' +
+                act(on ? '案内先を変える' : '新しい画面を案内する', 'sendTo()', '前のURLを開いた団員に、新しい画面へのリンクを表示します。') +
+                (D.moved ? act('この団員画面を再開する', "run('move','再開しています…',{to:''})", '移転をやめて、この管理表を使い続けるときに押します。') : '') + '</div>'
+        }
+        function sendTo() {
+            if (!moveTo.trim()) { notes = []; error = '新しい団員画面のURLを入力してください'; show(); return window.scrollTo?.(0, 0) }
+            run('move', '案内を設定しています…', { to: moveTo.trim() })
         }
         let R;
         const empty = m => m.roles.every(v => !v.trim()), current = m => R.edit[m.id] || m.roles;
@@ -499,8 +525,8 @@
             if (changes.length) call('saveRoles', { changes }, '乗り番を保存しています…', r => { const part = R.part; enter(r.state); R.part = part; notes = r.notes; window.scrollTo?.(0, 0) })
         }
         // 体験版の運営パネル。架空の名簿だけを使い、保存した乗り番はページを開いている間だけ残る
-        let demoRoles;
-        function demoPanel() { return { mode: 'panel', demo: true, label: '', members: 9, unset: demoList().people.filter(empty).length, entries: { todo: 2, check: 1, yes: 0 }, form: true, auto: false, notion: false, calendar: true } }
+        let demoRoles, demoMoved = '';
+        function demoPanel() { return { mode: 'panel', demo: true, label: '', members: 9, unset: demoList().people.filter(empty).length, entries: { todo: 2, check: 1, yes: 0 }, form: true, auto: false, notion: false, calendar: true, version: VERSION, moved: demoMoved } }
         function demoList() {
             return demoRoles ||= {
                 mode: 'roles', songs: ['序曲', '組曲', '交響曲'], parts: [['フルート', '自由入力'], ['ホルン', '自由入力'], ['ヴァイオリン', '1st・2nd'], ['ヴィオラ', '○'], ['コントラバス', '○']].map(([name, style]) => ({ name, style })),
@@ -512,6 +538,7 @@
             if (action === 'settings') return { state: { ...demoSetup(), ready: true, hasPassword: true, songs: ['序曲', '組曲', '交響曲'] } };
             if (action === 'roles') return { state: demoList() };
             if (action === 'saveRoles') { demoRoles = { ...demoRoles, people: demoRoles.people.map(m => ({ ...m, roles: data.changes.find(x => x.id === m.id)?.roles || m.roles })) }; return { state: demoRoles, notes: [data.changes.length + ' 人の乗り番を保存しました'] } }
+            if (action === 'move') { demoMoved = data.to; return { state: demoPanel(), notes: ['体験版では、この画面の表示だけが変わります'] } }
             return { state: demoPanel(), notes: action === 'panel' ? [] : ['体験版では実行されません'] }
         }
         function demoSetup() { return { mode: 'setup', demo: true, ready: false, block: '', hasPassword: false, title: '', songs: ['', '', ''], composers: ['', '', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, source: '' } }
