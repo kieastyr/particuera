@@ -21,7 +21,7 @@ function panel() {
         (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
         act('エントリーを団員に反映', "run('approve','反映しています… 管理表に確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
         (D.form ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
-        '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion と同期しています…')") : '') + (D.calendar ? act('Google カレンダーに書き出す', "run('calendar','カレンダーと同期しています… 数分かかることがあります。')") : '') + '</div>' +
+        '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + (D.notion ? act('Notion から練習予定を取り込む', "run('notion','Notion と同期しています…')") : '') + (D.calendar ? act('Google カレンダーに書き出す', "run('calendar','カレンダーと同期しています… 数分かかることがあります。')") : D.calendarLink ? '<p class="error">CALENDAR_ID が未登録のため、Google カレンダーに書き出せません</p><small>団員画面には「カレンダーに追加」が出ていますが、練習予定は入りません。スクリプト プロパティ CALENDAR_ID に、同じカレンダーのIDを登録して開き直してください。</small>' : '') + '</div>' +
         '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
         act('管理表を更新する', "run('upgrade','管理表を確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'
 }

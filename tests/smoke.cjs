@@ -484,6 +484,7 @@ assert.equal(withPart_(parts_(),{p:'ヴァイオリン'}).split,true);assert.equ
 tables.エントリー[1][7]='登録する';r=plain(admin(T,'approve',{}));assert(r.notes[0].includes('1 人を追加しました'));assert.equal(r.state.members,5);
 tables.エントリー[1][7]='登録しない';shown.answer='cancel';assert(admin(T,'approve',{}).notes[0].includes('キャンセル'));shown.answer='ok';tables.エントリー[1][7]='登録済（自動）';
 assert.throws(()=>admin(T,'notion',{}),/Notion同期は無効/);assert.equal(b.form,false);props.FORM_SHEET=input.form;assert(admin(T,'autoOn',{}).state.auto);assert(!admin(T,'autoOff',{}).state.auto);assert(admin(T,'sync',{}).notes[0].includes('エントリーに追加しました'));assert.equal(admin(T,'settings',{}).state.mode,'setup');assert(Array.isArray(plain(admin(T,'planner',{}).state.events)));
+{const {CALENDAR_ID:i,CALENDAR_LINK:l}=props;props.CALENDAR_ID=' ';props.CALENDAR_LINK='https://calendar.google.com/calendar/u/0?cid=x';let s=panelState_();assert.equal(s.calendar,false);assert.equal(s.calendarLink,true);delete props.CALENDAR_LINK;assert.equal(panelState_().calendarLink,false);for(const [k,v] of [['CALENDAR_ID',i],['CALENDAR_LINK',l]])if(v===undefined)delete props[k];else props[k]=v;}
 // D列を別の用途に使っていれば触らない
 tables.パート.forEach((x,i)=>x[3]=i?'':'メモ');admin(T,'roles',{});assert.equal(tables.パート[0][3],'メモ');assert.equal(parts_().find(p=>p.name==='チェロ').style,'○');
 // 候補名を変える前の値: 同じ意味で読み、乗り番の画面を開くと今の候補名に直す。空欄と一覧にない値は残す
@@ -575,6 +576,7 @@ boot({...live,block:'使えません'});assert(out().includes('使えません')
 {const els={},ls=[],timers=[],calls=[];let ok,ng;const chain={withSuccessHandler(f){ok=f;return chain},withFailureHandler(f){ng=f;return chain},admin:(...a)=>calls.push(a)};
 vm.runInNewContext(adminHtml.split('<script>')[1].split('</script>')[0]+`
 ls.forEach(f=>f());const out=()=>$('app').innerHTML,flush=()=>{while(timers.length)timers.shift()()};
+for(const [calendar,calendarLink,btn,note] of [[true,true,true,false],[false,true,false,true],[false,false,false,false]]){boot({...demoPanel(),calendar,calendarLink});assert.equal(out().includes('Google カレンダーに書き出す'),btn);assert.equal(out().includes('CALENDAR_ID が未登録'),note)}boot(demoPanel());
 assert.equal($('title').textContent,'運営パネル');assert(out().includes('確認待ち 3 件'));assert(out().includes('管理表を更新する'));assert(!out().includes('版が違います'));
 sendTo();assert(out().includes('URLを入力してください'));run('move','x',{to:'PAUSE'});flush();assert(out().includes('団員画面を止めています'));assert(!out().includes('>団員画面を止める<'));moveTo='https://x"';sendTo();flush();assert(out().includes('案内先: https://x&#34;'));assert.equal(moveTo,'');run('move','x',{to:''});flush();assert(out().includes('>団員画面を止める<'));
 {const d=D;D={...d,version:'0.0.1'};show();assert(out().includes('版が違います'));D=d;show();}assert(out().includes('乗り番が未入力 2 人'));assert(!out().includes('Notion'));
