@@ -2,8 +2,9 @@
     box-sizing: border-box
 }
 
-/* Android の Chrome などが、文章の部分だけを自動で大きくするのを止める */
+/* Android の Chrome などが、文章の部分だけを自動で大きくするのを止める。Firefox は % を受け付けないので none を使う */
 html {
+    -moz-text-size-adjust: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%
 }
