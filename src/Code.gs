@@ -39,10 +39,13 @@ const columns_ = () => [0, 1, 2].map(j => slots_.find(x => x.j === j)?.name || '
 // ==== shared/rules.js ====
 // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
 // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
-// 練習の対象か。セクションはパートタブで決まり、練習タブG列ではヴァイオリン・中低弦を「弦」と書く
+// 練習タブG列（対象）にセクションが入っているか。「弦」とだけ書けば、ヴァイオリンと中低弦の両方を指す
+function called_(group, section) {
+    return !!section && (group.includes(section) || ['ヴァイオリン', '中低弦'].includes(section) && group.replaceAll('中低弦', '').includes('弦'));
+}
+// 練習の対象か。セクションはパートタブで決まる
 function eligible_(m, e, x) {
-    const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
-    return !!g && e.group.includes(g) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+    return called_(e.group, m.section) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
 }
 // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
 function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
@@ -293,7 +296,7 @@ function panelState_() {
     return {
         mode: 'panel', label: get('TITLE'), members: members.length, unset: members.filter(r => !roles_(r.slice(4, 7)).some(v => String(v).trim())).length,
         entries: { todo: count(ENTRY_STATE_.todo), check: count(ENTRY_STATE_.check), yes: count(ENTRY_STATE_.yes) },
-        form: !!get('FORM_SHEET'), auto: formTriggers_().length > 0, notion: get('NOTION_ENABLED') === 'YES', calendar: !!get('CALENDAR_ID'), calendarLink: !!get('CALENDAR_LINK'),
+        fresh: rows_('練習').filter(r => r[13] === '新規・対象確認' && phase_(r[11]) === '開催未定').length, form: !!get('FORM_SHEET'), auto: formTriggers_().length > 0, notion: get('NOTION_ENABLED') === 'YES', calendar: !!get('CALENDAR_ID'), calendarLink: !!get('CALENDAR_LINK'),
         calendarSettings: get('CALENDAR_ID') && 'https://calendar.google.com/calendar/r/settings/calendar/' + calendarCid_(get('CALENDAR_ID')),
         version: VERSION_, moved: moved_()
     };
@@ -1088,7 +1091,7 @@ function syncNotion_() {
     });
     const result = locked_(() => merge_(items));
     const empty = Object.entries(emptyRollup);
-    const msg = 'Notion から ' + items.length + ' 件を取り込みました' + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
+    const msg = 'Notion から ' + items.length + ' 件を取り込みました' + (result ? '。新しい練習が ' + result + ' 件あります。対象（練習タブG列）は全セクションにしてあるので、分奏などは参加するセクションだけに直してから、段階を「詳細未定」にしてください' : '') + (empty.length ? '。ロールアップが空: ' + empty.map(([k, n]) => '「' + k + '」' + n + '件').join('、') + '。リレーション先のデータベースにも Notion の接続を追加しているか確認してください' : '');
     notify_(msg, 15)
     return { result, emptyRollup };
 }
@@ -1099,7 +1102,8 @@ function merge_(items) {
     if (new Set(items.map(x => x.id)).size !== items.length) throw Error('Notion ID重複');
     const ids = rows.map(r => r[12]).filter(Boolean);
     if (new Set(ids).size !== ids.length) throw Error('練習タブのNotion ID重複');
-    const actions = [], fresh = [];
+    // 新しい練習の対象は、パートタブにあるセクションすべて。分奏などは、取り込んだ後に運営が直す
+    const actions = [], fresh = [], all = [...new Set(parts_().map(p => p.section))].join(', ');
     // 名称がない練習には「練習-01」のような番号を付ける。新しい練習に日付の早い順で続きの番号を振り、付けた名称は後から変えない
     let no = Math.max(0, ...rows.map(r => Number(/^練習-(\d+)$/.exec(r[2])?.[1] || 0)));
     const order = x => x.d + ' ' + (x.time || '');
@@ -1107,7 +1111,7 @@ function merge_(items) {
         const idx = rows.findIndex(r => r[12] === item.id), old = rows[idx] || [], or = (v, c) => v === undefined ? old[c] ?? '' : v;
         const { id, d } = item, title = item.title?.trim() || old[2] || '練習-' + String(++no).padStart(2, '0'), time = or(item.time, 3), place = or(item.place, 4), teacher = or(item.teacher, 5), perc = or(item.perc, 7), url = or(item.url, 9);
         if (idx < 0) {
-            fresh.push([uuid_(), d, title, time, place, teacher, /分奏/.test(title + teacher) ? '' : '木管, 金管, 弦, 打楽器', perc, '', url, '', '開催未定', id, '新規・対象確認']);
+            fresh.push([uuid_(), d, title, time, place, teacher, all, perc, '', url, '', '開催未定', id, '新規・対象確認']);
             continue;
         }
         const r = rows[idx], changed = r[1] !== d || r[3] !== time;
@@ -1119,4 +1123,5 @@ function merge_(items) {
     // 練習タブを日付の昇順（同じ日は時間順）に並べる。行は練習IDで参照するので、並べ替えても記録には影響しない
     const n = sh.getLastRow();
     if (n > 2) sh.getRange(2, 1, n - 1, 14).sort([{ column: 2, ascending: true }, { column: 4, ascending: true }]);
+    return fresh.length;
 }

@@ -365,10 +365,13 @@
         // ==== shared/rules.js ====
         // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
         // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
-        // 練習の対象か。セクションはパートタブで決まり、練習タブG列ではヴァイオリン・中低弦を「弦」と書く
+        // 練習タブG列（対象）にセクションが入っているか。「弦」とだけ書けば、ヴァイオリンと中低弦の両方を指す
+        function called_(group, section) {
+            return !!section && (group.includes(section) || ['ヴァイオリン', '中低弦'].includes(section) && group.replaceAll('中低弦', '').includes('弦'));
+        }
+        // 練習の対象か。セクションはパートタブで決まる
         function eligible_(m, e, x) {
-            const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
-            return !!g && e.group.includes(g) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+            return called_(e.group, m.section) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
         }
         // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
         function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
@@ -706,7 +709,7 @@
                 (D.form ? act('フォームの新しい回答を取り込む', "run('sync','フォームの回答を確認しています…')") : '<small>フォームから取り込むには、下の「設定の確認・変更」で回答先を入れます。</small>') +
                 act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) +
                 (D.form || D.auto ? act(D.auto ? '自動取り込みを解除する' : 'フォーム送信時に自動で取り込む', D.auto ? "run('autoOff','解除しています…')" : "run('autoOn','設定しています…')", D.auto ? '今は、フォームが送信されるたびにエントリーへ追加しています。' : '') : '') + '</div>' +
-                '<h2>練習</h2><div class="box menu">' + act('曲順検討を開く', "openView('planner')") + '</div>' +
+                '<h2>練習</h2><div class="box menu">' + (D.fresh ? '<div><span class="tag">対象の確認待ち ' + D.fresh + ' 件</span></div><small>Notion から取り込んだ練習です。分奏などは、練習タブのG列（対象）を参加するセクションだけに直してから、L列（段階）を「詳細未定」にします。</small>' : '') + act('曲順検討を開く', "openView('planner')") + '</div>' +
                 '<h2>外部連携</h2>' + linkBox('Notion', D.notion ? '使用中' : '', notionBox()) + linkBox('Google カレンダー', D.calendar ? D.calendarLink ? '使用中' : '団員に未案内' : D.calendarLink ? 'ID が未登録' : '', calendarBox()) +
                 '<h2>設定</h2><div class="box menu">' + act('設定の確認・変更', "openView('settings')") + '</div>' + moving() + '<h2>バージョン</h2><div class="box menu"><div>PartiCuera ' + esc(D.version) + '</div>' + (D.version === VERSION ? '' : '<p class="error">Code.gs と Admin.html の版が違います（Admin.html は ' + VERSION + '）。同じ版のファイルにそろえてください。</p>') +
                 act('タブを新しい版に合わせる', "run('upgrade','タブを確認しています…')", 'Apps Script のコードを新しい版に差し替えた後に1回押します。ふだんの編集では押す必要はありません。') + '</div>'

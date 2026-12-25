@@ -700,10 +700,13 @@
         // ==== shared/rules.js ====
         // 出欠の判定。サーバーと2つの画面のどれにも同じものを組み込む
         // Code.gs では公開関数にならないよう、名前の末尾に _ を付ける
-        // 練習の対象か。セクションはパートタブで決まり、練習タブG列ではヴァイオリン・中低弦を「弦」と書く
+        // 練習タブG列（対象）にセクションが入っているか。「弦」とだけ書けば、ヴァイオリンと中低弦の両方を指す
+        function called_(group, section) {
+            return !!section && (group.includes(section) || ['ヴァイオリン', '中低弦'].includes(section) && group.replaceAll('中低弦', '').includes('弦'));
+        }
+        // 練習の対象か。セクションはパートタブで決まる
         function eligible_(m, e, x) {
-            const g = ['ヴァイオリン', '中低弦'].includes(m.section) ? '弦' : m.section;
-            return !!g && e.group.includes(g) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
+            return called_(e.group, m.section) && !(m.percOff && e.perc === '無') && x?.s !== '打楽器無し' && (!m.start || m.start <= e.d) && (!m.end || m.end > e.d);
         }
         // i 番目の曲が降り番か。ほかの曲に乗り番があって、その曲が空の人も降り番とみなす
         function off_(m, i) { return m.roles[i] === '降り番' || (!m.roles[i] && m.roles.some(Boolean)) }
@@ -764,8 +767,8 @@
         // 回答のチップ。色は data-s の値で決まる
         const chip = (s, extra) => '<span class="chip" data-s="' + esc(s) + '">' + esc(label(s) + (extra ? ' ' + extra : '')) + '</span>';
         const order = ['出席', '代奏', '遅刻', '早退', '途中参加', '一部参加', '時刻未定', '未定', '欠席', '未回答'];
-        // セクションが対象に入っている練習か。練習の対象ではヴァイオリン・中低弦を「弦」と書く
-        const calls = (e, g) => !g || e.group.includes(['中低弦', 'ヴァイオリン'].includes(g) ? '弦' : g);
+        // セクションが対象に入っている練習か。セクションを選んでいなければ、すべての練習
+        const calls = (e, g) => !g || called_(e.group, g);
         const trial = typeof google === 'undefined';
         let layer = '', planLayer = '', names = [], sampleData;
 
