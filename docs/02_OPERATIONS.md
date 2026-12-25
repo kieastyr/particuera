@@ -216,7 +216,7 @@
    | キー | 値 |
    | --- | --- |
    | `NOTION_TOKEN` | 手順1のシークレット |
-   | `NOTION_ENABLED` | `YES` |
+   | `NOTION_ENABLED` | `YES`。登録して管理表を再読み込みすると、メニューに「Notion から練習予定を取り込む」が出る |
    | `NOTION_DATABASE_ID` | 練習予定データベースのID。データベースをページとして開いたときのURLで、`?` より前の末尾32文字 |
    | `NOTION_SOURCE_ID` | 通常は不要。データソースが複数ある場合などに、元のデータソースIDを指定 |
 

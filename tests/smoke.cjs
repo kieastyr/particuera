@@ -62,9 +62,11 @@ tables.練習.rules[12]=old;tables.練習[1][11]='確定';merge_([]);assert.equa
 tables.練習.forEach((r,k)=>{if(k)r[11]=P[k]});}
 assert.equal(phase_('保留'),'開催未定');assert.equal(phase_('募集'),'詳細未定');assert.equal(phase_(' 確定 '),'詳細確定');assert.equal(phase_('中止'),'中止');assert.equal(phase_('詳細確定'),'詳細確定');
 assert.equal(Object.keys(tables.練習.rules).length,1);
-onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['運営パネル','-','フォームの新しい回答を取り込む','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion から練習予定を取り込む','Google カレンダーに上書きする','-','曲順検討（運営用）','-','設定の確認・変更']);
+props.NOTION_ENABLED='YES';onOpen();assert.deepEqual(JSON.parse(JSON.stringify(flat(shown.menu))),['運営パネル','-','フォームの新しい回答を取り込む','エントリーを団員に反映',{sub:'フォーム送信時の自動取り込み',items:['設定する','解除する']},'-','Notion から練習予定を取り込む','Google カレンダーに上書きする','-','曲順検討（運営用）','-','設定の確認・変更']);delete props.NOTION_ENABLED;
 for(const x of shown.menu.items.flatMap(x=>x.items||[x]))if(x!=='-')assert.equal(typeof this[x[1]],'function',x[1]);
-{const id=props.CALENDAR_ID;delete props.CALENDAR_ID;onOpen();assert(!flat(shown.menu).includes('Google カレンダーに上書きする'));assert(flat(shown.menu).includes('Notion から練習予定を取り込む'));props.CALENDAR_ID=id;}
+{const {CALENDAR_ID:id,NOTION_ENABLED:on}=props,N='Notion から練習予定を取り込む',G='Google カレンダーに上書きする';
+for(const [n,c] of [[1,1],[1,0],[0,1],[0,0]]){if(n)props.NOTION_ENABLED='YES';else delete props.NOTION_ENABLED;if(c)props.CALENDAR_ID=id;else delete props.CALENDAR_ID;onOpen();const m=flat(shown.menu);assert.equal(m.includes(N),!!n);assert.equal(m.includes(G),!!c);assert(!m.some((x,i)=>x==='-'&&m[i+1]==='-'))}
+props.CALENDAR_ID=id;if(on===undefined)delete props.NOTION_ENABLED;else props.NOTION_ENABLED=on;}
 sync_();sync_();
 assert.deepEqual(Object.keys(tables),[...TABS_,KEEP_]);assert.equal(tables.団員.length,6);assert.equal(tables.練習.length,2);assert.equal(tables.エントリー.length,3);assert.equal(tables.エントリー[2][7],'要確認（重複の疑い）');
 tables.エントリー[1][7]='登録する';approve_();approve_();assert.equal(tables.団員.length,7);
