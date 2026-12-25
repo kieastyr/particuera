@@ -38,7 +38,7 @@ function columns() {
     })
 }
 // Notion 連携。列はデータベースから読み込んで選ぶ。シークレットは画面に戻ってこないので、変えるときだけ入れる
-const NOTION_COLUMNS = [['title', '名称（必須）', /^name$|名称|名前|タイトル/i, ['title']], ['date', '日付（必須）', /日付|日時|date/i, ['date']], ['time', '時間（任意）', /時間|時刻/], ['place', '会場（任意）', /会場|場所/], ['teacher', '指導（任意）', /指揮|指導|講師|トレーナー/], ['perc', '打楽器の有無（任意）', /打楽器/], ['url', 'アクセスのURL（任意）', /アクセス|地図|url/i]];
+const NOTION_COLUMNS = [['title', '名称（任意）', /^name$|名称|名前|タイトル/i, ['title']], ['date', '日付（必須）', /日付|日時|date/i, ['date']], ['time', '時間（任意）', /時間|時刻/], ['place', '会場（任意）', /会場|場所/], ['teacher', '練習形態（任意）', /形態|指揮|指導|講師|トレーナー/], ['perc', '打楽器の有無（任意）', /打楽器/], ['url', 'アクセスのURL（任意）', /アクセス|地図|url/i]];
 function notionFields() {
     const n = F.notion, pick = (value, list, action) => '<select onchange="' + action + '">' + options(list, value) + '</select></label>';
     return '<label><input type="checkbox"' + (n.on ? ' checked' : '') + ' onchange="F.notion.on=this.checked;show()">Notion から練習予定を取り込む</label>' + (!n.on ? '<small>練習予定を Notion のデータベースで管理しているときだけ使います。Notion には書き込みません。</small>' :
@@ -46,8 +46,8 @@ function notionFields() {
         '<label>シークレット<input type="password" autocomplete="off" spellcheck="false" value="' + esc(n.token) + '" oninput="F.notion.token=this.value"' + (n.hasToken ? ' placeholder="変えるときだけ入力"' : '') + '><small>' + (n.hasToken ? '設定済みです。空欄なら今のもののままです。' : 'インテグレーションの画面に出る「内部インテグレーションシークレット」です。') + '</small></label>' +
         field('notion.url', 'データベースのURL', '練習予定のデータベースをページとして開いたときのURLです。') + '<p>' + button('列を読み込む', 'notionColumns()') + '</p>' +
         (n.sheet ? '<div class="box">' + (n.sheet.sources.length > 1 ? '<label>データソース' + pick(n.source, n.sheet.sources.map(s => [s.id, s.name]), 'F.notion.source=this.value;notionColumns()') : '') +
-            NOTION_COLUMNS.map(([k, t]) => '<label>' + t + pick(n.cols[k] || '', [['', k === 'title' || k === 'date' ? '選んでください' : '使わない'], ...n.sheet.columns.map(c => [c.name, c.name])], 'F.notion.cols.' + k + '=this.value')).join('') +
-            '<small>使わない項目は、取り込んでも練習タブの今の値を変えません。</small></div>' :
+            NOTION_COLUMNS.map(([k, t]) => '<label>' + t + pick(n.cols[k] || '', [['', k === 'title' ? '自動で付ける（練習-01 など）' : k === 'date' ? '選んでください' : '使わない'], ...n.sheet.columns.map(c => [c.name, c.name])], 'F.notion.cols.' + k + '=this.value')).join('') +
+            '<small>使わない項目は、取り込んでも練習タブの今の値を変えません。名称が空の練習には「練習-01」のような番号を付けます。会場の文字に地図のリンクを付けているときは、「アクセスのURL」に会場と同じ列を選べます。</small></div>' :
             n.hasToken && n.url + n.source ? '<small>今の列: ' + NOTION_COLUMNS.filter(([k]) => n.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + esc(n.cols[k])).join('、') + '</small>' : ''))
 }
 function notionColumns() {

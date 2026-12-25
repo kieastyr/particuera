@@ -10,7 +10,7 @@ function calendarItems_() {
         const start = t && at(t[1], t[2]), end = t && at(t[3], t[4]), timed = !!t && !isNaN(start) && !isNaN(end) && start < end;
         const lines = [phase === '詳細確定' ? '詳細確定' : '詳細未定・出欠受付中'];
         if (time) lines.push('時間 ' + time);
-        if (teacher) lines.push('指導 ' + teacher);
+        if (teacher) lines.push('練習形態 ' + teacher);
         if (group) lines.push('対象 ' + group + (perc === '無' ? '（打楽器なし）' : ''));
         if (limit) lines.push('回答期限 ' + limit);
         if (/^https:\/\//.test(url)) lines.push('アクセス ' + url);

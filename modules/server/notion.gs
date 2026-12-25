@@ -37,9 +37,11 @@ function notionSettings_(d) {
         if (typeof cols[k] !== 'string' || cols[k].length > 500) throw Error('Notion の列を確認してください');
         out[p] = cols[k];
     }
-    if (!cols.title || !cols.date) throw Error('Notion の列を読み込み、名称と日付の列を選んでください');
+    if (!cols.date) throw Error('Notion の列を読み込み、日付の列を選んでください');
     const picked = Object.keys(NOTION_KEYS_).map(k => cols[k]).filter(Boolean);
-    if (new Set(picked).size !== picked.length) throw Error('Notion の列は、項目ごとに別の列を選んでください');
+    // 選び間違いを防ぐ。会場の文字にリンクを付けている団体があるので、会場とアクセスのURLだけは同じ列でよい
+    const single = Object.keys(NOTION_KEYS_).filter(k => k !== 'url' || cols.url !== cols.place).map(k => cols[k]).filter(Boolean);
+    if (new Set(single).size !== single.length) throw Error('Notion の列は、項目ごとに別の列を選んでください。同じ列を選べるのは、会場とアクセスのURLだけです');
     // Notion に関わる値を変えたときだけ調べる。Notion につながらないときも、ほかの設定は変えられるようにする
     if (now.on && !String(d.token).trim() && d.url === now.url && d.source === now.source && Object.keys(NOTION_KEYS_).every(k => cols[k] === now.cols[k])) return {};
     const r = notionColumns_(d), lack = picked.filter(x => !r.columns.some(c => c.name === x));
@@ -59,6 +61,12 @@ function notion_(path, body, token = prop_().getProperty('NOTION_TOKEN')) {
         throw Error('Notion取得失敗 ' + code + '。' + (code === 401 ? 'シークレットを確認してください' : code === 404 ? 'データベースのURLと、データベースにインテグレーションの接続を追加したかを確認してください' : '時間をおいてやり直し、続くときはインテグレーションの権限を確認してください'));
     }
     return JSON.parse(response.getContentText());
+}
+// 文字に付いたリンク。ロールアップなら、リレーション先の文字に付いたものを探す
+function href_(p) {
+    const x = p?.[p.type];
+    if (p?.type === 'rollup') return (x.array || []).map(href_).find(Boolean) || '';
+    return ['title', 'rich_text'].includes(p?.type) && x.find(i => i.href)?.href || '';
 }
 function field_(p) {
     if (!p) throw Error('列がありません。運営パネルの「外部連携」にある Notion の設定で、列を読み込んで選び直してください');
@@ -108,11 +116,13 @@ function syncNotion_() {
             try { v = field_(p) } catch (e) { throw Error('Notionの「' + cols[k] + '」列: ' + e.message) }
             if (p.type === 'rollup' && !v) emptyRollup[cols[k]] = (emptyRollup[cols[k]] || 0) + 1;
             return v;
-        }, link = page.properties[cols.url];
-        const url = link?.rich_text?.find(x => x.href)?.href || read('url');
+        };
+        const place = read('place'), same = cols.url && cols.url === cols.place, text = same ? place : read('url');
+        // 会場と同じ列でリンクがなければ、会場名をURLとして入れない
+        const url = href_(page.properties[cols.url]) || (same && !/^https?:/.test(text) ? '' : text);
         const d = date_(read('date')), title = read('title');
-        if (!d || !title || !page.id) throw Error('日付・名称のない行があります。取り込みを中止しました');
-        return { id: page.id, d, title, time: read('time'), place: read('place'), url, teacher: read('teacher'), perc: read('perc') };
+        if (!d || !page.id) throw Error('日付のない行があります。取り込みを中止しました');
+        return { id: page.id, d, title, time: read('time'), place, url, teacher: read('teacher'), perc: read('perc') };
     });
     const result = locked_(() => merge_(items));
     const empty = Object.entries(emptyRollup);
@@ -128,11 +138,14 @@ function merge_(items) {
     const ids = rows.map(r => r[12]).filter(Boolean);
     if (new Set(ids).size !== ids.length) throw Error('練習タブのNotion ID重複');
     const actions = [], fresh = [];
-    for (const item of items) {
+    // 名称がない練習には「練習-01」のような番号を付ける。新しい練習に日付の早い順で続きの番号を振り、付けた名称は後から変えない
+    let no = Math.max(0, ...rows.map(r => Number(/^練習-(\d+)$/.exec(r[2])?.[1] || 0)));
+    const order = x => x.d + ' ' + (x.time || '');
+    for (const item of [...items].sort((a, b) => order(a).localeCompare(order(b)))) {
         const idx = rows.findIndex(r => r[12] === item.id), old = rows[idx] || [], or = (v, c) => v === undefined ? old[c] ?? '' : v;
-        const { id, d, title } = item, time = or(item.time, 3), place = or(item.place, 4), teacher = or(item.teacher, 5), perc = or(item.perc, 7), url = or(item.url, 9);
+        const { id, d } = item, title = item.title?.trim() || old[2] || '練習-' + String(++no).padStart(2, '0'), time = or(item.time, 3), place = or(item.place, 4), teacher = or(item.teacher, 5), perc = or(item.perc, 7), url = or(item.url, 9);
         if (idx < 0) {
-            fresh.push([uuid_(), d, title, time, place, teacher, /分奏/.test(title) ? '' : '木管, 金管, 弦, 打楽器', perc, '', url, '', '開催未定', id, '新規・対象確認']);
+            fresh.push([uuid_(), d, title, time, place, teacher, /分奏/.test(title + teacher) ? '' : '木管, 金管, 弦, 打楽器', perc, '', url, '', '開催未定', id, '新規・対象確認']);
             continue;
         }
         const r = rows[idx], changed = r[1] !== d || r[3] !== time;

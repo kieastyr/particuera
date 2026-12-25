@@ -5,7 +5,7 @@ const songHead=['序曲','組曲','交響曲'],sample={
  エントリー:[['エントリーID','元行','氏名','かな','パート','申請内容','候補ID','処理','団員ID','回答日時','乗り番・持ち替え希望']],
  団員:[['ID','氏名','かな','パート',...songHead,'参加開始日','辞退日(当日から除外)','順序強制','予備2'],...['フルート','ホルン','打楽器','ヴァイオリン','チェロ'].map((p,i)=>['s'+i,'奏者'+i,'かな'+i,p,'1st','','○','','','',''])],
  パート:[['パート名','セクション','打楽器なしの練習で除外','乗り番の入力'],...[['フルート','木管'],['オーボエ','木管'],['クラリネット','木管'],['ファゴット','木管'],['ホルン','金管'],['トランペット','金管'],['トロンボーン','金管'],['チューバ','金管'],['打楽器','打楽器','○'],['鍵盤','打楽器'],['ヴァイオリン','ヴァイオリン','','Vn（1st or 2nd）'],['ヴィオラ','中低弦','','中低弦（○）'],['チェロ','中低弦','','中低弦（○）'],['コントラバス','中低弦','','中低弦（○）']].map(([n,s,x='',y='管打（自由入力）'])=>[n,s,x,y])],
- 練習:[['ID','日付','名称','時間','会場','指導','対象','打楽器','詳細','アクセス','締切日','段階','Notion ID','同期状態'],['ev1','2027-01-10','合奏 A','13:00-17:00','ホール','指揮','木管, 金管, 弦, 打楽器','有','13:00-14:00 序曲\n14:15-15:00 組曲','','','詳細未定','','']],
+ 練習:[['ID','日付','名称','時間','会場','練習形態','対象','打楽器','詳細','アクセス','締切日','段階','Notion ID','同期状態'],['ev1','2027-01-10','合奏 A','13:00-17:00','ホール','指揮','木管, 金管, 弦, 打楽器','有','13:00-14:00 序曲\n14:15-15:00 組曲','','','詳細未定','','']],
  履歴:[['団員ID','練習ID','回答','到着','退出','運営保管欄','曲別JSON','更新日時','版','期限後'],...[0,1,2,3,4].map(i=>['s'+i,'ev1','出席','','','','{}','移行','v'+i,''])],
  時間割詳細:[['練習ID','曲名','開始','終了'],['ev1','序曲','13:00','14:00'],['ev1','組曲','14:15','15:00']]};
 const tables={},db={toast:m=>shown.toast=m,id:1,getId:()=>db.id,sheets:[{getName:()=>'シート1',getLastRow:()=>0}],getSheets:()=>db.sheets,insertSheet:(n,at)=>{tables[n]=[];tables[n].at0=at;const sh=sheet(tables[n]);sh.name=n;return sh},deleteSheet:sh=>{delete tables[sh.name]},getSheetByName:n=>tables[n]?sheet(tables[n]):null};
@@ -247,6 +247,14 @@ notion.results=[page('n-1',[{type:'rich_text',rich_text:[{plain_text:'小ホー�
 {Object.assign(props,{NOTION_COL_TITLE:'Name',NOTION_COL_DATE:'日付',NOTION_COL_TIME:'時間'});const row=()=>tables.練習.find(r=>r[12]==='n-1');row()[4]='手入力の会場';syncNotion_();assert.equal(row()[4],'手入力の会場');assert.equal(row()[5],'指揮D');assert.equal(row()[3],'13:00-17:00');
 delete props.NOTION_COL_TIME;row()[3]='10:00-12:00';row()[11]='詳細未定';syncNotion_();assert.equal(row()[3],'10:00-12:00');assert.equal(row()[11],'詳細未定');
 props.NOTION_COL_TIME='ない列';assert.throws(()=>syncNotion_(),/「ない列」列: 列がありません/);for(const k of Object.keys(props))if(k.startsWith('NOTION_COL_'))delete props[k];syncNotion_();assert.equal(row()[4],'小ホール');}
+// 名称がなければ番号を付け、次の取り込みでも変えない。会場と同じ列をアクセスにも使うと、リンクだけを読む
+{const keep=tables.練習.map(r=>[...r]),kr=notion.results,linked=[{type:'rich_text',rich_text:[{plain_text:'小ホール',href:'https://example.com/map'}]}],plainPlace=[{type:'rich_text',rich_text:[{plain_text:'公民館'}]}],row=id=>tables.練習.find(r=>r[12]===id);
+Object.assign(props,{NOTION_COL_DATE:'日付',NOTION_COL_PLACE:'会場名',NOTION_COL_URL:'会場名',NOTION_COL_TEACHER:'指揮者'});
+const bun=page('a-2',plainPlace,'2027-06-01');bun.properties.指揮者=roll([{type:'title',title:[{plain_text:'弦分奏'}]}]);notion.results=[page('a-3',[],'2027-07-01'),bun,page('a-1',linked,'2027-05-20')];
+let e=syncNotion_();assert.equal(e.emptyRollup.会場名,1);assert.deepEqual(['a-1','a-2','a-3'].map(i=>row(i)[2]),['練習-01','練習-02','練習-03']);assert.deepEqual([row('a-1')[4],row('a-1')[9],row('a-2')[4],row('a-2')[9]],['小ホール','https://example.com/map','公民館','']);assert.equal(row('a-2')[6],'');assert(row('a-1')[6]);
+row('a-2')[2]='手で直した名称';notion.results.push(page('a-4',[],'2027-05-01'));notion.results[0]=page('a-3',[],'2027-04-01');syncNotion_();assert.deepEqual(['a-1','a-2','a-3','a-4'].map(i=>row(i)[2]),['練習-01','手で直した名称','練習-03','練習-04']);
+props.NOTION_COL_TITLE='Name';notion.results[0].properties.Name.title=[];syncNotion_();assert.equal(row('a-3')[2],'練習-03');assert.equal(row('a-1')[2],'合奏 N');
+for(const k of Object.keys(props))if(k.startsWith('NOTION_COL_'))delete props[k];notion.results=kr;tables.練習.length=0;tables.練習.push(...keep)}
 // 同期後の練習タブは日付の昇順（同じ日は時間順）。見出し行は動かさず、IDは行と一緒に動く
 const idOf=tables.練習.find(r=>r[12]==='n-1')[0];
 notion.results=[page('n-1',[],'2027-05-01'),page('n-3',[],'2026-12-30'),page('n-4',[],'2027-03-03','18:00-21:00'),page('n-5',[],'2027-03-03','09:00-12:00')];syncNotion_();
@@ -500,9 +508,10 @@ assert.throws(()=>get({}),/シークレットを入力/);assert.throws(()=>get({
 let c=get({token:' s3cret '});assert.deepEqual(c.columns.map(x=>x.name),['Name','日付','会場']);assert.equal(c.source,S1);assert.deepEqual(calls,[['https://api.notion.com/v1/databases/'+DB,'Bearer s3cret',undefined],['https://api.notion.com/v1/data_sources/'+S1,'Bearer s3cret',undefined]]);assert(!('NOTION_TOKEN' in props));
 many=true;assert.equal(get({token:'s3cret',source:S2}).source,S2);many=false;code=401;assert.throws(()=>get({token:'x'}),/401。シークレット/);code=404;assert.throws(()=>get({token:'x'}),/404。.*接続/);code=200;
 const same=JSON.stringify(props),no=(re,n)=>{assert.throws(()=>put({token:'s3cret',...n}),re);assert.equal(JSON.stringify(props),same)};
-no(/シークレットを入力/,{token:''});no(/名称と日付/,{cols:{...cols,date:''}});no(/別の列/,{cols:{...cols,place:'日付'}});no(/「ない」の列がありません/,{cols:{...cols,time:'ない'}});no(/列を確認/,{cols:{}});no(/データベースが変わって/,{source:S2});
+no(/シークレットを入力/,{token:''});no(/日付の列/,{cols:{...cols,date:''}});no(/別の列/,{cols:{...cols,time:'会場',url:'会場'}});no(/別の列/,{cols:{...cols,place:'日付'}});no(/「ない」の列がありません/,{cols:{...cols,time:'ない'}});no(/列を確認/,{cols:{}});no(/データベースが変わって/,{source:S2});
 let r=put({token:'s3cret',source:S1});assert.equal(props.NOTION_ENABLED,'YES');assert.equal(props.NOTION_TOKEN,'s3cret');assert.equal(props.NOTION_DATABASE_ID,DB);assert.equal(props.NOTION_SOURCE_ID,S1);assert.equal(props.NOTION_COL_PLACE,'会場');assert(!('NOTION_COL_TIME' in props));
 assert(!JSON.stringify(r).includes('s3cret'));assert(!JSON.stringify(tables.設定の控え).includes('s3cret'));assert.equal(r.state.notion.hasToken,true);assert.equal(r.state.notion.cols.time,'');assert.equal(panelState_().notion,true);
+put({cols:{...cols,title:'',url:'会場'}});assert.equal(props.NOTION_COL_URL,'会場');assert(!('NOTION_COL_TITLE' in props));put({});assert.equal(props.NOTION_COL_TITLE,'Name');
 // 変えなければ Notion に問い合わせず、つながらなくても保存できる。使わない設定に戻してもシークレットは残る
 const n=calls.length;code=500;put({url:DB,source:S1});assert.equal(calls.length,n);assert.throws(()=>put({url:DB,source:S1,cols:{...cols,place:''}}),/500/);code=200;admin(T,'save',{...base});assert.equal(props.NOTION_ENABLED,'YES');
 admin(T,'save',{...base,notion:{on:false}});assert(!('NOTION_ENABLED' in props));assert.equal(props.NOTION_TOKEN,'s3cret');assert.equal(panelState_().notion,false);
