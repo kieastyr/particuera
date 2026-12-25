@@ -13,6 +13,12 @@
             box-sizing: border-box
         }
 
+        /* Android の Chrome などが、文章の部分だけを自動で大きくするのを止める */
+        html {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%
+        }
+
         body {
             margin: 0;
             background: #f7f2f1;
@@ -334,6 +340,11 @@
             flex-wrap: wrap;
             gap: 5px;
             margin: 10px 0
+        }
+
+        /* 曲ごとの乗り番。折り返すときは曲の区切りで改行する */
+        .works span {
+            display: inline-block
         }
 
         .person {
@@ -828,9 +839,9 @@
                     const subs = song ? group.filter(m => sub(m, e, song)).length : 0, rows = group.map(m => {
                         const x = ans(m, e), s = result(x, song, null), times = slots.map(r => result(x, song, r)), need = song && (times.length ? times : [s]).some(t => ['欠席', '一部参加', '時刻未定', '遅刻', '早退', '途中参加'].includes(t));
                         if (filter && !(filter === '代奏' ? (song ? s === '代奏' : Object.values(x.c).includes('代奏')) : filter === '代奏確認' ? need : filter === '期限後' ? x.late : s === filter)) return '';
-                        return '<div class="person"><div class="row"><b>' + esc(m.n) + '</b>' + chip(s, (x.a || '') + (x.b ? ' → ' + x.b : '')) + '</div><small>' + esc(song ? (sub(m, e, song) ? '代奏' : role(m, song)) : songs.map((t, j) => e.slots.some(r => r[0] === t) ? t + ' ' + course(m, e, t, x) : m.roles[j] ? t + ' ' + m.roles[j] : '').filter(Boolean).join(' ／ ')) + '</small> ' + (x.late ? '<small class="warn">期限後</small>' : '') + join(times.map((t, j) => '<div>' + esc(slots[j][1]) + '　' + chip(t) + '</div>')) + '</div>'
+                        return '<div class="person"><div class="row"><b>' + esc(m.n) + '</b>' + chip(s, (x.a || '') + (x.b ? ' → ' + x.b : '')) + '</div><small class="works">' + (song ? esc(sub(m, e, song) ? '代奏' : role(m, song)) : songs.map((t, j) => e.slots.some(r => r[0] === t) ? t + ' ' + course(m, e, t, x) : m.roles[j] ? t + ' ' + m.roles[j] : '').filter(Boolean).map(t => '<span>' + esc(t) + '</span>').join(' ／ ')) + '</small> ' + (x.late ? '<small class="warn">期限後</small>' : '') + join(times.map((t, j) => '<div>' + esc(slots[j][1]) + '　' + chip(t) + '</div>')) + '</div>'
                     });
-                    return rows.some(Boolean) ? '<article><h2>' + esc(name) + '　' + group.filter(m => joins(ans(m, e), song, slots)).length + ' / ' + group.length + '人 参加予定' + (subs ? '<span class="nowrap">（うち代奏 ' + subs + '人）</span>' : '') + '</h2>' + join(rows) + '</article>' : ''
+                    return rows.some(Boolean) ? '<article><h2>' + esc(name) + '　<span class="nowrap">' + group.filter(m => joins(ans(m, e), song, slots)).length + ' / ' + group.length + '人 参加予定</span>' + (subs ? '<span class="nowrap">（うち代奏 ' + subs + '人）</span>' : '') + '</h2>' + join(rows) + '</article>' : ''
                 }))
         }
         function fail(err) { busy = false; $('app').inert = false; if (!D) $('app').textContent = '接続を確認してください。'; status(err.message || String(err)) }
