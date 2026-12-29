@@ -462,6 +462,11 @@ bad({songs:['','','']},/1曲以上/);bad({songs:['同','同 ','']},/別の名前
 bad({form:'https://docs.google.com/forms/d/xxxxxxxxxxxxxxxxxxxx/edit'},/スプレッドシートのURL/);
 bad({cols:{...input.cols,part:''}},/氏名とパートの列を選んで/);bad({cols:{...input.cols,kana:'ない列'}},/「ない列」の列がありません/);bad({cols:{...input.cols,kana:'希望パート'}},/別の列を選んで/);bad({cols:{name:1}},/フォームの列を確認/);
 {const S=SpreadsheetApp,o=S.openById;S.openById=()=>{throw Error('x')};bad({},/開けませんでした/);S.openById=o;const g=S.getActiveSpreadsheet;S.getActiveSpreadsheet=()=>({...book,getId:()=>'abcdefghijklmnop'});bad({},/このスプレッドシートが指定されています/);S.getActiveSpreadsheet=g;}
+// 同じ曲名: 作曲者が違えば、作曲者を添えて別の名前で保存する。空欄・同じ作曲者・添えた名前との重なりは止める
+{const n='交響曲第5番',a='チャイコフスキー',b='ベートーヴェン';bad({songs:[n,n,''],composers:[a,'','']},/「交響曲第5番」が重なって/);bad({songs:[n,n,''],composers:[a,a,'']},/重なって/);bad({songs:[n,n,n+'（'+a+'）'],composers:[a,b,'']},/重なって/);
+const r=admin(shown.token,'save',{...input,songs:[n,' '+n,'序曲'],composers:[a,b,'グリンカ']});assert.deepEqual([props.SONG_1,props.SONG_2,props.SONG_3],[n+'（'+a+'）',n+'（'+b+'）','序曲']);assert.deepEqual([...r.state.songs],[n,n,'序曲']);
+admin(shown.token,'save',{...input,password:'',songs:[...r.state.songs],composers:['P. '+a,b,'']});assert.equal(props.SONG_1,n+'（P. '+a+'）');for(const k of Object.keys(props))delete props[k];
+const k=n+'（'+a+'）',l=n+'（'+b+'）';assert.equal(work_(k,a),a+'：'+n);assert.equal(work_(k,'別表記'),'別表記：'+k);assert.equal(work_(n,''),n);assert.equal(work_('（'+a+'）',a),a+'：（'+a+'）');assert(twinSong_(k,[k,l]));assert(!twinSong_(k,[k,'序曲']));assert(!twinSong_('序曲',['序曲','組曲']));}
 assert.throws(()=>admin(shown.token,'initialize',{empty:true}),/先に設定を保存/);
 // 前の管理表: 件数と曲名だけを返す（氏名や回答は返さない）。曲名が違えば保存しない
 {const url='https://docs.google.com/spreadsheets/d/qrstuvwxyzabcdefg/edit',i=JSON.parse(JSON.stringify(admin(shown.token,'source',{source:url})));assert.deepEqual(i,{songs:['序曲','組曲','交響曲'],skipped:0,settings:null,counts:{members:5,events:1,answers:5,entries:0}});
@@ -613,6 +618,7 @@ columns();flush();assert.deepEqual({...F.cols},{name:'氏名（漢字）',part:'
 // 引き継ぎ: 曲名は前の管理表から入り、編集できない。新しく始めるに戻せば編集できる
 F.empty=false;set('source','https://y');move(1);flush();assert.equal(step,2);assert(out().includes('団員 30 人、練習 9 件'));assert(!out().includes("set('songs."));assert(out().includes('「組曲」の作曲者'));assert(out().includes('カレンダーの設定も引き継ぎます'));assert.equal(F.title,'<b>楽団');assert.equal(F.form,'https://x');assert.deepEqual([...F.composers],['シュルト','ラムース','']);set('composers.1','');move(-1);move(1);flush();assert.equal(F.composers[1],'');move(1);assert(out().includes('前のスプレッドシートから引き継ぐ'));move(-1);move(-1);F.empty=true;F.songs=['','',''];F.composers=['','',''];move(1);assert.equal(step,2);assert(out().includes("set('songs."));
 move(1);assert(out().includes('1曲以上'));set('songs.0','甲');set('songs.1','甲');move(1);assert(out().includes('別の名前'));set('songs.1','');set('composers.1','作');move(1);assert(out().includes('曲2 の曲名'));set('composers.1','');set('composers.0','作者');
+set('songs.1','甲');set('composers.1','別人');move(1);assert.equal(step,3);assert(out().includes('作者：甲\\n別人：甲'));assert(out().includes('「甲（作者）」「甲（別人）」と書きます'));move(-1);set('songs.1','');set('composers.1','');assert.equal(twinNote(),'');
 move(-1);move(-1);assert(out().includes('value="&#60;b&#62;楽団"'));move(1);move(1);assert(out().includes('value="甲"'));move(1);assert.equal(step,3);
 assert(out().includes('氏名＝氏名（漢字）'));assert(!out().includes('ふりがな＝'));assert(out().includes('作者：甲'));assert(out().includes('long-password'));assert(!out().includes('<b>楽団'));
 create();assert($('app').inert);assert(out().includes('保存しています'));flush();assert(out().includes('タブができました'));assert(out().indexOf('再読み込みします')>out().indexOf('「デプロイ」'));assert(!$('app').inert);

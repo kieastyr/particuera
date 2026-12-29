@@ -771,6 +771,19 @@
             }
             return '';
         }
+        // 曲名は、団員タブの見出し・時間割・出欠の記録を結び付ける名前なので、重ならないようにする
+        // 同じ曲名があるときだけ「交響曲第5番（チャイコフスキー）」のように作曲者を添える。戻り値: { keys, wrong: 誤りの説明 }
+        function songKeys_(songs, composers) {
+            const names = songs.map(s => s.trim()), by = composers.map(c => c.trim()), twin = names.find((s, i) => s && names.indexOf(s) !== i);
+            const keys = names.map((s, i) => s && names.filter(x => x === s).length > 1 && by[i] ? s + '（' + by[i] + '）' : s), used = keys.filter(Boolean);
+            return { keys, wrong: twin && names.some((s, i) => s === twin && !by[i]) || new Set(used).size !== used.length ? '曲名「' + (twin || used.find((s, i) => used.indexOf(s) !== i)) + '」が重なっています。それぞれに違う作曲者を入れるか、別の名前にしてください' : '' };
+        }
+        // 作曲者を添えた曲名から、添える前の曲名に戻す
+        function songBase_(s, composer) { const tail = '（' + composer + '）'; return composer && s.length > tail.length && s.endsWith(tail) ? s.slice(0, -tail.length) : s }
+        // 画面に出す「作曲者：曲名」。曲名に添えた作曲者は二重に出さない
+        function work_(s, composer) { return composer ? composer + '：' + songBase_(s, composer) : s }
+        // 作曲者を添えて区別している曲か
+        function twinSong_(s, songs) { const base = x => x.replace(/（[^（]*）$/, ''); return base(s) !== s && songs.some(x => x !== s && base(x) !== x && base(x) === base(s)) }
 
         // ==== shared/screen.js ====
         // 団員画面と運営画面の共通部品
@@ -793,7 +806,7 @@
         // ==== member/state.js ====
         // 画面の状態と、名簿・回答の読み方
         const songs = ['序曲', '組曲', '交響曲'], composers = [], states = ['出席', '遅刻', '早退', '途中参加', '欠席', '未定'];
-        const work = s => { const c = composers[songs.indexOf(s)]; return c ? c + '：' + s : s };
+        const work = s => work_(s, composers[songs.indexOf(s)]);
         let D, key, me, view = 'plan', selected, song = '', filter = '', past = false, only = false, dirty = new Map(), busy = false;
         const blank = () => ({ s: '', a: '', b: '', n: '', c: {}, v: '' });
         const ans = (m, e) => D.answers[m.id + '/' + e.id] || blank(), mine = e => dirty.get(e.id) || ans(me, e);

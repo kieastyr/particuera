@@ -3,9 +3,9 @@ function settingsState_() {
     const get = k => prop_().getProperty(k) || '', db = SpreadsheetApp.getActiveSpreadsheet(), ready = get('db') === db.getId();
     let block = '';
     if (!ready) try { blank_(db, '', '') } catch (e) { block = e.message }
-    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
+    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる。初期化前は、同じ曲名に添えた作曲者を外し、入力したときの形に戻す
     return {
-        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
+        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SOURCE_SHEET') ? get('SONG_' + n) : songBase_(get('SONG_' + n), get('COMPOSER_' + n))),
         composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), auto: ready && formTriggers_().length > 0, notion: notionState_()
     };
 }
@@ -73,9 +73,10 @@ function saveSettings_(d) {
         out.TITLE = text(d.title, '団体名・公演名', 100);
         const composers = three(d.composers, '作曲者', 60);
         if (!now.ready) {
-            const songs = three(d.songs, '曲名', 100), used = songs.filter(Boolean);
+            const { keys: songs, wrong } = songKeys_(three(d.songs, '曲名', 100), composers), used = songs.filter(Boolean);
             if (!used.length) throw Error('曲名を1曲以上入力してください');
-            if (new Set(used).size !== used.length || used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
+            if (wrong) throw Error(wrong);
+            if (used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
             songs.forEach((s, i) => { if (!s && composers[i]) throw Error('曲' + (i + 1) + ' の曲名を入力するか、作曲者を消してください'); out['SONG_' + (i + 1)] = s });
             out.SOURCE_SHEET = text(d.source, '前のスプレッドシート', 500);
         }
