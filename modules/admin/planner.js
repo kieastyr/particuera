@@ -3,7 +3,10 @@ const work = s => work_(s, (D.composers || [])[D.songs.indexOf(s)]);
 const role = (m, s) => m.roles[D.songs.indexOf(s)] || '', takes = (m, s) => role(m, s) && role(m, s) !== '降り番';
 const ans = (m, e) => D.answers[m.id + '/' + e.id] || { s: '', a: '', b: '' };
 const options = (list, val) => list.map(([v, t]) => '<option value="' + esc(v) + '" ' + (val === v ? 'selected' : '') + '>' + esc(t) + '</option>').join('');
+// 保存されているテーマカラー。設定画面で試した色は、保存せずに離れると元に戻る
+let theme = 'red';
 function boot(d) {
+    if (d.theme) theme = d.theme; paint(theme);
     if (d.mode === 'setup') return bootSetup(d);
     if (d.mode) return bootPanel(d);
     D = d; $('title').textContent = '曲順検討'; layer = song = ''; notes = []; error = ''; P = { edit: {}, ask: false, sure: false, wrong: '' }; $('brand').textContent = '運営用' + (d.label ? ' ｜ ' + d.label : '') + (d.demo ? ' ・ 体験版（架空データ）' : '');

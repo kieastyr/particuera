@@ -17,7 +17,7 @@ function admin(token, action, data) {
     return ADMIN_ACTIONS_[action](data);
 }
 function sidebar_(state, title) {
-    const data = JSON.stringify({ ...state, token: adminToken_() }).replace(/</g, '\\u003c');
+    const data = JSON.stringify({ ...state, theme: theme_(), token: adminToken_() }).replace(/</g, '\\u003c');
     SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutputFromFile('Admin').append('<script>boot(' + data + ')</script>').setTitle(title));
 }
 function settings_() { sidebar_({ ...settingsState_(), mode: 'setup' }, 'PartiCuera の設定') }

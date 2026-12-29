@@ -296,6 +296,12 @@ for(const page of [html,fs.readFileSync('src/Admin.html','utf8')]){
  assert.deepEqual([...page.matchAll(/\shref="(https?:[^"]*)"/g)].map(m=>m[1]),['https://github.com/kieastyr/particuera']);
  assert(/<footer[^>]*>[^]*Powered by <a\s+href="https:\/\/github\.com\/kieastyr\/particuera"\s+target="_blank"\s+rel="noopener noreferrer">PartiCuera<\/a>[^]*オーケストラの予定を一枚の総譜に。[^]*© 2026 Kai Kudo/.test(page));
 }
+// 配色表: 選択肢と同じテーマがそろい、案内ページ用の色も一致する。どのテーマでも白い文字と補助の文字が読める
+{const css=fs.readFileSync('modules/shared/theme.css','utf8'),T=vm.runInNewContext(fs.readFileSync('modules/shared/rules.js','utf8')+';THEMES_'),lin=c=>(c/=255)<=.04045?c/12.92:((c+.055)/1.055)**2.4,lum=h=>[.2126,.7152,.0722].reduce((n,w,i)=>n+w*lin(parseInt(h.slice(1+i*2,3+i*2),16)),0),cr=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)};
+const sets=Object.fromEntries([...css.matchAll(/\[data-theme=(\w+)\] \{([^}]*)\}/g)].map(m=>[m[1],Object.fromEntries([...m[2].matchAll(/--([\w-]+): ([^;\n]+)/g)].map(x=>[x[1],x[2]]))]));assert.deepEqual(Object.keys(sets),Object.keys(T));
+for(const [k,v] of Object.entries(sets)){assert.deepEqual(Object.keys(v),Object.keys(sets.red),k);assert.deepEqual([v.main,v.deep],[T[k][1],T[k][2]],k);for(const [a,b] of [['#ffffff',v.main],['#ffffff',v.deep],[v.muted,v.bg],[v.link,v.bg],[v.tag,v.soft],[v.nav,v.navbg],[v.text,v.bg]])assert(cr(a,b)>=4.5,k+a+b)}
+for(const [,c] of css.matchAll(/\.plan:nth[^{]*\{\s*--main: (#\w{6})/g))assert(cr('#ffffff',c)>=4.5,c);
+for(const f of ['member','admin'])for(const m of fs.readFileSync('modules/'+f+'/style.css','utf8').matchAll(/var\(--([\w-]+)\)/g))assert(m[1] in sets.red,m[1]);}
 const elements={},touchOn={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={focus(){},style:{}},querySelectorAll:()=>[],addEventListener:(t,f)=>touchOn[t]=f},touchOn};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
 // パスワード欄の目のマーク: 送信せずに表示・非表示を切り替える
@@ -554,6 +560,9 @@ assert.deepEqual(['チェロ','フルート','ヴァイオリン','ホルン','�
 E.push(['old','2027-02-01','x','','','','弦','','','','募集','','']);E.rules[11].list=['保留','募集','確定','中止'];P.rules[2]={list:['木管','金管']};const n=note();for(const x of ['順序強制','乗り番の入力','段階','「セクション」列'])assert(n.includes(x),n);
 assert.equal(M[0][9],'順序強制');assert.equal(M[1][9],'1');assert.equal(P.rules[3].list[0],'管打（自由入力）');assert.equal(P[1][2],'');assert.equal(E.at(-1)[10],'詳細未定');const j=JSON.stringify(tables);assert.equal(note(),'タブは最新の状態です');assert.equal(JSON.stringify(tables),j);
 M[0][9]='予備1';M[1][9]='メモ';assert(note().startsWith('団員タブJ列に入力がある'));M[0][9]='順序強制';M[1][9]='';E.length=plus;}
+// テーマカラー: 決めた色だけを保存し、団員画面・運営画面・移転の案内に当てる。未設定や知らない値は赤
+{const save=o=>admin(T,'save',{...input,password:'',...o});assert.equal(theme_(),'red');assert.equal(settingsState_().theme,'red');assert(doGet().content.includes('paint("red")'));save({theme:'blue'});assert.equal(props.THEME,'blue');assert(doGet().content.includes('paint("blue")'));assert(movedPage_('PAUSE').content.includes('#004c98'));
+panel_();assert.equal(JSON.parse(shown.sidebar.content.match(/boot\((.*)\)<\/script>/)[1]).theme,'blue');assert.equal(tables.設定の控え.find(x=>x[0]==='THEME')[1],'blue');save({});assert.equal(props.THEME,'blue');for(const v of ['','x','constructor',1,null])assert.throws(()=>save({theme:v}),/テーマカラー/);assert.equal(props.THEME,'blue');props.THEME='"><b>';assert(doGet().content.includes('paint("red")'));delete props.THEME;}
 // 設定の控え: 保存のたびに更新し、パネルを開くと直接変えた値にも追いつく。同じ名前の別のタブには触らない
 {const K=k=>tables.設定の控え.find(x=>x[0]===k)[1],save=o=>admin(T,'save',{...input,password:'',...o});save({title:'控え'});assert.equal(K('TITLE'),'控え');assert.equal(K('FORM_NAME'),'氏名（漢字）');save({title:'=1',form:''});assert.equal(K('FORM_NAME'),'');
 props.CALENDAR_ID='c1';panel_();assert.equal(K('CALENDAR_ID'),'c1');delete props.CALENDAR_ID;panel_();assert.equal(K('CALENDAR_ID'),'');const keep=tables.設定の控え;tables.設定の控え=[['自分のメモ','']];panel_();assert.deepEqual(tables.設定の控え,[['自分のメモ','']]);assert.equal(readKeep_(book_()),null);tables.設定の控え=keep;}

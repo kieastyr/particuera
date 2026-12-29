@@ -47,3 +47,6 @@ function songBase_(s, composer) { const tail = '（' + composer + '）'; return 
 function work_(s, composer) { return composer ? composer + '：' + songBase_(s, composer) : s }
 // 作曲者を添えて区別している曲か
 function twinSong_(s, songs) { const base = x => x.replace(/（[^（]*）$/, ''); return base(s) !== s && songs.some(x => x !== s && base(x) !== x && base(x) === base(s)) }
+// テーマカラー: [設定画面での名前, 塗りの色, 濃い色]。画面の色は shared/theme.css で決め、ここの色は移転の案内ページだけで使う
+const THEMES_ = { red: ['赤', '#BC241D', '#8f1b15'], orange: ['橙', '#a64800', '#7f3500'], green: ['緑', '#307b00', '#225d00'], teal: ['青緑', '#007778', '#005a5a'], blue: ['青', '#0065c6', '#004c98'], purple: ['紫', '#863eb9', '#652e8c'], pink: ['桃', '#b3236d', '#881a52'], rainbow: ['虹', '#3d3d3d', '#222222'] };
+const themeKey_ = t => Object.keys(THEMES_).includes(t) ? t : 'red';
