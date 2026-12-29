@@ -8,7 +8,7 @@ function bootSetup(d) {
     D = d; $('brand').textContent = '運営用' + (d.demo ? ' ・ 体験版（保存されません）' : ''); $('title').textContent = d.ready ? '設定の確認・変更' : '初期設定';
     part = ''; stopping = false; step = 0; notes = []; error = ''; fill(d); show()
 }
-function fill(d) { F = { password: '', title: d.title, songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false, notion: { on: false, hasToken: false, url: '', source: '', ...d.notion, token: '', cols: { ...d.notion?.cols }, sheet: null } } }
+function fill(d) { F = { password: '', title: d.title, theme: themeKey_(d.theme), songs: [...d.songs], composers: [...d.composers], form: d.form, tab: d.tab, cols: { ...d.cols }, sheet: null, source: d.source, from: null, empty: !d.source, calendar: false, notion: { on: false, hasToken: false, url: '', source: '', ...d.notion, token: '', cols: { ...d.notion?.cols }, sheet: null } } }
 // path: 'title' や 'songs.0'。入力のたびに F に写すので、描き直しても消えない
 const get = path => path.split('.').reduce((o, k) => o[k], F);
 function set(path, v) { const [k, i] = path.split('.'); if (i === undefined) F[k] = v; else F[k][i] = v }
@@ -97,6 +97,11 @@ function show() {
     if (!busy && D.mode === 'roles') return $('app').innerHTML = roles();
     $('app').innerHTML = busy ? '<p role="status">' + esc(busy) + '</p>' : D.block ? '<p class="error" role="alert">' + esc(D.block) + '</p>' : D.created ? created() : D.ready ? editing() : wizard()
 }
+// 同じ曲名があるとき、管理表での書き方を知らせる
+function twinNote() {
+    const t = songKeys_(F.songs, F.composers).keys.filter((s, i, a) => twinSong_(s, a));
+    return t.length ? '<p class="note">同じ曲名があるので、タブの見出しと時間割には' + t.map(s => '「' + esc(s) + '」').join('') + 'と書きます。</p>' : ''
+}
 function wizard() {
     const back = step ? button('戻る', 'move(-1)') : '<span></span>';
     const body = [
@@ -105,7 +110,7 @@ function wizard() {
             (F.empty ? '' : field('source', '前のスプレッドシートのURL', 'PartiCuera で作った同じ版のスプレッドシートから、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前のスプレッドシートの「運営パネル」→「新しいスプレッドシートへの移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField() + (F.empty ? '<label><input type="checkbox"' + (F.calendar ? ' checked' : '') + ' onchange="F.calendar=this.checked">練習予定用の Google カレンダーを作る（任意）<small style="display:block">このアカウントに新しいカレンダーを作り、練習予定を書き出せるようにします。団員に見せる設定は後で行います。後からでも作れます。</small></label>' : ''),
         () => (F.empty ? '<p class="note"><b>曲名は、初期設定が終わった後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前のスプレッドシートのものをそのまま使います。</small>') + composerFields(),
         () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前のスプレッドシートから引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ...(F.empty ? [['Google カレンダー', F.calendar ? '新しく作る' : '作らない']] : []), ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
-            .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、このスプレッドシートに6つのタブを作ります。</p>'
+            .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl>' + twinNote() + '<p>この内容を保存し、このスプレッドシートに6つのタブを作ります。</p>'
     ][step]();
     return '<small>' + (step + 1) + ' / ' + STEPS.length + '</small><h2>' + STEPS[step] + '</h2>' + body + notices() + '<div class="row">' + back + (step < 3 ? button('次へ', 'move(1)', true) : button('タブを作る', 'create()', true)) + '</div>'
 }
@@ -113,8 +118,8 @@ function wizard() {
 function missing() {
     if (step === 0) return F.password !== F.password.trim() ? '共通パスワードの前後の空白を消してください' : !F.password && !D.hasPassword ? '共通パスワードを入力してください' : F.password && F.password.length < 8 ? '共通パスワードは 8 文字以上にしてください' : '';
     if (step === 2) {
-        const used = F.songs.map(s => s.trim()).filter(Boolean), lone = F.composers.findIndex((c, i) => c.trim() && !F.songs[i].trim());
-        return !used.length ? '曲名を1曲以上入力してください' : new Set(used).size !== used.length ? '曲名は、それぞれ別の名前にしてください' : lone >= 0 ? '曲' + (lone + 1) + ' の曲名を入力するか、作曲者を消してください' : '';
+        const used = F.songs.map(s => s.trim()).filter(Boolean), { wrong } = songKeys_(F.songs, F.composers), lone = F.composers.findIndex((c, i) => c.trim() && !F.songs[i].trim());
+        return !used.length ? '曲名を1曲以上入力してください' : wrong ? wrong : lone >= 0 ? '曲' + (lone + 1) + ' の曲名を入力するか、作曲者を消してください' : '';
     }
     return step !== 1 ? '' : !F.empty && !F.source.trim() ? '前のスプレッドシートのURLを入力してください' : F.form.trim() && !(F.cols.name && F.cols.part) ? '「列を読み込む」を押して、氏名とパートの列を選んでください' : ''
 }
@@ -136,10 +141,12 @@ function move(n) {
     });
     if (!error) step += n; show()
 }
+// 選ぶとすぐこの画面の色が変わる
+const themeField = () => '<fieldset><legend>テーマカラー</legend><div class="themes">' + Object.entries(THEMES_).map(([k, [name]]) => '<label><input type="radio" name="theme" value="' + k + '"' + (F.theme === k ? ' checked' : '') + ' onchange="set(\'theme\',this.value);paint(this.value)"><i data-theme="' + k + '"></i>' + name + '</label>').join('') + '</div><small>選ぶとこの画面で試せます。保存すると、団員画面は次に開いたときから変わります。欠席やエラーの赤は、どの色でも変わりません。</small></fieldset>';
 function editing() {
     if (part === 'form') return backLink() + formPart();
     if (part === 'notion') return backLink() + notionFields() + notices() + notionSave();
-    return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。</small>' + composerFields() +
+    return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + themeField() + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。' + (F.songs.some(s => twinSong_(s, F.songs)) ? '同じ曲名を区別するために添えた（　）の中の作曲者は、曲名の一部なので変わりません。' : '') + '</small>' + composerFields() +
         notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
 }
 function created() {
@@ -150,7 +157,7 @@ function created() {
     return '<h2>タブができました</h2>' + notices() + '<p>この画面を開いたまま、次の順に進めます。</p><ol><li>「パート」タブを、団体で使うパート名に合わせます</li><li>名簿と乗り番を入れます</li><li>練習予定を入れます。Notion で管理している場合は、運営パネルの「外部連携」で設定すると取り込めます</li><li>Apps Script の「デプロイ」で団員画面を公開します</li>' + last + '。乗り番は「運営パネル」からも入力できます</li></ol>' + open + '<p><small>詳しい手順は、導入ガイドの手順4以降にあります。途中で閉じても、作ったタブはそのまま残ります。</small></p>'
 }
 const values = () => ({ ...F, sheet: undefined, from: undefined, loaded: undefined, source: F.empty ? '' : F.source, notion: D.ready ? { on: F.notion.on, token: F.notion.token, url: F.notion.url, source: F.notion.source, cols: F.notion.cols } : undefined });
-function save() { call('save', values(), '保存しています…', r => { D = { ...D, ...r.state }; notes = ['保存しました', ...r.notes]; fill(D) }) }
+function save() { call('save', values(), '保存しています…', r => { D = { ...D, ...r.state }; if (r.state.theme) theme = r.state.theme; notes = ['保存しました', ...r.notes]; fill(D) }) }
 // 保存と作成は別の呼び出しにする（曲名は呼び出しの始めに読み込まれるため）
 function create() {
     call('save', values(), '設定を保存しています…', saved => {
@@ -164,7 +171,7 @@ function call(action, data, text, done, fail) {
     const ok = r => { busy = ''; done(r); show() }, ng = e => { busy = ''; error = String(e?.message || e).replace(/^(?:Error|エラー): /, ''); fail?.(); show() };
     if (D.demo && !SETUP.includes(action)) return setTimeout(() => ok(demoReply(action, data)), 300);
     if (D.demo && action === 'source') return setTimeout(() => ok({ songs: ['序曲', '組曲', ''], skipped: 0, counts: { members: 30, events: 9, answers: 180, entries: 32 }, settings: { title: '架空フィルハーモニー', composers: ['シュルト', 'ラムース', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, calendar: true } }), 300);
-    if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, hasPassword: true, notion: { ...F.notion, sheet: null, token: '', hasToken: F.notion.hasToken || !!F.notion.token }, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);
+    if (D.demo) return setTimeout(() => ok(action === 'columns' ? { tabs: ['フォームの回答 1'], tab: 'フォームの回答 1', columns: ['タイムスタンプ', '氏名（漢字）', '氏名（ふりがな）', '希望パート', 'ご意見'] } : { state: action === 'save' ? { title: F.title.trim(), theme: F.theme, composers: F.composers, form: F.form, tab: F.tab, cols: F.cols, source: F.source, hasPassword: true, notion: { ...F.notion, sheet: null, token: '', hasToken: F.notion.hasToken || !!F.notion.token }, ...(D.ready ? {} : { songs: F.songs.map(s => s.trim()) }) } : { ready: true }, notes: [] }), 400);
     google.script.run.withSuccessHandler(ok).withFailureHandler(ng).admin(D.token, action, data)
 }
 const SETUP = ['columns', 'source', 'save', 'initialize'];

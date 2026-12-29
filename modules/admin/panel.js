@@ -6,6 +6,8 @@ function bootPanel(d) {
     show()
 }
 const enter = d => boot({ ...d, token: D.token, demo: D.demo, panel: true });
+// シートを手で直した後に、開き直さず今の内容にする
+function refresh() { call('panel', {}, '読み込んでいます…', r => { enter(r.state); notes = ['最新の状態にしました'] }) }
 function openView(action) { call(action, {}, '読み込んでいます…', r => enter(r.state)) }
 function home() {
     const w = D.mode === 'roles' ? R : P, dirty = D.mode === 'roles' ? Object.keys(R.edit).length : !D.mode && D.events.some(changed);
@@ -16,7 +18,7 @@ function run(action, text, data = {}) { call(action, data, text, r => { enter(r.
 const act = (name, js, hint, main) => button(name, js, main) + (hint ? '<small>' + hint + '</small>' : '');
 function panel() {
     const q = D.entries, wait = q.todo + q.check;
-    return notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>このスプレッドシートの団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
+    return '<p class="refresh">' + button('最新の状態にする', 'refresh()') + '</p>' + notices() + (D.moved ? '<p class="note"><b>' + (D.moved === 'PAUSE' ? '団員画面を止めています。' : '団員を新しい画面へ案内しています。') + '</b>このスプレッドシートの団員画面では、出欠を見たり答えたりできません。</p>' : '') + '<h2>名簿</h2><div class="box menu"><div>在籍 ' + D.members + ' 人' + (D.unset ? '　<span class="tag">乗り番が未入力 ' + D.unset + ' 人</span>' : '') + '</div>' +
         act('乗り番を入力する', "openView('roles')", '', D.unset > 0) + '</div><div class="box menu"><div>エントリー　' + (wait || q.yes ? (wait ? '<span class="tag">確認待ち ' + wait + ' 件' + (q.check ? '（うち重複の疑い ' + q.check + '）' : '') + '</span>' : '') + (q.yes ? '<span class="tag">反映待ち ' + q.yes + ' 件</span>' : '') : '確認待ちはありません') + '</div>' +
         act('エントリーを団員に反映', "run('approve','反映しています… スプレッドシートに確認画面が出たら、そちらで答えてください。')", 'エントリータブのH列で「登録する」「登録しない」を選んでから押します。名簿の並べ替えも行います。', q.yes > 0) + '</div>' +
         '<h2>練習</h2><div class="box menu">' + strayBox() + (D.fresh ? '<div><span class="tag">対象の確認待ち ' + D.fresh + ' 件</span></div><small>Notion から取り込んだ練習です。練習タブのG列（対象）には全セクションが「, 」区切りで入っています。分奏などは、出ないセクションを消してください。確認できたらK列（段階）を「詳細未定」にすると、団員に公開され、この表示も消えます。</small>' : '') + act('曲順検討を開く', "openView('planner')") + '</div>' +
@@ -90,7 +92,7 @@ function roles() {
     return backLink() + notices() + '<label>パート<select onchange="R.part=this.value;show()">' + options(parts.map(p => { const n = D.people.filter(m => m.p === p.name && current(m).every(v => !v.trim())).length; return [p.name, p.name + (n ? '（未入力 ' + n + '人）' : '')] }), R.part) + '</select></label>' +
         '<small>' + hint + 'どれか1曲でも入れると、残りの空欄は降り番として扱います。</small>' + (style === '○' && blanks ? '<p>' + button('未入力の ' + blanks + ' 人を全曲「○」にする', 'fillAll()') + '</p>' : '') +
         '<datalist id="words">' + join(words.map(w => '<option value="' + esc(w) + '">')) + '</datalist>' +
-        join(list.map(m => '<div class="box"><b>' + esc(m.n) + '</b>' + (style !== '自由入力' && current(m).some(v => v && ![...(style === '○' ? ['○'] : ['1st', '2nd']), '降り番'].includes(v)) ? '<div><small>※は選び直してください</small></div>' : '') + (m.wish ? '<div><small>希望: ' + esc(m.wish) + '</small></div>' : '') + '<div class="cells">' + join(D.songs.map((s, j) => '<label><span title="' + esc(s) + '">' + esc(s) + '</span>' + cell(m, j, style) + '</label>')) + '</div></div>')) +
+        join(list.map(m => '<div class="box"><b>' + esc(m.n) + '</b>' + (style !== '自由入力' && current(m).some(v => v && ![...(style === '○' ? ['○'] : ['1st', '2nd']), '降り番'].includes(v)) ? '<div><small>※は選び直してください</small></div>' : '') + (m.wish ? '<div><small>希望: ' + esc(m.wish) + '</small></div>' : '') + '<div class="cells">' + join(D.songs.map((s, j) => '<label><span' + (twinSong_(s, D.songs) ? ' class="wrap"' : '') + ' title="' + esc(s) + '">' + esc(s) + '</span>' + cell(m, j, style) + '</label>')) + '</div></div>')) +
         '<div class="stick row"><span id="tally">' + tallyText() + '</span><button id="store" class="main" onclick="store()"' + (Object.keys(R.edit).length ? '' : ' disabled') + '>保存する</button></div>'
 }
 function store() {

@@ -24,6 +24,8 @@ const slots_ = (() => {
 })();
 const songs_ = slots_.map(x => x.name);
 // 作曲者は表示専用。曲名を照合キーとする履歴・時間割・団員列には影響しない
+// 画面のテーマカラー。未設定や知らない値は赤
+const theme_ = () => themeKey_(prop_().getProperty('THEME'));
 const composers_ = slots_.map(x => String(prop_().getProperty('COMPOSER_' + (x.j + 1)) || '').trim().slice(0, 60));
 // 団員タブの E〜G の3列から、使う曲の列だけを songs_ と同じ順で取り出す
 const roles_ = cols => slots_.map(x => cols[x.j]);

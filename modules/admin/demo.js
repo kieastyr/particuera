@@ -19,7 +19,7 @@ function demoReply(action, data) {
     if (action === 'notion') return { state: { ...demoPanel(), notion: true }, notes: ['体験版では実行されません'] };
     return { state: demoPanel(), notes: action === 'panel' ? [] : ['体験版では実行されません'] }
 }
-function demoSetup() { return { mode: 'setup', demo: true, ready: false, block: '', hasPassword: false, title: '', songs: ['', '', ''], composers: ['', '', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, source: '' } }
+function demoSetup() { return { mode: 'setup', demo: true, ready: false, block: '', hasPassword: false, title: '', theme, songs: ['', '', ''], composers: ['', '', ''], form: '', tab: '', cols: { name: '', part: '', kana: '', wish: '' }, source: '' } }
 // 単体で開いたときは架空データで動かす。GASでは開くときに boot(...) が追記される
 // #setup を付けて開くと、初期設定の画面を架空の設定で試せる
 window.addEventListener('load', () => { if (!D) boot(({ '#setup': demoSetup, '#panel': demoPanel }[window.location?.hash] || demo)()) });
