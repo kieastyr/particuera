@@ -150,7 +150,7 @@ function merge_(items) {
             fresh.push([uuid_(), d, title, time, place, teacher, all, '', url, '', '開催未定', id, '新規・対象確認']);
             continue;
         }
-        const r = rows[idx], changed = r[1] !== d || r[3] !== time;
+        const r = rows[idx], changed = day_(r[1]) !== d || r[3] !== time;
         actions.push([idx, [r[0], d, title, time, place, teacher, r[6], r[7], url, r[9], changed ? '開催未定' : r[10], id, changed ? '日時変更・要確認' : phase_(r[10]) === '開催未定' ? r[12] : '同期済']]);
     }
     rows.forEach((r, i) => { if (r[11] && !items.some(t => t.id === r[11])) actions.push([i, [...r.slice(0, 10), '開催未定', r[11], '取得外・要確認']]) });
@@ -158,6 +158,11 @@ function merge_(items) {
     append_('練習', fresh);
     // 練習タブを日付の昇順（同じ日は時間順）に並べる。行は練習IDで参照するので、並べ替えても記録には影響しない
     const n = sh.getLastRow();
-    if (n > 2) sh.getRange(2, 1, n - 1, 13).sort([{ column: 2, ascending: true }, { column: 4, ascending: true }]);
+    // 文字として並べるので、2027/1/10 のように書いた日付は先に 2027-01-10 の形へそろえる
+    if (n > 2) {
+        const range = sh.getRange(2, 2, n - 1, 1), now = range.getDisplayValues(), to = now.map(([v]) => [day_(v)]);
+        if (to.some(([v], i) => v !== now[i][0])) range.setNumberFormat('@').setValues(to);
+        sh.getRange(2, 1, n - 1, 13).sort([{ column: 2, ascending: true }, { column: 4, ascending: true }]);
+    }
     return fresh.length;
 }

@@ -366,3 +366,15 @@ details[open] > summary b::before {
     box-shadow: none;
     background: var(--accent) top / 100% 4px no-repeat white
 }
+
+/* シートを直した後に押す更新ボタン。ほかの操作より目立たせない */
+.refresh {
+    margin: 0;
+    text-align: right
+}
+
+.refresh button {
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 13px
+}
