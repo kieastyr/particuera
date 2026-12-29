@@ -488,6 +488,16 @@ footer.site p {
     font-size: 13px
 }
 
+/* コピーできなかったときに見せる文章。16px より小さいと iPhone が画面を拡大する */
+.copybox {
+    width: 100%;
+    font: inherit;
+    font-size: 16px;
+    padding: 8px;
+    border: 1px solid #e3d0ce;
+    border-radius: 10px
+}
+
 .month {
     font-size: 15px;
     color: #6e5754;
