@@ -5,7 +5,7 @@
 // copy: 行をコピーしたときに直す列 [列（1から）, 値の一覧]
 const NUMBERED_ = {
     // Notion ID が重なると取り込めなくなるので、Notion との結び付きを外す
-    練習: { head: ['ID', '日付'], ready: r => date_(r[1]), link: 11, copy: [[12, ['', '']]] },
+    練習: { head: ['ID', '日付'], ready: r => date_(r[1].trim()), link: 11, copy: [[12, ['', '']]] },
     // コピーした行は、まだ登録していない新しい人として扱う。元行・候補ID・団員ID・回答日時は写さない
     [ENTRY_]: { head: ['エントリーID', '元行'], ready: r => r[2].trim(), link: 8, copy: [[2, ['']], [7, ['', ENTRY_STATE_.todo, '', '']]] }
 };

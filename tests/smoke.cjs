@@ -240,7 +240,7 @@ tables.練習[2][10]='詳細未定';tables.練習[2][3]='昼';r=calendarSync_();
 tables.練習[2][3]='10:00-12:00';r=calendarSync_();assert.deepEqual([r.add,r.remove],[1,1]);assert(!find(B)[0].allDay);
 tables.練習[2][10]='開催未定';r=calendarSync_();assert.equal(r.remove,1);assert.equal(find(B).length,0);
 calEvent('重複',new Date(),new Date(),{},false).setTag('particuera',A);r=calendarSync_();assert.equal(r.remove,1);assert.equal(find(A).length,1);
-const day0=tables.練習[1][1];tables.練習[1][1]='2027/1/10';r=calendarSync_();assert.deepEqual(Array.from(r.skipped),[A]);assert.equal(find(A).length,1);tables.練習[1][1]=day0;
+const day0=tables.練習[1][1];tables.練習[1][1]='2027/1/10';r=calendarSync_();assert.deepEqual(Array.from(r.skipped),[]);assert.equal(find(A).length,1);tables.練習[1][1]='1/10';r=calendarSync_();assert.deepEqual(Array.from(r.skipped),[A]);assert.equal(find(A).length,1);tables.練習[1][1]=day0;
 assert(calEvents.some(x=>x.title==='手動の予定'));
 props.CALENDAR_ID='';assert.throws(()=>calendarSync_());props.CALENDAR_ID='other@group.calendar.google.com';assert.throws(()=>calendarSync_());
 // Notion同期: ロールアップが空なら件数を表示し、値があれば取り込む（架空のページ）
@@ -554,6 +554,12 @@ E.push(row('E001','2027-01-05'));admin(T,'panel',{});assert(E[2][0]);assert.equa
 Q.push(['','','手入 力','','ホルン','','','','','',''],['','','','かな','','','','','','',''],['','','選 択','','ホルン','','','登録する','','','']);edit(2,4);assert(Q[1][0]&&Q[3][0]);assert.equal(Q[1][7],'未確認');assert.equal(Q[2][0]+Q[2][7],'');assert.equal(Q[3][7],'登録する');
 assert.equal(panelState_().entries.todo,1);assert.equal(panelState_().entries.yes,1);Q.push(['q','5','元','','ホルン','','c','登録済（自動）','m9','2026-01-01','希望']);Q.push([...Q[4]]);edit(6,6);assert.deepEqual([...Q[4]],['q','5','元','','ホルン','','c','登録済（自動）','m9','2026-01-01','希望']);assert.notEqual(Q[5][0],'q');assert.deepEqual([...Q[5]].slice(1),['','元','','ホルン','','','未確認','','','希望']);
 Q[1][0]='';admin(T,'panel',{});assert(Q[1][0]);Q.splice(0,Infinity,...keep)}
+// 日付と締切日は 2027/1/5 とも書ける。並び順・今日との比較・カレンダー・Notion の照合で同じに扱う
+{const E=tables.練習,keep=E.map(x=>[...x]),row=(id,d,lim='',n='',t='13:00-17:00')=>[id,d,id,t,'','','弦','','',lim,'詳細未定',n,n&&'同期済'];E.length=1;E.push(row('c','2999/1/10','2999/1/9'),row('b','2999-01-02'),row('a',' 2999/01/01 '),row('z','2001/1/1'));
+assert.deepEqual([...events_()].map(r=>r[1]),['2999-01-10','2999-01-02','2999-01-01','2001-01-01']);assert.equal(events_()[0][9],'2999-01-09');assert.equal(E[1][1],'2999/1/10');
+assert.deepEqual([...plannerData_().events].map(e=>e.id),['z','a','b','c']);const cal=calendarItems_();assert.equal(JSON.stringify(cal).includes('2999-01-10'),true);assert.deepEqual([...(cal.skipped||[])],[]);
+E.forEach((r,i)=>{if(i)r[6]=''});assert.deepEqual([...strayTargets_()].map(x=>x.title).sort(),['a','b','c']);
+E.length=1;E.push(row('p','2999/1/10','','n1'),row('q','2999/1/9','','n2'));merge_([{id:'n1',d:'2999-01-10',title:'p',time:'13:00-17:00'},{id:'n2',d:'2999-01-09',title:'q',time:'13:00-17:00'}]);assert.deepEqual(E.slice(1).map(r=>[r[0],r[1],r[10],r[12]]),[['q','2999-01-09','詳細未定','同期済'],['p','2999-01-10','詳細未定','同期済']]);E.splice(0,Infinity,...keep)}
 // 設定の控え: 保存のたびに更新し、パネルを開くと直接変えた値にも追いつく。同じ名前の別のタブには触らない
 {const K=k=>tables.設定の控え.find(x=>x[0]===k)[1],save=o=>admin(T,'save',{...input,password:'',...o});save({title:'控え'});assert.equal(K('TITLE'),'控え');assert.equal(K('FORM_NAME'),'氏名（漢字）');save({title:'=1',form:''});assert.equal(K('FORM_NAME'),'');
 props.CALENDAR_ID='c1';panel_();assert.equal(K('CALENDAR_ID'),'c1');delete props.CALENDAR_ID;panel_();assert.equal(K('CALENDAR_ID'),'');const keep=tables.設定の控え;tables.設定の控え=[['自分のメモ','']];panel_();assert.deepEqual(tables.設定の控え,[['自分のメモ','']]);assert.equal(readKeep_(book_()),null);tables.設定の控え=keep;}

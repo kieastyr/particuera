@@ -18,6 +18,8 @@ const now_ = () => Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH
 function date_(s) { const m = s.match(/^(\d{4})[\/-](\d+)[\/-](\d+)/); return m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : '' }
 // 参加開始日・辞退日を比較できる形にそろえる（手入力の 2027/1/10 なども読む）。日付と読めない値はそのまま返す
 const day_ = v => { const t = String(v || '').trim(); return date_(t) || t };
+// 練習タブの行。日付と締切日は 2027/1/1 とも書けるので、ここで 2027-01-01 の形にそろえ、比較や並べ替えに使えるようにする
+const events_ = () => rows_('練習').map(r => r.map((v, c) => c === 1 || c === 9 ? day_(v) : v));
 // b: 書き込む管理表。初期化中は作成中の表を渡す（openById で開き直した表には、同じ実行中に作ったタブが見えないことがある）
 // 戻り値: 書き込んだ最初の行番号（書き込まなければ 0）
 function append_(s, a, b) {

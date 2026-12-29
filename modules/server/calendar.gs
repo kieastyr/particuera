@@ -3,7 +3,7 @@
 const CAL_TAG_ = 'particuera', CAL_HASH_ = 'particuera-hash';
 function calendarItems_() {
     const slots = rows_(SLOTS_), work = s => { const c = composers_[songs_.indexOf(s)]; return c ? c + '：' + s : s }, skipped = [];
-    const items = rows_('練習').filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10]))).map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => {
+    const items = events_().filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10]))).map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => {
         const phase = phase_(raw);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { skipped.push(id); return null }
         const t = time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), at = (h, m) => new Date(d + 'T' + h.padStart(2, '0') + ':' + m + ':00+09:00');
