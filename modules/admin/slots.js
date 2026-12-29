@@ -6,7 +6,7 @@ const clockAt = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(
 function editRows() { const e = here(); P.ask = P.sure = false; P.wrong = ''; return P.edit[e.id] ||= saved(e) }
 // 1行の説明。曲なら、乗り番のある人のうち最初から最後までいられる人数を出す（上のセクションの選択によらず全員）
 function slotNote(e, [n, a, b]) {
-    if (!D.songs.includes(n)) return '出欠には数えません';
+    if (!D.songs.includes(n)) return '出欠には数えません' + (a && a === b ? '。団員には「' + esc(a + ' ' + n) + '」と出ます' : '');
     if (!a || !b || a >= b) return '時刻を入れると参加できる人数が出ます';
     const list = D.people.filter(m => eligible_(m, e, ans(m, e)) && takes(m, n)), range = span_(e.time);
     return '参加 <b>' + list.filter(m => result(ans(m, e), '', ['', a, b]) === '出席').length + ' / ' + list.length + ' 人</b>' + (range && (a < range[0] || b > range[1]) ? '　<span class="error">練習時間外です</span>' : '')
@@ -47,7 +47,7 @@ function dropSlot(i) { editRows().splice(i, 1); render() }
 // 1つ上の行と入れ替える。それぞれの長さと、間の空き時間は保つ
 function raiseSlot(i) {
     const r = editRows(), x = r[i - 1], y = r[i];
-    if ([x, y].every(t => t[1] && t[2] && t[1] < t[2]) && x[2] <= y[1]) {
+    if ([x, y].every(t => t[1] && t[2] && t[1] <= t[2]) && x[2] <= y[1]) {
         const start = minutes(x[1]), gap = minutes(y[1]) - minutes(x[2]), ly = minutes(y[2]) - minutes(y[1]), lx = minutes(x[2]) - minutes(x[1]);
         y[1] = clockAt(start); y[2] = clockAt(start + ly); x[1] = clockAt(start + ly + gap); x[2] = clockAt(start + ly + gap + lx)
     }
@@ -67,7 +67,7 @@ function saveSlots(final) {
 }
 function timetable(e) {
     const rows = rowsOf(e);
-    return '<h2>時間割を決める</h2><small>曲のほか、「休憩」「資料読み合わせ」なども入れられます。曲以外の行は団員に見せるだけで、出欠には数えません。保存すると開始の早い順に並びます。</small>' +
+    return '<h2>時間割を決める</h2><small>曲のほか、「休憩」「資料読み合わせ」なども入れられます。曲以外の行は団員に見せるだけで、出欠には数えません。開場のように時刻だけを見せたい行は、開始と終了を同じにします。保存すると開始の早い順に並びます。</small>' +
         join(rows.map((r, i) => { const j = D.songs.indexOf(r[0]); return '<div class="box slot"><label>' + (i + 1) + '行目<select onchange="pickSlot(' + i + ',this.value)">' + options([...D.songs.map((s, k) => [k, work(s)]), ['', '自由記入']], j < 0 ? '' : j) + '</select></label>' +
             (j < 0 ? '<input type="text" maxlength="40" autocomplete="off" aria-label="' + (i + 1) + '行目の内容" value="' + esc(r[0]) + '" oninput="putSlot(' + i + ',0,this.value)">' : '') +
             '<div class="cells">' + timeBox(i, 1, r[1]) + timeBox(i, 2, r[2]) + '</div>' +

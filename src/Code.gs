@@ -5,7 +5,7 @@
 
 // ==== server/config.gs ====
 // アプリの版。番号は modules/VERSION で決める。Admin.html の版と違えば、運営パネルで差し替え漏れを知らせる
-const VERSION_ = '0.6.1';
+const VERSION_ = '0.7.0';
 function sheetId_(k, raw = prop_().getProperty(k)) {
     raw = (raw || '').trim();
     if (!raw) return '';
@@ -57,14 +57,16 @@ function span_(time) {
     const t = String(time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
     return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null;
 }
+// 時間割の1行の時刻。開始と終了が同じなら「13:00」とだけ書く。dash: 間に入れる記号
+const slotTime_ = (a, b, dash) => a === b ? a : a + dash + b;
 // 時間割の入力の確認。誤りの説明を返し、なければ空文字。rows: [[内容, 開始, 終了]]、time: 練習の「時間」
-// 曲名と一致しない行（休憩など）は、練習時間の外でも、ほかの行と重なっていてもよい
+// 曲名と一致しない行（休憩など）は、練習時間の外でも、ほかの行と重なっていてもよく、開場のように開始と終了が同じでもよい
 function slotCheck_(rows, songs, time) {
     const range = span_(time), on = [];
     for (const [i, [n, a, b]] of rows.entries()) {
         const at = (i + 1) + '行目';
         if (!n.trim()) return at + 'の内容を入力してください';
-        if (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b) return at + '（' + n + '）の時刻を確認してください。終了は開始より後にします';
+        if (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a > b || a === b && songs.includes(n)) return at + '（' + n + '）の時刻を確認してください。終了は開始より後にします' + (songs.includes(n) ? '' : '（同じ時刻でも構いません）');
         if (!songs.includes(n)) continue;
         if (range && (a < range[0] || b > range[1])) return at + '（' + n + '）が練習時間（' + range.join('〜') + '）の外に出ています';
         const hit = on.find(x => a < x[2] && x[1] < b);
@@ -921,7 +923,7 @@ function calendarItems_() {
         if (limit) lines.push('回答期限 ' + limit);
         if (/^https:\/\//.test(url)) lines.push('アクセス ' + url);
         // 時間割と進行予定はアプリと同じく確定後だけ載せる
-        if (phase === '詳細確定') { const own = slots.filter(r => r[0] === id); if (own.length) lines.push('', ...own.map(([, s, a, b]) => a + '–' + b + '　' + work(s))); if (detail) lines.push('', detail) }
+        if (phase === '詳細確定') { const own = slots.filter(r => r[0] === id); if (own.length) lines.push('', ...own.map(([, s, a, b]) => slotTime_(a, b, '–') + '　' + work(s))); if (detail) lines.push('', detail) }
         lines.push('', 'PartiCuera から自動で反映しています。このカレンダーで直接編集しても、次に上書きしたときに PartiCuera の内容に戻ります。');
         return { id, title: title + (phase === '詳細未定' ? '（詳細未定）' : ''), d, timed, start: timed ? start : null, end: timed ? end : null, location: place, description: lines.join('\n') };
     }).filter(Boolean);
