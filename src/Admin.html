@@ -10,7 +10,8 @@
         href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEIElEQVR4nO2WT2hcRRzHPzPz9t97u2+zTUtC0LQNpo1atWBptUis0laPRcSDp148eLEIIhUvgngSL0IPxaJQsHiQIlItSIuVELV/kKY9pLWxJcYS+yfNZnff23373pvxsNvQ7SZpAko8ZI4z85v5/Ob3+31/I+z+HYZlHHI5L18BWAH4XwBY8y1IIUAs7TBjwJilVfW8AH6tho4NsNgDBUpJksnE/DtEu0dtAAIIY82Bj95l08Y+YIHXaLJpowEYPnuRDz75jIydQWt9783EUdQ6NxeAEAKtNbZts3NwGwcPf825kVHs5oFSSowxGGNQSjU9MlRmKux68Vle2rGdA4e/xc3niJuX3d17+/YtSjMzKKVawtQCYIxBSklxepqbN28xdOYCp0/9jOjIN4xqASQTCKUwpQrEMRRcuF3ELbhseWKAid8vkyq4xPG93hosy0JK1ZYjbSEwxpDOZEin0+SyNsqx6e/r5f239rJpYx9/jF+nUq3Rv+4hPv/qGF8ePU5YyOPYaVKpFLnVa8h15MBohDA0OCTVWpV6ELTlQUsZCiEwxpBMJrEsiyiK0IkEl65c49iJYTY/voFrE3+z7+0PWZV3OfTxe2zf8hRxuQIGLMsi67rkclmM5eKbDlKZHG7eJZFIYIxpA2gLgVKKUrGI53kopWbXwmYSVXyfmYkxzo6MMvDIWtb19kA9xLIsPM9jcuwyk9kCLzxa45m+GoeGcowXDelMAmUlHhyCOI5xXJdMpjWTpZRIKdmwvpc397/D63t2c25klOMnhyHnEIYRjp2hs6ePjesUR/ZeoLsQ8uRai33fPIauT+N5PkLIhQHmGkIIlGwYOnaaml/llTf2c+qX36iHIViN5DIAAmIN9ajx1EG4sJq1ASilqJRKVKvVRryEwIQh0zNljDEMnTnPF58eRPauJ5VMkEwmqJUNUkl8v8rU9atMzRR47WAnT6+tceR0hmL56uJCIIQgjmPcQgHHcRqb6yHdPd3sefl5hBDsHtzK+Vf3cHpkFJq6QNPOyWbp6R/AzTv8VYWxS4JCd0zXw4o7U1OUy+UH64AQgiAICKMIpSRSQCqd4oeffuXo8R/JpFIE2qC1xlIKKQVKCpRSRGFIqTiNJgKtSQrwyuAJQb1en62yBUMghCCoVglqAaWyT1zxGL/6J+MXL4GUoA0oCXYGjA+WhOkSFc8nCAIqd6aITNQqRMagLAsp25vvnFLc0VGgq2sNO5/bwqp8FsexW4zuyjE0qsMrVRjctpnVnZ30bhggl8+2ACgpubVoKRYC3/f47sQQuwa3smtw68Kt2YBuAn1/cogbNyYple9rRgi0jmd7SYvT833L/WqtUU9LaMfCUqRTyblX52jFsIAOZO979sUNg9b/0odkrt79X4xl/xOuAKwALDvAP/j74aC0IrUiAAAAAElFTkSuQmCC">
     <style>
         /* テーマカラー。使う色はここで決め、ほかの style.css では var() で使う
-           明るさをそろえて色相だけを変えてあるので、どのテーマでも文字の読みやすさは同じ
+           虹のほかは、明るさをそろえて色相だけを変えてあるので、文字の読みやすさは同じ
+           --accent は、文字を載せない線や見本に使う
            出席・欠席・エラーなど、意味を持つ色はテーマで変えないので、ここには置かない
            選択肢の名前と、移転の案内ページで使う色は shared/rules.js の THEMES_ にある */
         :root,
@@ -29,8 +30,7 @@
             --line-weak: #f0e5e3;
             --text: #2b1f1e;
             --muted: #6e5754;
-            --fill: var(--main);
-            --fill-deep: var(--deep)
+            --accent: var(--main)
         }
 
         [data-theme=orange] {
@@ -48,8 +48,7 @@
             --line-weak: #efe6e1;
             --text: #2a201b;
             --muted: #6d584e;
-            --fill: var(--main);
-            --fill-deep: var(--deep)
+            --accent: var(--main)
         }
 
         [data-theme=green] {
@@ -67,8 +66,7 @@
             --line-weak: #e4eae2;
             --text: #1e251c;
             --muted: #556251;
-            --fill: var(--main);
-            --fill-deep: var(--deep)
+            --accent: var(--main)
         }
 
         [data-theme=teal] {
@@ -86,8 +84,7 @@
             --line-weak: #dfebea;
             --text: #182525;
             --muted: #496363;
-            --fill: var(--main);
-            --fill-deep: var(--deep)
+            --accent: var(--main)
         }
 
         [data-theme=blue] {
@@ -105,8 +102,7 @@
             --line-weak: #e2e8f0;
             --text: #1c232c;
             --muted: #525f6f;
-            --fill: var(--main);
-            --fill-deep: var(--deep)
+            --accent: var(--main)
         }
 
         [data-theme=purple] {
@@ -124,8 +120,7 @@
             --line-weak: #eae6ee;
             --text: #25202a;
             --muted: #62596b;
-            --fill: var(--main);
-            --fill-deep: var(--deep)
+            --accent: var(--main)
         }
 
         [data-theme=pink] {
@@ -143,30 +138,29 @@
             --line-weak: #efe5e8;
             --text: #2a1f23;
             --muted: #6c565e;
-            --fill: var(--main);
-            --fill-deep: var(--deep)
+            --accent: var(--main)
         }
 
+        /* 虹: ボタン・枠・文字は無彩色にし、虹色は上端の線・進み具合の線・練習予定の日付だけに使う */
         [data-theme=rainbow] {
-            --main: #4b63ab;
-            --deep: #384b82;
-            --link: #415796;
-            --tag: #3d518c;
-            --nav: #2a3861;
-            --soft: #eaeef6;
-            --navbg: #eceef3;
-            --track: #e2e5eb;
-            --bg: #f2f3f6;
-            --line: #dfe2e8;
-            --line-strong: #d1d5de;
-            --line-weak: #e6e8ed;
-            --text: #202228;
-            --muted: #595d69;
-            --fill: linear-gradient(90deg, #b8322a, #9a5a00, #2c7a3f, #1f6fae, #7a45a8);
-            --fill-deep: var(--fill)
+            --main: #3d3d3d;
+            --deep: #222222;
+            --link: #333333;
+            --tag: #444444;
+            --nav: #333333;
+            --soft: #ececec;
+            --navbg: #f0f0f0;
+            --track: #e4e4e4;
+            --bg: #f5f5f5;
+            --line: #e2e2e2;
+            --line-strong: #d4d4d4;
+            --line-weak: #e9e9e9;
+            --text: #222222;
+            --muted: #5c5c5c;
+            --accent: linear-gradient(90deg, #f48466, #f4ca78, #63cfb4, #779fe4, #bb92db)
         }
 
-        /* 虹では、練習予定の日付も1件ずつ色を変える */
+        /* 練習予定の日付は、1件ずつ色を変える */
         [data-theme=rainbow] .plan:nth-of-type(5n+1) {
             --main: #b8322a;
             --link: #b8322a
@@ -287,7 +281,7 @@
         }
 
         button.main {
-            background: var(--fill) border-box;
+            background: var(--main);
             color: white
         }
 
@@ -410,7 +404,7 @@
 
         .bar div {
             height: 100%;
-            background: var(--fill);
+            background: var(--accent);
             border-radius: 6px
         }
 
@@ -542,13 +536,13 @@
             margin-right: 6px;
             border-radius: 50%;
             vertical-align: -4px;
-            background: var(--fill)
+            background: var(--accent)
         }
 
         /* 虹のときは、上端の線も虹にする */
         [data-theme=rainbow] header {
             box-shadow: none;
-            background: var(--fill) top / 100% 4px no-repeat white
+            background: var(--accent) top / 100% 4px no-repeat white
         }
     </style>
 </head>
@@ -606,7 +600,7 @@
             return '';
         }
         // テーマカラー: [設定画面での名前, 塗りの色, 濃い色]。画面の色は shared/theme.css で決め、ここの色は移転の案内ページだけで使う
-        const THEMES_ = { red: ['赤', '#BC241D', '#8f1b15'], orange: ['橙', '#a64800', '#7f3500'], green: ['緑', '#307b00', '#225d00'], teal: ['青緑', '#007778', '#005a5a'], blue: ['青', '#0065c6', '#004c98'], purple: ['紫', '#863eb9', '#652e8c'], pink: ['桃', '#b3236d', '#881a52'], rainbow: ['虹', '#4b63ab', '#384b82'] };
+        const THEMES_ = { red: ['赤', '#BC241D', '#8f1b15'], orange: ['橙', '#a64800', '#7f3500'], green: ['緑', '#307b00', '#225d00'], teal: ['青緑', '#007778', '#005a5a'], blue: ['青', '#0065c6', '#004c98'], purple: ['紫', '#863eb9', '#652e8c'], pink: ['桃', '#b3236d', '#881a52'], rainbow: ['虹', '#3d3d3d', '#222222'] };
         const themeKey_ = t => Object.keys(THEMES_).includes(t) ? t : 'red';
 
         // ==== shared/screen.js ====

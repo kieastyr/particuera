@@ -115,7 +115,7 @@ nav button {
 }
 
 nav .on {
-    background: var(--fill-deep) border-box;
+    background: var(--deep);
     color: white;
     border-color: var(--deep)
 }
@@ -151,7 +151,7 @@ article {
 
 .active,
 #save {
-    background: var(--fill) border-box;
+    background: var(--main);
     color: white;
     border-color: transparent
 }
@@ -355,7 +355,7 @@ pre {
 
 .bar div {
     height: 100%;
-    background: var(--fill);
+    background: var(--accent);
     border-radius: 6px
 }
 
