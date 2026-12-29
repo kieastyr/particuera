@@ -341,6 +341,7 @@ D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().in
 
 assert($('who').innerHTML.includes('<button class="logout" onclick="logout()">ログアウト</button>'));D.calendar='';
 // 練習1件分のコピー。会場の下に https のリンクだけを入れる
+{const e={...demo().events.find(e=>e.id==='e4')};e.slots=[['開場','12:30','12:30'],['序曲','13:00','14:00']];assert(planText(e).endsWith('\\n12:30 開場\\n13:00〜14:00 序曲'),planText(e))}
 {const e=D.events.find(x=>x.id==='e4'),d0=e.d,t0=e.time,T=o=>planText({...e,d:'2027-01-17',...o});assert.equal(T({url:'https://example.com/a?b=1&c=2'}),['1/17(日) 合奏 C　13:00〜17:00',e.place,'https://example.com/a?b=1&c=2','13:15〜14:30 交響曲','14:45〜15:45 組曲','15:45〜16:00 休憩','16:00〜16:45 序曲'].join('\\n'));
 assert.equal(T({url:'javascript:1',time:'9:30-12:00',slots:[],d:'2027-10-05'}),'10/5(火) 合奏 C　09:30〜12:00\\n'+e.place);assert.equal(T({url:'',time:'',place:'',slots:[]}),'1/17(日) 合奏 C　時間未定\\n会場未定');assert(T({time:'昼'}).includes('　昼\\n'));
 assert(calendar().includes('onclick="copyPlan(this)" data-id="e4">予定をコピー<'));
@@ -592,9 +593,9 @@ const go=(rows,was,final=false,id='s1')=>admin(T,'saveSlots',{id,was,rows,final}
 let r=go([[B,'15:00','16:00'],['休憩','14:30','15:00'],[' 第 一 ','13:00','14:30'],['資料読み合わせ','17:00','18:00']],[]);const w1=[[A,'13:00','14:30'],['休憩','14:30','15:00'],[B,'15:00','16:00'],['資料読み合わせ','17:00','18:00']];
 assert.deepEqual(own('s1'),w1);assert.deepEqual(ev(r),w1);assert.equal(E.find(x=>x[0]==='s1')[10],'詳細未定');assert(r.notes[0].includes('団員にはまだ見えません'));
 const k=all(),no=(re,...a)=>{assert.throws(()=>go(...a),re);assert.equal(all(),k)};
-no(/変わっています/,[],[]);no(/重なっています/,[[A,'13:00','14:00'],[B,'13:30','15:00']],w1);no(/外に出ています/,[[A,'16:30','17:30']],w1);no(/時刻を確認/,[['休憩','15:00','15:00']],w1);no(/時刻を確認/,[['休憩','','15:00']],w1);no(/内容を入力/,[[' ','14:00','15:00']],w1);no(/40文字/,[['あ'.repeat(41),'14:00','15:00']],w1);no(/空です/,[],w1,true);no(/時間割を確認/,[[A,'13:00']],w1);no(/時間割を確認/,null,w1);no(/ではなくなって/,[[A,'10:00','11:00']],own('s2'),false,'s2');no(/ではなくなって/,[],[],false,'zz');
+no(/変わっています/,[],[]);no(/重なっています/,[[A,'13:00','14:00'],[B,'13:30','15:00']],w1);no(/外に出ています/,[[A,'16:30','17:30']],w1);no(/時刻を確認/,[['休憩','15:00','14:59']],w1);no(/時刻を確認.*後にします。/,[[A,'14:00','14:00']],w1);no(/時刻を確認/,[['休憩','','15:00']],w1);no(/内容を入力/,[[' ','14:00','15:00']],w1);no(/40文字/,[['あ'.repeat(41),'14:00','15:00']],w1);no(/空です/,[],w1,true);no(/時間割を確認/,[[A,'13:00']],w1);no(/時間割を確認/,null,w1);no(/ではなくなって/,[[A,'10:00','11:00']],own('s2'),false,'s2');no(/ではなくなって/,[],[],false,'zz');
 go([['=1+1','12:00','12:30'],[A,'13:00','14:00']],w1);assert.deepEqual(own('s1'),[["'=1+1",'12:00','12:30'],[A,'13:00','14:00']]);assert.deepEqual(own('s2'),[[A,'10:00','11:00']]);
-r=go([[A,'13:00','14:00'],['休憩','14:00','14:10'],[B,'14:10','15:00']],own('s1'),true);assert.equal(E.find(x=>x[0]==='s1')[10],'詳細確定');assert.equal(ev(r),undefined);assert(r.notes[0].includes('詳細確定にしました'));assert.equal(own('s1').length,3);
+r=go([[A,'13:00','14:00'],['開場','12:30','12:30'],['休憩','14:00','14:10'],[B,'14:10','15:00']],own('s1'),true);assert.deepEqual(own('s1')[0],['開場','12:30','12:30']);{const t=calendarItems_().items.find(x=>x.id==='s1').description;assert(t.includes('\n12:30　開場\n13:00–14:00　'),t)}assert.equal(E.find(x=>x[0]==='s1')[10],'詳細確定');assert.equal(ev(r),undefined);assert(r.notes[0].includes('詳細確定にしました'));assert.equal(own('s1').length,4);
 E.length=ne;W.length=nw;}
 // 移転: 止めると読み書きを断り、URLを入れると案内する。団員画面のURLだけを受け付ける
 {const url='https://script.google.com/macros/s/AKfycb_abcdefghijklmnop/exec',go=to=>admin(T,'move',{to}),pass=props.GROUP_PASSWORD;assert.equal(doGet().file,'Index');
@@ -625,7 +626,8 @@ boot({...demo(),demo:false,events:[]});assert($('app').innerHTML.includes('詳�
 // 時間割の入力。曲には参加できる人数、曲以外には数えないことを出す。上へ動かすと長さと空き時間を保って入れ替わる
 {boot(demo());layer='';const t=()=>$('app').innerHTML,R=()=>JSON.stringify(rowsOf(here()));assert(t().includes('時間割を決める'));assert(t().includes('id="draft" onclick="saveSlots(false)" disabled'));
 addSlot(false);addSlot(true);addSlot(false);assert.equal(R(),JSON.stringify([['序曲','13:00','14:00'],['休憩','14:00','14:15'],['組曲','14:15','15:15']]));assert(t().includes('参加 <b>4 / 8 人</b>'));assert(t().includes('出欠には数えません'));assert(t().includes('（未保存）'));
-raiseSlot(1);assert.equal(R(),JSON.stringify([['休憩','13:00','13:15'],['序曲','13:15','14:15'],['組曲','14:15','15:15']]));putSlot(0,0,'<b>読み合わせ');assert($('slot0').innerHTML.includes('数えません'));render();assert(t().includes('&#60;b&#62;読み合わせ'));assert(!t().includes('<b>読み'));
+raiseSlot(1);assert.equal(R(),JSON.stringify([['休憩','13:00','13:15'],['序曲','13:15','14:15'],['組曲','14:15','15:15']]));{const keep=JSON.stringify(P.edit);P.edit[selected]=[['開場','13:00','13:00'],['序曲','13:00','14:00']];assert.equal(slotCheck_(rowsOf(here()),D.songs,here().time),'');assert(slotNote(here(),rowsOf(here())[0]).includes('「13:00 開場」'));raiseSlot(1);assert.equal(R(),JSON.stringify([['序曲','13:00','14:00'],['開場','14:00','14:00']]));P.edit=JSON.parse(keep);render()}
+putSlot(0,0,'<b>読み合わせ');assert($('slot0').innerHTML.includes('数えません'));render();assert(t().includes('&#60;b&#62;読み合わせ'));assert(!t().includes('<b>読み'));
 putSlot(1,2,'14:30');assert.equal($('draft').disabled,false);saveSlots(true);assert(t().includes('重なっています'));assert(!t().includes('確定しますか'));putSlot(1,2,'14:15');saveSlots(true);assert(t().includes('を確定しますか？'));dropSlot(0);assert(!t().includes('確定しますか'));
 putSlot(1,2,'18:00');assert($('slot1').innerHTML.includes('練習時間外です'));
 for(const [v,w] of [['1330','13:30'],['930','09:30'],['9:30','09:30'],['１３：３０','13:30'],['13','13:00'],['2400',''],['1360',''],['昼',''],['','']])assert.equal(readTime(v),w,v);

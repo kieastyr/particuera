@@ -936,14 +936,16 @@
             const t = String(time || '').match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), r = t && [t[1].padStart(2, '0') + ':' + t[2], t[3].padStart(2, '0') + ':' + t[4]];
             return r && r.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)) && r[0] < r[1] ? r : null;
         }
+        // 時間割の1行の時刻。開始と終了が同じなら「13:00」とだけ書く。dash: 間に入れる記号
+        const slotTime_ = (a, b, dash) => a === b ? a : a + dash + b;
         // 時間割の入力の確認。誤りの説明を返し、なければ空文字。rows: [[内容, 開始, 終了]]、time: 練習の「時間」
-        // 曲名と一致しない行（休憩など）は、練習時間の外でも、ほかの行と重なっていてもよい
+        // 曲名と一致しない行（休憩など）は、練習時間の外でも、ほかの行と重なっていてもよく、開場のように開始と終了が同じでもよい
         function slotCheck_(rows, songs, time) {
             const range = span_(time), on = [];
             for (const [i, [n, a, b]] of rows.entries()) {
                 const at = (i + 1) + '行目';
                 if (!n.trim()) return at + 'の内容を入力してください';
-                if (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b) return at + '（' + n + '）の時刻を確認してください。終了は開始より後にします';
+                if (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a > b || a === b && songs.includes(n)) return at + '（' + n + '）の時刻を確認してください。終了は開始より後にします' + (songs.includes(n) ? '' : '（同じ時刻でも構いません）');
                 if (!songs.includes(n)) continue;
                 if (range && (a < range[0] || b > range[1])) return at + '（' + n + '）が練習時間（' + range.join('〜') + '）の外に出ています';
                 const hit = on.find(x => a < x[2] && x[1] < b);
@@ -1045,7 +1047,7 @@
         const phaseTag = e => '<span class="tag">' + (e.phase === '詳細確定' ? '詳細確定' : '詳細未定 ・ 出欠受付中') + '</span>';
         const access = e => /^https:\/\//.test(e.url) ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(e.url) + '">アクセス ↗</a>' : '';
         function info(e, flat) {
-            return '<p class="muted">' + esc(e.teacher) + '　' + esc(e.group) + '</p>' + (e.limit ? '<small class="' + (e.limit < D.today ? 'warn' : '') + '">回答期限 ' + esc(e.limit) + '</small>' : '') + join(e.slots.map(([s, a, b]) => '<div>' + esc(a + ' – ' + b + '　' + work(s)) + '</div>')) + (e.detail ? (flat ? '<b>進行予定</b><pre>' + esc(e.detail) + '</pre>' : '<details><summary>進行予定</summary><pre>' + esc(e.detail) + '</pre></details>') : '')
+            return '<p class="muted">' + esc(e.teacher) + '　' + esc(e.group) + '</p>' + (e.limit ? '<small class="' + (e.limit < D.today ? 'warn' : '') + '">回答期限 ' + esc(e.limit) + '</small>' : '') + join(e.slots.map(([s, a, b]) => '<div>' + esc(slotTime_(a, b, ' – ') + '　' + work(s)) + '</div>')) + (e.detail ? (flat ? '<b>進行予定</b><pre>' + esc(e.detail) + '</pre>' : '<details><summary>進行予定</summary><pre>' + esc(e.detail) + '</pre></details>') : '')
         }
         function heading(e) {
             return phaseTag(e) + '<div class="row"><span class="date">' + day(e) + '</span><b>' + esc(e.title) + '</b></div><h2>' + esc(e.time || '時間未定') + '</h2><p>' + esc(e.place || '会場未定') + ' ' + access(e) + '</p>' + info(e, false)
@@ -1077,7 +1079,7 @@
         // 連絡にそのまま貼れる、練習1件分の文章。例: 1/17(日) 合奏 C　13:00〜17:00
         function planText(e) {
             const range = span_(e.time);
-            return [day(e).replace(/(^|\/)0/g, '$1') + ' ' + e.title + '　' + (range ? range.join('〜') : e.time || '時間未定'), e.place || '会場未定', /^https:\/\//.test(e.url) ? e.url : '', ...e.slots.map(([s, a, b]) => a + '〜' + b + ' ' + s)].filter(Boolean).join('\n')
+            return [day(e).replace(/(^|\/)0/g, '$1') + ' ' + e.title + '　' + (range ? range.join('〜') : e.time || '時間未定'), e.place || '会場未定', /^https:\/\//.test(e.url) ? e.url : '', ...e.slots.map(([s, a, b]) => slotTime_(a, b, '〜') + ' ' + s)].filter(Boolean).join('\n')
         }
         // Apps Script の画面は枠の中で動き、navigator.clipboard が使えないことがあるので、選択してコピーする方法を先に試す
         // どちらもできなければ、文章を選んだ状態で見せて、手でコピーしてもらう

@@ -5,7 +5,7 @@ function calGuide(b) { const n = $('calnote'); n.hidden = !n.hidden; b.setAttrib
 // 連絡にそのまま貼れる、練習1件分の文章。例: 1/17(日) 合奏 C　13:00〜17:00
 function planText(e) {
     const range = span_(e.time);
-    return [day(e).replace(/(^|\/)0/g, '$1') + ' ' + e.title + '　' + (range ? range.join('〜') : e.time || '時間未定'), e.place || '会場未定', /^https:\/\//.test(e.url) ? e.url : '', ...e.slots.map(([s, a, b]) => a + '〜' + b + ' ' + s)].filter(Boolean).join('\n')
+    return [day(e).replace(/(^|\/)0/g, '$1') + ' ' + e.title + '　' + (range ? range.join('〜') : e.time || '時間未定'), e.place || '会場未定', /^https:\/\//.test(e.url) ? e.url : '', ...e.slots.map(([s, a, b]) => slotTime_(a, b, '〜') + ' ' + s)].filter(Boolean).join('\n')
 }
 // Apps Script の画面は枠の中で動き、navigator.clipboard が使えないことがあるので、選択してコピーする方法を先に試す
 // どちらもできなければ、文章を選んだ状態で見せて、手でコピーしてもらう
