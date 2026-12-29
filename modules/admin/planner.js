@@ -26,15 +26,23 @@ function planning(e, list) {
     }
     return out
 }
+// 確定した練習の、曲ごとの合計時間。開いた状態は、練習を選び直しても保つ
+let sums = false;
+const spell = n => (n >= 60 ? Math.floor(n / 60) + '時間' : '') + (n % 60 || !n ? n % 60 + '分' : '');
+function totals() {
+    const { events, rows } = D.time, line = (tag, name, n) => '<div class="row"><' + tag + '>' + esc(name) + '</' + tag + '><' + tag + ' class="nowrap">' + spell(n) + '</' + tag + '></div>';
+    return '<details class="box sums"' + (sums ? ' open' : '') + ' ontoggle="sums=this.open"><summary><b>曲ごとの合計時間（確定分）</b></summary>' + (events ? '<small>詳細確定の練習 ' + events + ' 件の合計です。過去の練習も含みます。</small>' +
+        join(D.songs.map(s => { const own = rows.filter(r => r[0] === s).sort((x, y) => y[2] - x[2]); return '<div class="sum">' + line('b', work(s), own.reduce((n, r) => n + r[2], 0)) + join(own.map(r => line('span', r[1] || '（練習形態なし）', r[2]))) + '</div>' })) : '<p>曲の時間割が入った、詳細確定の練習はまだありません。</p>') + '</details>'
+}
 function render() {
     const e = D.events.find(t => t.id === selected);
-    if (!e) { $('app').innerHTML = backLink() + notices() + '<p>詳細未定の練習はありません。練習タブのK列（段階）を「詳細未定」にすると表示します。</p>'; return }
+    if (!e) { $('app').innerHTML = backLink() + notices() + '<p>詳細未定の練習はありません。練習タブのK列（段階）を「詳細未定」にすると表示します。</p>' + totals(); return }
     const list = D.people.filter(m => inLayer(m) && eligible_(m, e, ans(m, e)) && (!song || takes(m, song)));
     const all = list.map(m => result(ans(m, e), '', null));
     $('app').innerHTML = backLink() + notices() + '<label>練習<select onchange="selected=this.value;P.ask=false;P.wrong=\'\';notes=[];error=\'\';render()">' + options(D.events.map(t => [t.id, day(t) + ' ' + t.title + (changed(t) ? '（未保存）' : '')]), selected) + '</select></label>' +
         '<label>セクション<select onchange="layer=this.value;render()">' + options(layers(), layer) + '</select></label>' +
         '<label>曲（乗り番のある人だけで集計）<select onchange="song=this.value;render()">' + options([['', '全曲・全員'], ...D.songs.map(s => [s, work(s)])], song) + '</select></label>' +
         '<div class="box"><b>' + esc(day(e) + ' ' + e.title) + '</b>　<span class="muted">' + esc(e.time || '時間未定') + '</span><div>対象 ' + list.length + '人　' + join([...new Set(all)].map(s => '<span class="tag">' + esc(label(s)) + ' ' + all.filter(t => t === s).length + '</span>')) + '</div></div>' +
-        '<h2>30分ごとの参加見込み</h2><small>各枠の全時間に参加できる人数です。時刻未定・未定・未回答は含みません。</small><div class="box">' + planning(e, list) + '</div>' + timetable(e) +
+        '<h2>30分ごとの参加見込み</h2><small>各枠の全時間に参加できる人数です。時刻未定・未定・未回答は含みません。</small><div class="box">' + planning(e, list) + '</div>' + totals() + timetable(e) +
         (D.demo ? '' : '<small>開いた時点の保存済みデータです。最新にするには開き直してください。</small>')
 }

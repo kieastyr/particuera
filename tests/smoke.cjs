@@ -553,7 +553,8 @@ assert.deepEqual(own('s1'),w1);assert.deepEqual(ev(r),w1);assert.equal(E.find(x=
 const k=all(),no=(re,...a)=>{assert.throws(()=>go(...a),re);assert.equal(all(),k)};
 no(/変わっています/,[],[]);no(/重なっています/,[[A,'13:00','14:00'],[B,'13:30','15:00']],w1);no(/外に出ています/,[[A,'16:30','17:30']],w1);no(/時刻を確認/,[['休憩','15:00','15:00']],w1);no(/時刻を確認/,[['休憩','','15:00']],w1);no(/内容を入力/,[[' ','14:00','15:00']],w1);no(/40文字/,[['あ'.repeat(41),'14:00','15:00']],w1);no(/空です/,[],w1,true);no(/時間割を確認/,[[A,'13:00']],w1);no(/時間割を確認/,null,w1);no(/ではなくなって/,[[A,'10:00','11:00']],own('s2'),false,'s2');no(/ではなくなって/,[],[],false,'zz');
 go([['=1+1','12:00','12:30'],[A,'13:00','14:00']],w1);assert.deepEqual(own('s1'),[["'=1+1",'12:00','12:30'],[A,'13:00','14:00']]);assert.deepEqual(own('s2'),[[A,'10:00','11:00']]);
-r=go([[A,'13:00','14:00'],['休憩','14:00','14:10'],[B,'14:10','15:00']],own('s1'),true);assert.equal(E.find(x=>x[0]==='s1')[10],'詳細確定');assert.equal(ev(r),undefined);assert(r.notes[0].includes('詳細確定にしました'));assert.equal(own('s1').length,3);
+const sum0=plain(plannerData_().time);assert(!sum0.rows.some(x=>x[1]==='合計用'));E.find(x=>x[0]==='s1')[5]=' 合計用 ';r=go([[A,'13:00','14:00'],['休憩','14:00','14:10'],[B,'14:10','15:00']],own('s1'),true);{const t=r.state.time;assert.equal(t.events,sum0.events+1);assert.deepEqual(plain(t.rows.filter(x=>x[1]==='合計用')),[[A,'合計用',60],[B,'合計用',50]])}
+assert.deepEqual(plain(songTime_([['x','','','','','','','','','','詳細確定'],['y','','','','','','','','','','詳細未定']],[['x',A,'9:00','10:30'],['x',A,'13:00','13:15'],['x',A,'朝','13:15'],['x','休憩','10:00','11:00'],['y',A,'10:00','11:00']])),{events:1,rows:[[A,'',105]]});assert.equal(E.find(x=>x[0]==='s1')[10],'詳細確定');assert.equal(ev(r),undefined);assert(r.notes[0].includes('詳細確定にしました'));assert.equal(own('s1').length,3);
 E.length=ne;W.length=nw;}
 // 移転: 止めると読み書きを断り、URLを入れると案内する。団員画面のURLだけを受け付ける
 {const url='https://script.google.com/macros/s/AKfycb_abcdefghijklmnop/exec',go=to=>admin(T,'move',{to}),pass=props.GROUP_PASSWORD;assert.equal(doGet().file,'Index');
@@ -582,6 +583,7 @@ song='';layer='木管';render();assert($('app').innerHTML.includes('14:00 – 14
 D.answers['p2/e1'].s='途中参加';render();assert($('app').innerHTML.includes('遅刻かつ早退 1'));
 boot({...demo(),demo:false,events:[]});assert($('app').innerHTML.includes('詳細未定の練習はありません'));
 // 時間割の入力。曲には参加できる人数、曲以外には数えないことを出す。上へ動かすと長さと空き時間を保って入れ替わる
+{boot(demo());assert.deepEqual([0,45,60,165].map(spell),['0分','45分','1時間','2時間45分']);const t=()=>$('app').innerHTML;assert(t().includes('曲ごとの合計時間'));assert(t().includes('2時間45分'));assert(t().includes('弦トレーナー'));assert(!t().includes('sums" open'));sums=true;render();assert(t().includes('sums" open'));D.time={events:0,rows:[]};D.events=[];render();assert(t().includes('まだありません'));sums=false}
 {boot(demo());layer='';const t=()=>$('app').innerHTML,R=()=>JSON.stringify(rowsOf(here()));assert(t().includes('時間割を決める'));assert(t().includes('id="draft" onclick="saveSlots(false)" disabled'));
 addSlot(false);addSlot(true);addSlot(false);assert.equal(R(),JSON.stringify([['序曲','13:00','14:00'],['休憩','14:00','14:15'],['組曲','14:15','15:15']]));assert(t().includes('参加 <b>4 / 8 人</b>'));assert(t().includes('出欠には数えません'));assert(t().includes('（未保存）'));
 raiseSlot(1);assert.equal(R(),JSON.stringify([['休憩','13:00','13:15'],['序曲','13:15','14:15'],['組曲','14:15','15:15']]));putSlot(0,0,'<b>読み合わせ');assert($('slot0').innerHTML.includes('数えません'));render();assert(t().includes('&#60;b&#62;読み合わせ'));assert(!t().includes('<b>読み'));
