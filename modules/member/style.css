@@ -488,8 +488,21 @@ footer.site p {
     font-size: 13px
 }
 
+/* 練習予定を開いた中のボタン。狭い画面でも文字が折り返さないよう、幅は文字の長さに合わせる */
+.acts {
+    display: grid;
+    grid-template-columns: minmax(auto, 1.4fr) minmax(auto, 1fr);
+    gap: 6px;
+    margin: 12px 0 4px
+}
+
+.acts button {
+    padding: 4px;
+    font-size: 13px
+}
+
 /* コピーできなかったときに見せる文章。16px より小さいと iPhone が画面を拡大する */
-.copybox {
+.copybox textarea {
     width: 100%;
     font: inherit;
     font-size: 16px;
