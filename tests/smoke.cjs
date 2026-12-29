@@ -53,7 +53,7 @@ assert.deepEqual(Object.keys(tables)[6],'設定の控え');assert.equal(tables.�
 assert.equal(Object.keys(tables)[0],'エントリー');
 assert.equal(tables.エントリー.formats.length,1);assert.equal(tables.エントリー.formats[0].formula,'=OR($H2="登録済（自動）",$H2="登録しない")');assert.equal(tables.エントリー.formats[0].bg,'#f3eeed');
 // 旧版の段階の値（保留・募集・確定）も同じ意味として読む
-// 旧版のプルダウンが付いた練習タブ: Notion同期の前に新しい一覧へ切り替え、旧い値を書き換える（一覧外は書き込めない）
+// 旧版のプルダウンが付いた練習タブ: Notion同期の前に新しい一覧へ切り替え、古い値を書き換える（一覧外は書き込めない）
 {const R=tables.練習.rules[11],P=tables.練習.map(r=>r[10]);const old={...R,list:['保留','募集','確定','中止'],help:'保留・中止: 団員に表示しない／募集: 出欠を集める／確定: 曲枠と曲ごとの出欠を表示'};
 tables.練習.rules[11]=old;tables.練習[1][10]='募集';assert.throws(()=>book_().getSheetByName('練習').getRange(2,11,1,1).setValues([['開催未定']]),/保留・中止: 団員に表示しない/);
 assert.equal(upgradePhases_(book_().getSheetByName('練習')),true);assert.deepEqual(Array.from(tables.練習.rules[11].list),['開催未定','詳細未定','詳細確定','中止']);assert.equal(tables.練習[1][10],'詳細未定');
@@ -271,7 +271,7 @@ const idOf=tables.練習.find(r=>r[11]==='n-1')[0];
 notion.results=[page('n-1',[],'2027-05-01'),page('n-3',[],'2026-12-30'),page('n-4',[],'2027-03-03','18:00-21:00'),page('n-5',[],'2027-03-03','09:00-12:00')];syncNotion_();
 const ds=tables.練習.slice(1).map(r=>r[1]+' '+r[3]);assert.deepEqual(ds,[...ds].sort());assert.equal(tables.練習[0][1],'日付');
 assert.deepEqual(tables.練習.filter(r=>r[1]==='2027-03-03').map(r=>r[11]),['n-5','n-4']);assert.equal(tables.練習.find(r=>r[11]==='n-1')[0],idOf);
-// 段階が「詳細未定」の練習は、旧い値「募集」と同じく団員画面に渡す
+// 段階が「詳細未定」の練習は、古い値「募集」と同じく団員画面に渡す
 {const k=tables.練習.slice(1).map(r=>r[10]);for(const v of ['詳細未定','募集']){tables.練習.slice(1).forEach(r=>r[10]=v);const ev=loadData(key).events;assert.equal(ev.length,tables.練習.length-1);assert(ev.every(e=>e.phase==='詳細未定'))}tables.練習.slice(1).forEach((r,i)=>r[10]=k[i]);}
 tables.団員[1][8]='2026-12-22';assert.throws(()=>loadData(key));console.log('migration, access, conflict, review OK',tables.履歴.length);
 `,ctx);

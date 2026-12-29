@@ -39,7 +39,7 @@ function upgradeSections_(sh) {
     return true;
 }
 // 旧版のプルダウン（保留・募集・確定）が付いた練習タブを、新しい段階の一覧に切り替える
-// 一覧外の値は書き込めないため、段階を書き込む前に呼ぶ。先に入力規則を替えてから、旧い値を新しい値に書き換える
+// 一覧外の値は書き込めないため、段階を書き込む前に呼ぶ。先に入力規則を替えてから、古い値を新しい値に書き換える
 function upgradePhases_(sh) {
     const list = sh.getRange(2, 11).getDataValidation()?.getCriteriaValues()?.[0];
     if (!list || Array.from(list).join() === PHASES_.join()) return false;
