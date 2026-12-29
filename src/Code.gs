@@ -5,7 +5,7 @@
 
 // ==== server/config.gs ====
 // アプリの版。番号は modules/VERSION で決める。Admin.html の版と違えば、運営パネルで差し替え漏れを知らせる
-const VERSION_ = '0.6.1';
+const VERSION_ = '0.7.0';
 function sheetId_(k, raw = prop_().getProperty(k)) {
     raw = (raw || '').trim();
     if (!raw) return '';
@@ -30,6 +30,8 @@ const slots_ = (() => {
 })();
 const songs_ = slots_.map(x => x.name);
 // 作曲者は表示専用。曲名を照合キーとする履歴・時間割・団員列には影響しない
+// 画面のテーマカラー。未設定や知らない値は赤
+const theme_ = () => themeKey_(prop_().getProperty('THEME'));
 const composers_ = slots_.map(x => String(prop_().getProperty('COMPOSER_' + (x.j + 1)) || '').trim().slice(0, 60));
 // 団員タブの E〜G の3列から、使う曲の列だけを songs_ と同じ順で取り出す
 const roles_ = cols => slots_.map(x => cols[x.j]);
@@ -73,6 +75,9 @@ function slotCheck_(rows, songs, time) {
     }
     return '';
 }
+// テーマカラー: [設定画面での名前, 塗りの色, 濃い色]。画面の色は shared/theme.css で決め、ここの色は移転の案内ページだけで使う
+const THEMES_ = { red: ['赤', '#BC241D', '#8f1b15'], orange: ['橙', '#a64800', '#7f3500'], green: ['緑', '#307b00', '#225d00'], teal: ['青緑', '#007778', '#005a5a'], blue: ['青', '#0065c6', '#004c98'], purple: ['紫', '#863eb9', '#652e8c'], pink: ['桃', '#b3236d', '#881a52'], rainbow: ['虹', '#4b63ab', '#384b82'] };
+const themeKey_ = t => Object.keys(THEMES_).includes(t) ? t : 'red';
 
 // ==== server/sheets.gs ====
 function book_() {
@@ -299,7 +304,7 @@ function admin(token, action, data) {
     return ADMIN_ACTIONS_[action](data);
 }
 function sidebar_(state, title) {
-    const data = JSON.stringify({ ...state, token: adminToken_() }).replace(/</g, '\\u003c');
+    const data = JSON.stringify({ ...state, theme: theme_(), token: adminToken_() }).replace(/</g, '\\u003c');
     SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutputFromFile('Admin').append('<script>boot(' + data + ')</script>').setTitle(title));
 }
 function settings_() { sidebar_({ ...settingsState_(), mode: 'setup' }, 'PartiCuera の設定') }
@@ -415,7 +420,7 @@ function settingsState_() {
     if (!ready) try { blank_(db, '', '') } catch (e) { block = e.message }
     // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
     return {
-        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
+        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), theme: theme_(), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
         composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), auto: ready && formTriggers_().length > 0, notion: notionState_()
     };
 }
@@ -423,7 +428,7 @@ function settingsState_() {
 function formCols_(form) { const c = formCfg_(), pick = k => form ? c[k] : ''; return { name: pick('name'), part: pick('part'), kana: pick('kana'), wish: pick('wish') } }
 // 設定の控え。スクリプト プロパティは別の管理表から読めないので、引き継ぎに使う分を隠しタブに写しておく
 // 共通パスワードと Notion の接続情報は、管理表を見られる人に渡らないよう控えに入れない
-const KEEP_ = '設定の控え', KEEP_KEYS_ = ['TITLE', 'COMPOSER_1', 'COMPOSER_2', 'COMPOSER_3', 'FORM_SHEET', ...Object.values(FORM_KEYS_), 'CALENDAR_ID', 'CALENDAR_LINK'];
+const KEEP_ = '設定の控え', KEEP_KEYS_ = ['TITLE', 'THEME', 'COMPOSER_1', 'COMPOSER_2', 'COMPOSER_3', 'FORM_SHEET', ...Object.values(FORM_KEYS_), 'CALENDAR_ID', 'CALENDAR_LINK'];
 // 控えとして使ってよいタブか（自分で作ったものか、空のもの）
 const ownKeep_ = sh => ['', '項目'].includes(String(sh.getDataRange().getDisplayValues()[0]?.[0] || ''));
 // b: 管理表。タブがなければ作る。同じ名前で別の用途のタブがあれば触らない
@@ -481,6 +486,8 @@ function saveSettings_(d) {
         if (pass && pass.length < 8) throw Error('共通パスワードは 8 文字以上にしてください');
         if (pass) out.GROUP_PASSWORD = pass;
         out.TITLE = text(d.title, '団体名・公演名', 100);
+        // 初期設定の画面では選ばない
+        if (now.ready && d.theme !== undefined) { if (themeKey_(d.theme) !== d.theme) throw Error('テーマカラーを確認してください'); out.THEME = d.theme }
         const composers = three(d.composers, '作曲者', 60);
         if (!now.ready) {
             const songs = three(d.songs, '曲名', 100), used = songs.filter(Boolean);
@@ -511,8 +518,8 @@ function saveSettings_(d) {
             const file = openInput_('SOURCE_SHEET', '前のスプレッドシート', out.SOURCE_SHEET), songs = readSource_(file).songs, kept = readKeep_(file);
             if (songs.some((x, i) => x.trim() !== out['SONG_' + (i + 1)])) throw Error('曲名が前のスプレッドシートと違います。前の画面に戻り、前のスプレッドシートを読み込み直してください');
             songs.forEach((x, i) => out['SONG_' + (i + 1)] = x);
-            // カレンダーの設定は画面にないので、控えから直接写す。先に登録されていれば変えない
-            for (const k of ['CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];
+            // カレンダーの設定とテーマカラーは初期設定の画面にないので、控えから直接写す。先に登録されていれば変えない
+            for (const k of ['THEME', 'CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];
         }
         // Notion は初期化の後に設定する
         if (now.ready && d.notion !== undefined) Object.assign(out, notionSettings_(d.notion));
@@ -547,8 +554,9 @@ function move_(d) {
 // 移転中に doGet が返すページ。URLは保存時と同じ形だけを使う
 function movedPage_(to) {
     const url = APP_URL_.test(to) ? to : '';
-    return HtmlService.createHtmlOutput('<div style="max-width:480px;margin:48px auto;padding:0 20px;font:16px/1.8 system-ui,sans-serif;color:#2b1f1e"><h1 style="font-size:20px;color:#8f1b15">' + (url ? '出欠表は新しい場所に移りました' : '出欠表の移転を準備しています') + '</h1>'
-        + (url ? '<p><a target="_top" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#BC241D;color:white;text-decoration:none;font-weight:600" href="' + url + '">新しい出欠表を開く</a></p><p>ブックマークやホーム画面に追加している場合は、新しい画面で登録し直してください。</p><p style="font-size:14px;color:#6e5754">「ファイルを開くことができません」と出るときは、上のボタンを長押しして、シークレットウィンドウ（プライベートブラウズ）で開いてください。URLを貼り付けて開く場合は、途中に <b>/u/4</b> のような部分（数字は人によって違います）があれば消します。</p>'
+    const [, main, deep] = THEMES_[theme_()];
+    return HtmlService.createHtmlOutput('<div style="max-width:480px;margin:48px auto;padding:0 20px;font:16px/1.8 system-ui,sans-serif;color:#2b1f1e"><h1 style="font-size:20px;color:' + deep + '">' + (url ? '出欠表は新しい場所に移りました' : '出欠表の移転を準備しています') + '</h1>'
+        + (url ? '<p><a target="_top" style="display:inline-block;padding:12px 20px;border-radius:10px;background:' + main + ';color:white;text-decoration:none;font-weight:600" href="' + url + '">新しい出欠表を開く</a></p><p>ブックマークやホーム画面に追加している場合は、新しい画面で登録し直してください。</p><p style="font-size:14px;color:#6e5754">「ファイルを開くことができません」と出るときは、上のボタンを長押しして、シークレットウィンドウ（プライベートブラウズ）で開いてください。URLを貼り付けて開く場合は、途中に <b>/u/4</b> のような部分（数字は人によって違います）があれば消します。</p>'
             : '<p>今は回答を受け付けていません。新しい出欠表の案内をお待ちください。</p>') + '</div>');
 }
 
@@ -832,7 +840,7 @@ function roster(pass) {
     const parts = parts_();
     return rows_('団員').filter(r => !day_(r[8]) || day_(r[8]) > today_()).map(([id, n, k, p]) => ({ id, n, p, section: partOf_(parts, p)?.section || '' }));
 }
-function doGet() { const to = moved_(); return (to ? movedPage_(to) : HtmlService.createHtmlOutputFromFile('Index')).setTitle('PartiCuera｜練習出欠').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL) }
+function doGet() { const to = moved_(); return (to ? movedPage_(to) : HtmlService.createHtmlOutputFromFile('Index').append('<script>paint("' + theme_() + '")</script>')).setTitle('PartiCuera｜練習出欠').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL) }
 function state_(key) {
     check_(key?.pass);
     const today = today_(), parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, n, p, roles: roles_([a, b, c]), start: day_(start), end: day_(end) }));

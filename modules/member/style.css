@@ -11,15 +11,15 @@ html {
 
 body {
     margin: 0;
-    background: #f7f2f1;
-    color: #2b1f1e;
+    background: var(--bg);
+    color: var(--text);
     font: 15px/1.65 system-ui, sans-serif
 }
 
 header {
     background: white;
-    color: #8f1b15;
-    border-bottom: 1px solid #ecdedc;
+    color: var(--deep);
+    border-bottom: 1px solid var(--line);
     border-top: 5px solid transparent;
     border-image: linear-gradient(90deg, #f48466, #f4ca78, #63cfb4, #779fe4, #bb92db) 1
 }
@@ -53,11 +53,11 @@ h2 {
 small,
 .muted {
     font-size: 13px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 header small {
-    color: #6e5754;
+    color: var(--muted);
     letter-spacing: 2px
 }
 
@@ -82,10 +82,10 @@ button,
 select,
 input {
     font: inherit;
-    border: 1px solid #e3d0ce;
+    border: 1px solid var(--line-strong);
     border-radius: 10px;
     background: white;
-    color: #2b1f1e;
+    color: var(--text);
     min-height: 44px;
     padding: 8px;
     min-width: 0;
@@ -109,20 +109,20 @@ button:disabled {
 
 nav button {
     flex: 1;
-    background: #f6ecea;
-    color: #6b1813;
-    border: 1px solid #e3d0ce
+    background: var(--navbg);
+    color: var(--nav);
+    border: 1px solid var(--line-strong)
 }
 
 nav .on {
-    background: #8f1b15;
+    background: var(--fill-deep) border-box;
     color: white;
-    border-color: #8f1b15
+    border-color: var(--deep)
 }
 
 article {
     background: white;
-    border: 1px solid #ecdedc;
+    border: 1px solid var(--line);
     border-radius: 16px;
     padding: 17px;
     margin: 12px 0;
@@ -131,7 +131,7 @@ article {
 }
 
 .date {
-    color: #BC241D;
+    color: var(--main);
     font-size: 19px;
     font-weight: 750;
     font-variant-numeric: tabular-nums
@@ -151,7 +151,7 @@ article {
 
 .active,
 #save {
-    background: #BC241D;
+    background: var(--fill) border-box;
     color: white;
     border-color: transparent
 }
@@ -159,6 +159,10 @@ article {
 /* 回答の色。ボタン（選択中）とチップで同じ意味の色を使う。色だけに頼らず、必ず文字も出す */
 .active[data-s="出席"] {
     background: #1f7a4a
+}
+
+.active[data-s="欠席"] {
+    background: #BC241D
 }
 
 .active[data-s="未定"] {
@@ -171,8 +175,8 @@ article {
 
 .tag {
     display: inline-block;
-    color: #9a1d17;
-    background: #fbe9e7;
+    color: var(--tag);
+    background: var(--soft);
     border-radius: 6px;
     font-size: 13px;
     padding: 3px 8px
@@ -185,7 +189,7 @@ article {
     font-size: 13px;
     font-weight: 600;
     padding: 2px 8px;
-    color: #6e5754;
+    color: var(--muted);
     background: #efe9e8
 }
 
@@ -226,7 +230,7 @@ article {
 
 summary,
 a {
-    color: #a51f19;
+    color: var(--link);
     cursor: pointer
 }
 
@@ -235,7 +239,7 @@ summary {
 }
 
 details {
-    border-top: 1px solid #f0e5e3;
+    border-top: 1px solid var(--line-weak);
     margin-top: 8px
 }
 
@@ -249,7 +253,7 @@ footer {
     position: sticky;
     bottom: 0;
     background: #fffffffa;
-    border-top: 1px solid #e3d0ce
+    border-top: 1px solid var(--line-strong)
 }
 
 footer div {
@@ -261,7 +265,7 @@ footer div {
 }
 
 #undo {
-    color: #6e5754;
+    color: var(--muted);
     font-weight: 500
 }
 
@@ -313,7 +317,7 @@ nav button {
     border: 0;
     border-radius: 16px;
     background: transparent;
-    color: #BC241D
+    color: var(--main)
 }
 
 #pager>button:disabled {
@@ -339,11 +343,11 @@ pre {
 
 .person {
     padding: 9px 0;
-    border-top: 1px solid #f0e5e3
+    border-top: 1px solid var(--line-weak)
 }
 
 .bar {
-    background: #efe1df;
+    background: var(--track);
     border-radius: 6px;
     height: 6px;
     margin: 10px 0
@@ -351,7 +355,7 @@ pre {
 
 .bar div {
     height: 100%;
-    background: #BC241D;
+    background: var(--fill);
     border-radius: 6px
 }
 
@@ -407,7 +411,7 @@ main {
 .tagline {
     margin: 2px 0 6px;
     font-size: 13px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 #brand:empty {
@@ -417,11 +421,11 @@ main {
 footer.site {
     position: static;
     background: none;
-    border-top: 1px solid #ecdedc;
+    border-top: 1px solid var(--line);
     margin-top: 24px;
     text-align: center;
     font-size: 12px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 footer.site div {
@@ -434,7 +438,7 @@ footer.site p {
 
 .plan {
     background: white;
-    border: 1px solid #ecdedc;
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 2px 14px;
     margin: 6px 0
@@ -481,7 +485,7 @@ footer.site p {
 /* 開いた中身は、時刻・場所と同じ文字と左端にそろえる */
 .plan>div {
     padding: 0 0 12px 17px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 .plan>div>* {
@@ -490,7 +494,7 @@ footer.site p {
 
 .month {
     font-size: 15px;
-    color: #6e5754;
+    color: var(--muted);
     margin: 18px 0 4px
 }
 
@@ -509,8 +513,8 @@ a.cal,
     min-height: 34px;
     padding: 3px 10px;
     border-radius: 999px;
-    border: 1px solid #BC241D;
-    color: #BC241D;
+    border: 1px solid var(--main);
+    color: var(--main);
     background: white;
     font-size: 13px;
     font-weight: 600;
@@ -538,7 +542,7 @@ a.cal,
     font-size: 13px;
     font-weight: 500;
     border-radius: 999px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 /* セクションの数は団体ごとに違う。3個ずつ並べ、余りが出るときは最初の1〜2行を2個ずつにして、行の端までそろえる（下の行のほうが多くなる） */
@@ -658,16 +662,16 @@ li {
     padding: 0;
     border: 0;
     background: transparent;
-    color: #6e5754;
+    color: var(--muted);
     display: grid;
     place-items: center
 }
 
 #app .pw #eye[aria-pressed=true] {
-    color: #8f1b15
+    color: var(--deep)
 }
 
 :is(input, select, button, a, summary):focus-visible {
-    outline: 2px solid #BC241D;
+    outline: 2px solid var(--main);
     outline-offset: 1px
 }

@@ -8,7 +8,7 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8'),uri=f=>'data:image/png;b
 const SERVER=['config','sheets','parts','members','upgrade','menu','panel','roles','planner','slots','settings','move','setup','entries','attendance','calendar','notion'].map(f=>'server/'+f+'.gs');
 const MEMBER=['state','app','event','answer','plan','personal','overview','save','login','demo','start'].map(f=>'member/'+f+'.js');
 const ADMIN=['planner','slots','setup','panel','demo'].map(f=>'admin/'+f+'.js');
-const RULES='shared/rules.js',SCREEN='shared/screen.js',NOTE='modules/ から組み立てたファイル。直すときは modules/ を編集し、node scripts/build.cjs を実行する';
+const RULES='shared/rules.js',SCREEN='shared/screen.js',THEME='shared/theme.css',NOTE='modules/ から組み立てたファイル。直すときは modules/ を編集し、node scripts/build.cjs を実行する';
 const part=f=>'// ==== '+f+' ====\n'+read('modules/'+f).trimEnd();
 const indent=s=>s.replace(/^(?=.)/gm,'        ');
 function fill(text,values){
@@ -20,7 +20,7 @@ function build(){
  if(!/^\d+\.\d+\.\d+$/.test(VERSION))throw Error('modules/VERSION を 0.6.0 のような番号にしてください');
  const code=list=>list.map(part).join('\n\n').replaceAll('{{VERSION}}',VERSION);
  const page=(dir,list)=>fill(read('modules/'+dir+'/page.html'),{
-  STYLE:indent(read('modules/'+dir+'/style.css').trimEnd()),SCRIPT:indent('// '+NOTE+'\n'+code([RULES,SCREEN,...list])),
+  STYLE:indent(read('modules/'+THEME).trimEnd()+'\n\n'+read('modules/'+dir+'/style.css').trimEnd()),SCRIPT:indent('// '+NOTE+'\n'+code([RULES,SCREEN,...list])),
   LOGO:uri('assets/logo/web/particuera_logo_color_480.png'),ICON:uri('assets/logo/particuera_icon_navy_32.png')});
  return {
   'src/Code.gs':'// PartiCuera  Copyright 2026 Kai Kudo\n// SPDX-License-Identifier: Apache-2.0\n// 新しい非公開スプレッドシートにバインドして使用\n// '+NOTE+'\n\n'+code([...SERVER.slice(0,1),RULES,...SERVER.slice(1)])+'\n',

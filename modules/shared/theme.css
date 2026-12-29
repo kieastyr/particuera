@@ -1,0 +1,182 @@
+/* テーマカラー。使う色はここで決め、ほかの style.css では var() で使う
+   明るさをそろえて色相だけを変えてあるので、どのテーマでも文字の読みやすさは同じ
+   出席・欠席・エラーなど、意味を持つ色はテーマで変えないので、ここには置かない
+   選択肢の名前と、移転の案内ページで使う色は shared/rules.js の THEMES_ にある */
+:root,
+[data-theme=red] {
+    --main: #BC241D;
+    --deep: #8f1b15;
+    --link: #a51f19;
+    --tag: #9a1d17;
+    --nav: #6b1813;
+    --soft: #fbe9e7;
+    --navbg: #f6ecea;
+    --track: #efe1df;
+    --bg: #f7f2f1;
+    --line: #ecdedc;
+    --line-strong: #e3d0ce;
+    --line-weak: #f0e5e3;
+    --text: #2b1f1e;
+    --muted: #6e5754;
+    --fill: var(--main);
+    --fill-deep: var(--deep)
+}
+
+[data-theme=orange] {
+    --main: #a64800;
+    --deep: #7f3500;
+    --link: #923e00;
+    --tag: #883a00;
+    --nav: #612700;
+    --soft: #faeae3;
+    --navbg: #f5ede8;
+    --track: #eee2dc;
+    --bg: #f7f2f0;
+    --line: #ebdfd9;
+    --line-strong: #e2d1c9;
+    --line-weak: #efe6e1;
+    --text: #2a201b;
+    --muted: #6d584e;
+    --fill: var(--main);
+    --fill-deep: var(--deep)
+}
+
+[data-theme=green] {
+    --main: #307b00;
+    --deep: #225d00;
+    --link: #296c00;
+    --tag: #266500;
+    --nav: #184700;
+    --soft: #e7f1e4;
+    --navbg: #ebf0e9;
+    --track: #e0e7dd;
+    --bg: #f1f4f1;
+    --line: #dde4da;
+    --line-strong: #ced9cb;
+    --line-weak: #e4eae2;
+    --text: #1e251c;
+    --muted: #556251;
+    --fill: var(--main);
+    --fill-deep: var(--deep)
+}
+
+[data-theme=teal] {
+    --main: #007778;
+    --deep: #005a5a;
+    --link: #006869;
+    --tag: #006161;
+    --nav: #004444;
+    --soft: #dff2f2;
+    --navbg: #e7f1f1;
+    --track: #d9e8e8;
+    --bg: #eff5f4;
+    --line: #d6e5e5;
+    --line-strong: #c6dad9;
+    --line-weak: #dfebea;
+    --text: #182525;
+    --muted: #496363;
+    --fill: var(--main);
+    --fill-deep: var(--deep)
+}
+
+[data-theme=blue] {
+    --main: #0065c6;
+    --deep: #004c98;
+    --link: #0058af;
+    --tag: #0052a3;
+    --nav: #003976;
+    --soft: #e5effb;
+    --navbg: #eaeff6;
+    --track: #dee5ef;
+    --bg: #f1f4f7;
+    --line: #dbe2ec;
+    --line-strong: #ccd6e3;
+    --line-weak: #e2e8f0;
+    --text: #1c232c;
+    --muted: #525f6f;
+    --fill: var(--main);
+    --fill-deep: var(--deep)
+}
+
+[data-theme=purple] {
+    --main: #863eb9;
+    --deep: #652e8c;
+    --link: #7536a2;
+    --tag: #6d3297;
+    --nav: #4c2569;
+    --soft: #f1eaf8;
+    --navbg: #f1edf5;
+    --track: #e7e2ed;
+    --bg: #f4f2f6;
+    --line: #e4dfea;
+    --line-strong: #d9d2e0;
+    --line-weak: #eae6ee;
+    --text: #25202a;
+    --muted: #62596b;
+    --fill: var(--main);
+    --fill-deep: var(--deep)
+}
+
+[data-theme=pink] {
+    --main: #b3236d;
+    --deep: #881a52;
+    --link: #9d1e5f;
+    --tag: #921c59;
+    --nav: #66173e;
+    --soft: #fae9ee;
+    --navbg: #f5ecef;
+    --track: #eee1e5;
+    --bg: #f7f2f3;
+    --line: #ebdee2;
+    --line-strong: #e1d0d6;
+    --line-weak: #efe5e8;
+    --text: #2a1f23;
+    --muted: #6c565e;
+    --fill: var(--main);
+    --fill-deep: var(--deep)
+}
+
+[data-theme=rainbow] {
+    --main: #4b63ab;
+    --deep: #384b82;
+    --link: #415796;
+    --tag: #3d518c;
+    --nav: #2a3861;
+    --soft: #eaeef6;
+    --navbg: #eceef3;
+    --track: #e2e5eb;
+    --bg: #f2f3f6;
+    --line: #dfe2e8;
+    --line-strong: #d1d5de;
+    --line-weak: #e6e8ed;
+    --text: #202228;
+    --muted: #595d69;
+    --fill: linear-gradient(90deg, #b8322a, #9a5a00, #2c7a3f, #1f6fae, #7a45a8);
+    --fill-deep: var(--fill)
+}
+
+/* 虹では、練習予定の日付も1件ずつ色を変える */
+[data-theme=rainbow] .plan:nth-of-type(5n+1) {
+    --main: #b8322a;
+    --link: #b8322a
+}
+
+[data-theme=rainbow] .plan:nth-of-type(5n+2) {
+    --main: #9a5a00;
+    --link: #9a5a00
+}
+
+[data-theme=rainbow] .plan:nth-of-type(5n+3) {
+    --main: #2c7a3f;
+    --link: #2c7a3f
+}
+
+[data-theme=rainbow] .plan:nth-of-type(5n+4) {
+    --main: #1f6fae;
+    --link: #1f6fae
+}
+
+[data-theme=rainbow] .plan:nth-of-type(5n+5) {
+    --main: #7a45a8;
+    --link: #7a45a8
+}

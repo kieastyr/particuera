@@ -4,31 +4,31 @@
 
 body {
     margin: 0;
-    background: #f7f2f1;
-    color: #2b1f1e;
+    background: var(--bg);
+    color: var(--text);
     font: 14px/1.6 system-ui, sans-serif
 }
 
 header {
     background: white;
-    color: #8f1b15;
-    padding: 12px 14px;
-    border-top: 4px solid #BC241D;
-    border-bottom: 1px solid #ecdedc
+    color: var(--deep);
+    padding: 16px 14px 12px;
+    border-bottom: 1px solid var(--line);
+    box-shadow: inset 0 4px var(--main)
 }
 
 header small {
-    color: #6e5754;
+    color: var(--muted);
     letter-spacing: 1px
 }
 
 footer {
-    border-top: 1px solid #ecdedc;
+    border-top: 1px solid var(--line);
     margin-top: 20px;
     padding: 12px 14px;
     text-align: center;
     font-size: 11px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 footer p {
@@ -36,7 +36,7 @@ footer p {
 }
 
 a {
-    color: #a51f19
+    color: var(--link)
 }
 
 #logo {
@@ -73,10 +73,10 @@ input:not([type=radio], [type=checkbox]) {
     font-size: 16px;
     width: 100%;
     min-height: 40px;
-    border: 1px solid #e3d0ce;
+    border: 1px solid var(--line-strong);
     border-radius: 8px;
     background: white;
-    color: #2b1f1e;
+    color: var(--text);
     padding: 6px
 }
 
@@ -85,15 +85,15 @@ button {
     font-weight: 600;
     min-height: 44px;
     padding: 8px 16px;
-    border: 1px solid #BC241D;
+    border: 1px solid var(--main);
     border-radius: 8px;
     background: white;
-    color: #a51f19;
+    color: var(--link);
     cursor: pointer
 }
 
 button.main {
-    background: #BC241D;
+    background: var(--fill) border-box;
     color: white
 }
 
@@ -107,7 +107,7 @@ input:is([type=radio], [type=checkbox]) {
     height: 18px;
     margin: 0 6px 0 0;
     vertical-align: -3px;
-    accent-color: #BC241D
+    accent-color: var(--main)
 }
 
 fieldset {
@@ -128,7 +128,7 @@ ol {
 
 dt {
     font-size: 12px;
-    color: #6e5754;
+    color: var(--muted);
     margin-top: 6px
 }
 
@@ -175,7 +175,7 @@ dd {
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 12px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 .cells :is(select, input:not([type=radio], [type=checkbox])) {
@@ -188,15 +188,15 @@ dd {
 }
 
 .cells .edited {
-    border-color: #BC241D;
-    background: #fbe9e7
+    border-color: var(--main);
+    background: var(--soft)
 }
 
 .stick {
     position: sticky;
     bottom: 0;
-    background: #f7f2f1;
-    border-top: 1px solid #ecdedc;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
     padding: 8px 0
 }
 
@@ -208,7 +208,7 @@ dd {
 }
 
 .bar {
-    background: #efe1df;
+    background: var(--track);
     border-radius: 6px;
     height: 6px;
     margin: 3px 0 9px
@@ -216,14 +216,14 @@ dd {
 
 .bar div {
     height: 100%;
-    background: #BC241D;
+    background: var(--fill);
     border-radius: 6px
 }
 
 .tag {
     display: inline-block;
-    color: #9a1d17;
-    background: #fbe9e7;
+    color: var(--tag);
+    background: var(--soft);
     border-radius: 6px;
     font-size: 12px;
     padding: 2px 7px;
@@ -233,19 +233,19 @@ dd {
 .muted,
 small {
     font-size: 12px;
-    color: #6e5754
+    color: var(--muted)
 }
 
 .box {
     background: white;
-    border: 1px solid #ecdedc;
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 10px 12px;
     margin: 10px 0
 }
 
 :is(input, select, button, a, summary):focus-visible {
-    outline: 2px solid #BC241D;
+    outline: 2px solid var(--main);
     outline-offset: 1px
 }
 
@@ -293,7 +293,7 @@ small {
 .time button {
     min-height: 40px;
     padding: 0;
-    border-color: #e3d0ce
+    border-color: var(--line-strong)
 }
 
 .cells .time input {
@@ -327,9 +327,32 @@ summary b::before {
     width: 18px;
     margin-left: -18px;
     font-size: 10px;
-    color: #a51f19
+    color: var(--link)
 }
 
 details[open] > summary b::before {
     content: "▼"
+}
+
+/* テーマカラーの選択。見本の丸は、その色の data-theme を付けて塗る */
+.themes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 8px
+}
+
+.themes i {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+    border-radius: 50%;
+    vertical-align: -4px;
+    background: var(--fill)
+}
+
+/* 虹のときは、上端の線も虹にする */
+[data-theme=rainbow] header {
+    box-shadow: none;
+    background: var(--fill) top / 100% 4px no-repeat white
 }
