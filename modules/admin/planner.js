@@ -1,5 +1,5 @@
 let D, selected = '', layer = '', song = '';
-const work = s => { const c = (D.composers || [])[D.songs.indexOf(s)]; return c ? c + '：' + s : s };
+const work = s => work_(s, (D.composers || [])[D.songs.indexOf(s)]);
 const role = (m, s) => m.roles[D.songs.indexOf(s)] || '', takes = (m, s) => role(m, s) && role(m, s) !== '降り番';
 const ans = (m, e) => D.answers[m.id + '/' + e.id] || { s: '', a: '', b: '' };
 const options = (list, val) => list.map(([v, t]) => '<option value="' + esc(v) + '" ' + (val === v ? 'selected' : '') + '>' + esc(t) + '</option>').join('');

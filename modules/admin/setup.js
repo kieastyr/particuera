@@ -97,6 +97,11 @@ function show() {
     if (!busy && D.mode === 'roles') return $('app').innerHTML = roles();
     $('app').innerHTML = busy ? '<p role="status">' + esc(busy) + '</p>' : D.block ? '<p class="error" role="alert">' + esc(D.block) + '</p>' : D.created ? created() : D.ready ? editing() : wizard()
 }
+// 同じ曲名があるとき、管理表での書き方を知らせる
+function twinNote() {
+    const t = songKeys_(F.songs, F.composers).keys.filter((s, i, a) => twinSong_(s, a));
+    return t.length ? '<p class="note">同じ曲名があるので、タブの見出しと時間割には' + t.map(s => '「' + esc(s) + '」').join('') + 'と書きます。</p>' : ''
+}
 function wizard() {
     const back = step ? button('戻る', 'move(-1)') : '<span></span>';
     const body = [
@@ -105,7 +110,7 @@ function wizard() {
             (F.empty ? '' : field('source', '前のスプレッドシートのURL', 'PartiCuera で作った同じ版のスプレッドシートから、名簿・乗り番・練習・出欠・パートと、団体名やフォームなどの設定を写します。元の表は変えません。') + '<small>先に、前のスプレッドシートの「運営パネル」→「新しいスプレッドシートへの移転」で団員画面を止めておくと、写した後に前の画面へ回答が入るのを防げます。</small>') + formField() + (F.empty ? '<label><input type="checkbox"' + (F.calendar ? ' checked' : '') + ' onchange="F.calendar=this.checked">練習予定用の Google カレンダーを作る（任意）<small style="display:block">このアカウントに新しいカレンダーを作り、練習予定を書き出せるようにします。団員に見せる設定は後で行います。後からでも作れます。</small></label>' : ''),
         () => (F.empty ? '<p class="note"><b>曲名は、初期設定が終わった後は変えられません。</b>名簿と出欠を結び付ける名前になるので、確定してから進みます。</p>' : '<small>曲名は、前のスプレッドシートのものをそのまま使います。</small>') + composerFields(),
         () => '<dl>' + [['団体名・公演名', F.title.trim() || 'なし'], ['共通パスワード', F.password || '設定済みのものを使う'], ['曲', F.songs.map((s, i) => s.trim() && (F.composers[i].trim() ? F.composers[i].trim() + '：' : '') + s.trim()).filter(Boolean).join('\n')], ['始め方', F.empty ? '新しく始める' : '前のスプレッドシートから引き継ぐ' + (F.from ? '\n' + carried() + '\n' : '') + F.source.trim()], ...(F.empty ? [['Google カレンダー', F.calendar ? '新しく作る' : '作らない']] : []), ['フォームの回答先', F.form.trim() || 'なし'], ...(F.form.trim() ? [['フォームの列', COLUMNS.filter(([k]) => F.cols[k]).map(([k, t]) => t.replace(/（.*/, '') + '＝' + F.cols[k]).join('\n')]] : [])]
-            .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl><p>この内容を保存し、このスプレッドシートに6つのタブを作ります。</p>'
+            .map(([k, v]) => '<dt>' + k + '</dt><dd style="white-space:pre-line">' + esc(v) + '</dd>').join('') + '</dl>' + twinNote() + '<p>この内容を保存し、このスプレッドシートに6つのタブを作ります。</p>'
     ][step]();
     return '<small>' + (step + 1) + ' / ' + STEPS.length + '</small><h2>' + STEPS[step] + '</h2>' + body + notices() + '<div class="row">' + back + (step < 3 ? button('次へ', 'move(1)', true) : button('タブを作る', 'create()', true)) + '</div>'
 }
@@ -113,8 +118,8 @@ function wizard() {
 function missing() {
     if (step === 0) return F.password !== F.password.trim() ? '共通パスワードの前後の空白を消してください' : !F.password && !D.hasPassword ? '共通パスワードを入力してください' : F.password && F.password.length < 8 ? '共通パスワードは 8 文字以上にしてください' : '';
     if (step === 2) {
-        const used = F.songs.map(s => s.trim()).filter(Boolean), lone = F.composers.findIndex((c, i) => c.trim() && !F.songs[i].trim());
-        return !used.length ? '曲名を1曲以上入力してください' : new Set(used).size !== used.length ? '曲名は、それぞれ別の名前にしてください' : lone >= 0 ? '曲' + (lone + 1) + ' の曲名を入力するか、作曲者を消してください' : '';
+        const used = F.songs.map(s => s.trim()).filter(Boolean), { wrong } = songKeys_(F.songs, F.composers), lone = F.composers.findIndex((c, i) => c.trim() && !F.songs[i].trim());
+        return !used.length ? '曲名を1曲以上入力してください' : wrong ? wrong : lone >= 0 ? '曲' + (lone + 1) + ' の曲名を入力するか、作曲者を消してください' : '';
     }
     return step !== 1 ? '' : !F.empty && !F.source.trim() ? '前のスプレッドシートのURLを入力してください' : F.form.trim() && !(F.cols.name && F.cols.part) ? '「列を読み込む」を押して、氏名とパートの列を選んでください' : ''
 }
@@ -141,7 +146,7 @@ const themeField = () => '<fieldset><legend>テーマカラー</legend><div clas
 function editing() {
     if (part === 'form') return backLink() + formPart();
     if (part === 'notion') return backLink() + notionFields() + notices() + notionSave();
-    return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + themeField() + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。</small>' + composerFields() +
+    return backLink() + field('title', '団体名・公演名（任意）', '団員画面のロゴの下に出ます。') + themeField() + passwordField() + '<h2>曲</h2><small>曲名は変えられません。作曲者は表示だけに使うので、いつでも変えられます。' + (F.songs.some(s => twinSong_(s, F.songs)) ? '同じ曲名を区別するために添えた（　）の中の作曲者は、曲名の一部なので変わりません。' : '') + '</small>' + composerFields() +
         notices() + '<p>' + button('保存する', 'save()', true) + '</p>'
 }
 function created() {

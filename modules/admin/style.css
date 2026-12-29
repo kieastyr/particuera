@@ -178,6 +178,16 @@ dd {
     color: var(--muted)
 }
 
+/* 作曲者を添えた曲名は、省略すると区別できないので折り返す */
+.cells .wrap {
+    white-space: normal;
+    overflow-wrap: anywhere
+}
+
+.cells:has(.wrap) {
+    align-items: end
+}
+
 .cells :is(select, input:not([type=radio], [type=checkbox])) {
     font-size: 14px;
     padding: 6px 4px

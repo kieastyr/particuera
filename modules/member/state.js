@@ -1,6 +1,6 @@
 // 画面の状態と、名簿・回答の読み方
 const songs = ['序曲', '組曲', '交響曲'], composers = [], states = ['出席', '遅刻', '早退', '途中参加', '欠席', '未定'];
-const work = s => { const c = composers[songs.indexOf(s)]; return c ? c + '：' + s : s };
+const work = s => work_(s, composers[songs.indexOf(s)]);
 let D, key, me, view = 'plan', selected, song = '', filter = '', past = false, only = false, dirty = new Map(), busy = false;
 const blank = () => ({ s: '', a: '', b: '', n: '', c: {}, v: '' });
 const ans = (m, e) => D.answers[m.id + '/' + e.id] || blank(), mine = e => dirty.get(e.id) || ans(me, e);
