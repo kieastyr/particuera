@@ -30,6 +30,8 @@ const slots_ = (() => {
 })();
 const songs_ = slots_.map(x => x.name);
 // 作曲者は表示専用。曲名を照合キーとする履歴・時間割・団員列には影響しない
+// 画面のテーマカラー。未設定や知らない値は赤
+const theme_ = () => themeKey_(prop_().getProperty('THEME'));
 const composers_ = slots_.map(x => String(prop_().getProperty('COMPOSER_' + (x.j + 1)) || '').trim().slice(0, 60));
 // 団員タブの E〜G の3列から、使う曲の列だけを songs_ と同じ順で取り出す
 const roles_ = cols => slots_.map(x => cols[x.j]);
@@ -75,6 +77,22 @@ function slotCheck_(rows, songs, time) {
     }
     return '';
 }
+// 曲名は、団員タブの見出し・時間割・出欠の記録を結び付ける名前なので、重ならないようにする
+// 同じ曲名があるときだけ「交響曲第5番（チャイコフスキー）」のように作曲者を添える。戻り値: { keys, wrong: 誤りの説明 }
+function songKeys_(songs, composers) {
+    const names = songs.map(s => s.trim()), by = composers.map(c => c.trim()), twin = names.find((s, i) => s && names.indexOf(s) !== i);
+    const keys = names.map((s, i) => s && names.filter(x => x === s).length > 1 && by[i] ? s + '（' + by[i] + '）' : s), used = keys.filter(Boolean);
+    return { keys, wrong: twin && names.some((s, i) => s === twin && !by[i]) || new Set(used).size !== used.length ? '曲名「' + (twin || used.find((s, i) => used.indexOf(s) !== i)) + '」が重なっています。それぞれに違う作曲者を入れるか、別の名前にしてください' : '' };
+}
+// 作曲者を添えた曲名から、添える前の曲名に戻す
+function songBase_(s, composer) { const tail = '（' + composer + '）'; return composer && s.length > tail.length && s.endsWith(tail) ? s.slice(0, -tail.length) : s }
+// 画面に出す「作曲者：曲名」。曲名に添えた作曲者は二重に出さない
+function work_(s, composer) { return composer ? composer + '：' + songBase_(s, composer) : s }
+// 作曲者を添えて区別している曲か
+function twinSong_(s, songs) { const base = x => x.replace(/（[^（]*）$/, ''); return base(s) !== s && songs.some(x => x !== s && base(x) !== x && base(x) === base(s)) }
+// テーマカラー: [設定画面での名前, 塗りの色, 濃い色]。画面の色は shared/theme.css で決め、ここの色は移転の案内ページだけで使う
+const THEMES_ = { red: ['赤', '#BC241D', '#8f1b15'], orange: ['橙', '#a64800', '#7f3500'], green: ['緑', '#307b00', '#225d00'], teal: ['青緑', '#007778', '#005a5a'], blue: ['青', '#0065c6', '#004c98'], purple: ['紫', '#863eb9', '#652e8c'], pink: ['桃', '#b3236d', '#881a52'], rainbow: ['虹', '#3d3d3d', '#222222'] };
+const themeKey_ = t => Object.keys(THEMES_).includes(t) ? t : 'red';
 
 // ==== server/sheets.gs ====
 function book_() {
@@ -97,6 +115,8 @@ const now_ = () => Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH
 function date_(s) { const m = s.match(/^(\d{4})[\/-](\d+)[\/-](\d+)/); return m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : '' }
 // 参加開始日・辞退日を比較できる形にそろえる（手入力の 2027/1/10 なども読む）。日付と読めない値はそのまま返す
 const day_ = v => { const t = String(v || '').trim(); return date_(t) || t };
+// 練習タブの行。日付と締切日は 2027/1/1 とも書けるので、ここで 2027-01-01 の形にそろえ、比較や並べ替えに使えるようにする
+const events_ = () => rows_('練習').map(r => r.map((v, c) => c === 1 || c === 9 ? day_(v) : v));
 // b: 書き込む管理表。初期化中は作成中の表を渡す（openById で開き直した表には、同じ実行中に作ったタブが見えないことがある）
 // 戻り値: 書き込んだ最初の行番号（書き込まなければ 0）
 function append_(s, a, b) {
@@ -118,6 +138,58 @@ const ENTRY_STATE_ = { todo: '未確認', check: '要確認（重複の疑い）
 let notice_ = '';
 function notify_(msg, sec) { notice_ = msg; try { SpreadsheetApp.getActiveSpreadsheet()?.toast(msg, 'PartiCuera', sec) } catch (e) { } }
 function locked_(f) { const l = LockService.getScriptLock(); l.waitLock(15000); try { return f() } finally { try { SpreadsheetApp.flush() } finally { l.releaseLock() } } }
+
+// ==== server/ids.gs ====
+// 手で入力した行のID（A列）を自動で入れる。練習は日付、エントリーは氏名を入れた行に付ける
+// 練習のIDは出欠・時間割・カレンダーとの結び付きに、エントリーのIDは件数・重複の確認・引き継ぎで行を読むのに使う
+// 「E001」のような続き番号は、行を消した後に同じ番号を使い回し、前の練習の出欠が付くことがあるので、重ならない文字列にする
+// head: 見出しの確認、ready: IDを付けてよい行か、link: ほかの行と重なってはいけない、もう1つの結び付きの列（0から）
+// copy: 行をコピーしたときに直す列 [列（1から）, 値の一覧]
+const NUMBERED_ = {
+    // Notion ID が重なると取り込めなくなるので、Notion との結び付きを外す
+    練習: { head: ['ID', '日付'], ready: r => date_(r[1].trim()), link: 11, copy: [[12, ['', '']]] },
+    // コピーした行は、まだ登録していない新しい人として扱う。元行・候補ID・団員ID・回答日時は写さない
+    [ENTRY_]: { head: ['エントリーID', '元行'], ready: r => r[2].trim(), link: 8, copy: [[2, ['']], [7, ['', ENTRY_STATE_.todo, '', '']]] }
+};
+// first〜last: 調べる行（2行目から）。copied なら、ほかの行と同じIDの行（行のコピー）にも新しいIDを付ける
+// 戻り値: IDを付けた行の数
+function number_(name, sh, first, last, copied) {
+    const { head, ready, link, copy } = NUMBERED_[name], rows = sh.getDataRange().getDisplayValues();
+    if (head.some((h, c) => rows[0]?.[c] !== h)) return 0;
+    let n = 0;
+    for (let i = Math.max(first, 2) - 1; i < Math.min(last, rows.length); i++) {
+        const r = rows[i], own = r[0].trim();
+        // コピー元は書き換えない。調べる行の中どうしで重なっていれば、上の行をコピー元とみなす
+        const twin = c => copied && r[c] && rows.some((x, k) => x[c] === r[c] && (k < i || k >= last));
+        if (!ready(r) || own && !twin(0)) continue;
+        const put = (c, v) => { sh.getRange(i + 1, c, 1, v.length).setNumberFormat('@').setValues([v]); v.forEach((x, k) => r[c - 1 + k] = x) };
+        if (twin(link)) copy.forEach(([c, v]) => put(c, v));
+        if (name === ENTRY_ && !r[7].trim()) put(8, [ENTRY_STATE_.todo]);
+        put(1, [uuid_()]); n++;
+    }
+    return n;
+}
+// 入力したときに付けられなかったID（スクリプトを入れる前の行など）を、画面を開く前や反映の前に埋める。失敗しても先へ進む
+function fillIds_() {
+    for (const name of Object.keys(NUMBERED_)) try {
+        const sh = book_().getSheetByName(name);
+        if (sh.getDataRange().getDisplayValues().some((r, i) => i && !r[0].trim() && NUMBERED_[name].ready(r))) locked_(() => number_(name, sh, 2, sh.getLastRow(), false));
+    } catch (e) { console.warn(name + 'タブのIDを付けられませんでした', e) }
+}
+// スプレッドシートを手で直すたびに動く（承認や設定は要らない）。名前は Apps Script の決まりなので、末尾に _ を付けられない
+// 団員向けWebアプリから呼ばれても、渡せるのはただの値だけでシートに触れないので、何もしない
+function onEdit(e) {
+    const range = e?.range;
+    if (typeof range?.getSheet !== 'function') return;
+    const sh = range.getSheet(), first = range.getRow(), last = range.getLastRow();
+    if (!Object.keys(NUMBERED_).includes(sh.getName()) || last < 2) return;
+    // A列だけを空にしたときは、すぐに別のIDを付けない（消し間違いを「元に戻す」で直せるように）
+    if (range.getLastColumn() === 1 && !range.getDisplayValues().some(r => r[0])) return;
+    // 取り込みや保存と重なったら任せる。付けられなかった分は、次に運営パネルを開いたときに埋まる
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(5000)) return;
+    try { number_(sh.getName(), sh, first, last, true); SpreadsheetApp.flush() } finally { lock.releaseLock() }
+}
 
 // ==== server/parts.gs ====
 // パートマスタ。初期化時の値で、運営がパートタブで名前・並び・セクションを変えられる
@@ -287,11 +359,11 @@ function refreshMenu_() { try { onOpen() } catch (e) { console.warn('メニュ�
 // 管理表のメニューから開いたときに発行した鍵（6時間有効）がない呼び出しは、何もせずに断る
 const ADMIN_KEY_ = 'admin/';
 const ADMIN_ACTIONS_ = { columns: d => formColumns_(d), notionColumns: d => notionColumns_(d), source: d => sourceInfo_(d), save: d => saveSettings_(d), initialize: d => initialize_(d),
-    panel: () => ({ state: panelState_(), notes: [] }), settings: () => ({ state: { ...settingsState_(), mode: 'setup' }, notes: [] }), planner: () => ({ state: plannerData_(), notes: [] }),
+    panel: () => { fillIds_(); return { state: panelState_(), notes: [] } }, settings: () => ({ state: { ...settingsState_(), mode: 'setup' }, notes: [] }), planner: () => { fillIds_(); return { state: plannerData_(), notes: [] } },
     roles: () => ({ state: rolesState_(), notes: [] }), saveRoles: d => { const n = saveRoles_(d); return { state: rolesState_(), notes: [n + ' 人の乗り番を保存しました'] } },
     saveSlots: d => { const n = saveSlots_(d); return { state: plannerData_(), notes: [n] } },
-    sync: () => operate_(() => notify_('フォームの新しい回答を ' + sync_() + ' 件、エントリーに追加しました', 10)), approve: () => operate_(() => { if (approve_().canceled) notice_ = 'キャンセルしました。何も反映していません' }),
-    notion: () => operate_(syncNotion_), calendar: () => operate_(calendarSync_), calendarNew: () => operate_(calendarNew_), calendarShow: () => operate_(calendarShow_), autoOn: () => operate_(formTrigger_), autoOff: () => operate_(formTriggerOff_),
+    sync: () => operate_(() => notify_('フォームの新しい回答を ' + sync_() + ' 件、エントリーに追加しました', 10)), approve: () => operate_(() => { fillIds_(); if (approve_().canceled) notice_ = 'キャンセルしました。何も反映していません' }),
+    notion: () => operate_(syncNotion_), calendar: () => operate_(() => { fillIds_(); calendarSync_() }), calendarNew: () => operate_(calendarNew_), calendarShow: () => operate_(calendarShow_), autoOn: () => operate_(formTrigger_), autoOff: () => operate_(formTriggerOff_),
     upgrade: () => operate_(upgrade_), move: d => operate_(() => move_(d))
 };
 function adminToken_() { const t = uuid_() + uuid_(); CacheService.getScriptCache().put(ADMIN_KEY_ + t, '1', 21600); return t }
@@ -301,7 +373,7 @@ function admin(token, action, data) {
     return ADMIN_ACTIONS_[action](data);
 }
 function sidebar_(state, title) {
-    const data = JSON.stringify({ ...state, token: adminToken_() }).replace(/</g, '\\u003c');
+    const data = JSON.stringify({ ...state, theme: theme_(), token: adminToken_() }).replace(/</g, '\\u003c');
     SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutputFromFile('Admin').append('<script>boot(' + data + ')</script>').setTitle(title));
 }
 function settings_() { sidebar_({ ...settingsState_(), mode: 'setup' }, 'PartiCuera の設定') }
@@ -309,13 +381,14 @@ function settings_() { sidebar_({ ...settingsState_(), mode: 'setup' }, 'PartiCu
 function panel_() {
     // スクリプト プロパティを直接変えた場合にも追いつくように、開くたびに控えを確かめる。控えの失敗では止めない
     try { locked_(() => keepSettings_(book_())) } catch (e) { console.warn('設定の控えを更新できませんでした', e) }
+    fillIds_();
     sidebar_(panelState_(), 'PartiCuera 運営パネル');
 }
 function operate_(f) { notice_ = ''; f(); return { state: panelState_(), notes: notice_ ? [notice_] : [] } }
 // これからの公開中の練習のうち、対象が空か、パートタブにないセクション名が入っているもの。そのままだと回答できない人が出る
 function strayTargets_() {
     let known; try { known = ['弦', ...sections_(parts_())] } catch (e) { return [] }
-    return rows_('練習').filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10])) && date_(r[1]) >= today_()).map(r => ({ title: r[2] || r[1], empty: !targets_(r[6]).length, names: targets_(r[6]).filter(x => !known.includes(x)) })).filter(x => x.empty || x.names.length);
+    return events_().filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10])) && date_(r[1]) >= today_()).map(r => ({ title: r[2] || r[1], empty: !targets_(r[6]).length, names: targets_(r[6]).filter(x => !known.includes(x)) })).filter(x => x.empty || x.names.length);
 }
 function panelState_() {
     const get = k => (prop_().getProperty(k) || '').trim(), count = v => entries.filter(r => String(r[7]).trim() === v).length;
@@ -372,10 +445,11 @@ function saveRoles_(d) {
 function plannerData_() {
     // 集計に使う列だけを渡す（氏名・かな・メモは含めない）
     const parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, p, roles: roles_([a, b, c]), start: day_(start), end: day_(end) }));
-    const slots = rows_(SLOTS_), events = rows_('練習').map(([id, d, title, time, place, teacher, group, detail, url, limit, phase]) => ({ id, d, title, time, group, phase: phase_(phase), slots: slots.filter(r => r[0] === id).map(r => r.slice(1, 4)) })).filter(e => e.phase === '詳細未定').sort((a, b) => a.d.localeCompare(b.d));
+    const slots = rows_(SLOTS_), events = events_().map(([id, d, title, time, place, teacher, group, detail, url, limit, phase]) => ({ id, d, title, time, group, phase: phase_(phase), slots: slots.filter(r => r[0] === id).map(r => r.slice(1, 4)) })).filter(e => e.phase === '詳細未定').sort((a, b) => a.d.localeCompare(b.d));
     return { today: today_(), people, sections: sections_(parts, people), events, answers: latest_((m, e) => events.some(t => t.id === e)), songs: songs_, composers: composers_, label: prop_().getProperty('TITLE') || '' };
 }
 function planner_() {
+    fillIds_();
     sidebar_(plannerData_(), '曲順検討');
 }
 
@@ -415,9 +489,9 @@ function settingsState_() {
     const get = k => prop_().getProperty(k) || '', db = SpreadsheetApp.getActiveSpreadsheet(), ready = get('db') === db.getId();
     let block = '';
     if (!ready) try { blank_(db, '', '') } catch (e) { block = e.message }
-    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
+    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる。初期化前は、同じ曲名に添えた作曲者を外し、入力したときの形に戻す
     return {
-        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
+        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), theme: theme_(), songs: ready ? columns_() : [1, 2, 3].map(n => get('SOURCE_SHEET') ? get('SONG_' + n) : songBase_(get('SONG_' + n), get('COMPOSER_' + n))),
         composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), auto: ready && formTriggers_().length > 0, notion: notionState_()
     };
 }
@@ -425,7 +499,7 @@ function settingsState_() {
 function formCols_(form) { const c = formCfg_(), pick = k => form ? c[k] : ''; return { name: pick('name'), part: pick('part'), kana: pick('kana'), wish: pick('wish') } }
 // 設定の控え。スクリプト プロパティは別の管理表から読めないので、引き継ぎに使う分を隠しタブに写しておく
 // 共通パスワードと Notion の接続情報は、管理表を見られる人に渡らないよう控えに入れない
-const KEEP_ = '設定の控え', KEEP_KEYS_ = ['TITLE', 'COMPOSER_1', 'COMPOSER_2', 'COMPOSER_3', 'FORM_SHEET', ...Object.values(FORM_KEYS_), 'CALENDAR_ID', 'CALENDAR_LINK'];
+const KEEP_ = '設定の控え', KEEP_KEYS_ = ['TITLE', 'THEME', 'COMPOSER_1', 'COMPOSER_2', 'COMPOSER_3', 'FORM_SHEET', ...Object.values(FORM_KEYS_), 'CALENDAR_ID', 'CALENDAR_LINK'];
 // 控えとして使ってよいタブか（自分で作ったものか、空のもの）
 const ownKeep_ = sh => ['', '項目'].includes(String(sh.getDataRange().getDisplayValues()[0]?.[0] || ''));
 // b: 管理表。タブがなければ作る。同じ名前で別の用途のタブがあれば触らない
@@ -483,11 +557,14 @@ function saveSettings_(d) {
         if (pass && pass.length < 8) throw Error('共通パスワードは 8 文字以上にしてください');
         if (pass) out.GROUP_PASSWORD = pass;
         out.TITLE = text(d.title, '団体名・公演名', 100);
+        // 初期設定の画面では選ばない
+        if (now.ready && d.theme !== undefined) { if (themeKey_(d.theme) !== d.theme) throw Error('テーマカラーを確認してください'); out.THEME = d.theme }
         const composers = three(d.composers, '作曲者', 60);
         if (!now.ready) {
-            const songs = three(d.songs, '曲名', 100), used = songs.filter(Boolean);
+            const { keys: songs, wrong } = songKeys_(three(d.songs, '曲名', 100), composers), used = songs.filter(Boolean);
             if (!used.length) throw Error('曲名を1曲以上入力してください');
-            if (new Set(used).size !== used.length || used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
+            if (wrong) throw Error(wrong);
+            if (used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
             songs.forEach((s, i) => { if (!s && composers[i]) throw Error('曲' + (i + 1) + ' の曲名を入力するか、作曲者を消してください'); out['SONG_' + (i + 1)] = s });
             out.SOURCE_SHEET = text(d.source, '前のスプレッドシート', 500);
         }
@@ -513,8 +590,8 @@ function saveSettings_(d) {
             const file = openInput_('SOURCE_SHEET', '前のスプレッドシート', out.SOURCE_SHEET), songs = readSource_(file).songs, kept = readKeep_(file);
             if (songs.some((x, i) => x.trim() !== out['SONG_' + (i + 1)])) throw Error('曲名が前のスプレッドシートと違います。前の画面に戻り、前のスプレッドシートを読み込み直してください');
             songs.forEach((x, i) => out['SONG_' + (i + 1)] = x);
-            // カレンダーの設定は画面にないので、控えから直接写す。先に登録されていれば変えない
-            for (const k of ['CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];
+            // カレンダーの設定とテーマカラーは初期設定の画面にないので、控えから直接写す。先に登録されていれば変えない
+            for (const k of ['THEME', 'CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];
         }
         // Notion は初期化の後に設定する
         if (now.ready && d.notion !== undefined) Object.assign(out, notionSettings_(d.notion));
@@ -549,8 +626,9 @@ function move_(d) {
 // 移転中に doGet が返すページ。URLは保存時と同じ形だけを使う
 function movedPage_(to) {
     const url = APP_URL_.test(to) ? to : '';
-    return HtmlService.createHtmlOutput('<div style="max-width:480px;margin:48px auto;padding:0 20px;font:16px/1.8 system-ui,sans-serif;color:#2b1f1e"><h1 style="font-size:20px;color:#8f1b15">' + (url ? '出欠表は新しい場所に移りました' : '出欠表の移転を準備しています') + '</h1>'
-        + (url ? '<p><a target="_top" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#BC241D;color:white;text-decoration:none;font-weight:600" href="' + url + '">新しい出欠表を開く</a></p><p>ブックマークやホーム画面に追加している場合は、新しい画面で登録し直してください。</p><p style="font-size:14px;color:#6e5754">「ファイルを開くことができません」と出るときは、上のボタンを長押しして、シークレットウィンドウ（プライベートブラウズ）で開いてください。URLを貼り付けて開く場合は、途中に <b>/u/4</b> のような部分（数字は人によって違います）があれば消します。</p>'
+    const [, main, deep] = THEMES_[theme_()];
+    return HtmlService.createHtmlOutput('<div style="max-width:480px;margin:48px auto;padding:0 20px;font:16px/1.8 system-ui,sans-serif;color:#2b1f1e"><h1 style="font-size:20px;color:' + deep + '">' + (url ? '出欠表は新しい場所に移りました' : '出欠表の移転を準備しています') + '</h1>'
+        + (url ? '<p><a target="_top" style="display:inline-block;padding:12px 20px;border-radius:10px;background:' + main + ';color:white;text-decoration:none;font-weight:600" href="' + url + '">新しい出欠表を開く</a></p><p>ブックマークやホーム画面に追加している場合は、新しい画面で登録し直してください。</p><p style="font-size:14px;color:#6e5754">「ファイルを開くことができません」と出るときは、上のボタンを長押しして、シークレットウィンドウ（プライベートブラウズ）で開いてください。URLを貼り付けて開く場合は、途中に <b>/u/4</b> のような部分（数字は人によって違います）があれば消します。</p>'
             : '<p>今は回答を受け付けていません。新しい出欠表の案内をお待ちください。</p>') + '</div>');
 }
 
@@ -834,7 +912,7 @@ function roster(pass) {
     const parts = parts_();
     return rows_('団員').filter(r => !day_(r[8]) || day_(r[8]) > today_()).map(([id, n, k, p]) => ({ id, n, p, section: partOf_(parts, p)?.section || '' }));
 }
-function doGet() { const to = moved_(); return (to ? movedPage_(to) : HtmlService.createHtmlOutputFromFile('Index')).setTitle('PartiCuera｜練習出欠').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL) }
+function doGet() { const to = moved_(); return (to ? movedPage_(to) : HtmlService.createHtmlOutputFromFile('Index').append('<script>paint("' + theme_() + '")</script>')).setTitle('PartiCuera｜練習出欠').addMetaTag('viewport', 'width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL) }
 function state_(key) {
     check_(key?.pass);
     const today = today_(), parts = parts_(), people = rows_('団員').map(([id, n, k, p, a, b, c, start, end]) => withPart_(parts, { id, n, p, roles: roles_([a, b, c]), start: day_(start), end: day_(end) }));
@@ -847,7 +925,7 @@ function state_(key) {
     // 曲名と一致しない行は「休憩」などの自由記入として見せるだけにし、出欠の計算では数えない
     const badTime = slots.find(([id, s, a, b]) => songs_.includes(s) && (![a, b].every(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) || a >= b));
     if (badTime) throw Error('時間割の時刻（練習ID ' + badTime[0] + '、' + badTime[1] + '、' + badTime[2] + '〜' + badTime[3] + '）を確認してください。HH:mm 形式で、開始は終了より前にします');
-    const events = rows_('練習').map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => ({ phase: phase_(raw), id, d, title, time, place, teacher, group, detail: phase_(raw) === "詳細確定" ? detail : "", url, limit, slots: phase_(raw) === "詳細確定" ? slots.filter(r => r[0] === id).map(r => r.slice(1)) : [] })).filter(e => ['詳細未定', '詳細確定'].includes(e.phase)).sort((a, b) => a.d.localeCompare(b.d));
+    const events = events_().map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => ({ phase: phase_(raw), id, d, title, time, place, teacher, group, detail: phase_(raw) === "詳細確定" ? detail : "", url, limit, slots: phase_(raw) === "詳細確定" ? slots.filter(r => r[0] === id).map(r => r.slice(1)) : [] })).filter(e => ['詳細未定', '詳細確定'].includes(e.phase)).sort((a, b) => a.d.localeCompare(b.d));
     // 表示する練習と名簿にいる団員の回答だけを、最新の行から作る。曲別JSONは詳細確定の練習で、許される回答だけを残す
     const byM = new Map(people.map(m => [m.id, m])), byE = new Map(events.map(e => [e.id, e]));
     const answers = latest_((mid, eid) => byM.has(mid) && byE.has(eid), ([mid, eid, s, a, b, n, c, ts, v, late]) => {
@@ -910,8 +988,8 @@ function saveData(key, batch) {
 // 各予定に練習IDのタグを付けて照合し、変わった予定だけを更新する。タグのない予定には触れない
 const CAL_TAG_ = 'particuera', CAL_HASH_ = 'particuera-hash';
 function calendarItems_() {
-    const slots = rows_(SLOTS_), work = s => { const c = composers_[songs_.indexOf(s)]; return c ? c + '：' + s : s }, skipped = [];
-    const items = rows_('練習').filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10]))).map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => {
+    const slots = rows_(SLOTS_), work = s => work_(s, composers_[songs_.indexOf(s)]), skipped = [];
+    const items = events_().filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10]))).map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => {
         const phase = phase_(raw);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { skipped.push(id); return null }
         const t = time.match(/(\d{1,2}):(\d\d)\s*[-~〜～–]\s*(\d{1,2}):(\d\d)/), at = (h, m) => new Date(d + 'T' + h.padStart(2, '0') + ':' + m + ':00+09:00');
@@ -1143,7 +1221,7 @@ function merge_(items) {
             fresh.push([uuid_(), d, title, time, place, teacher, all, '', url, '', '開催未定', id, '新規・対象確認']);
             continue;
         }
-        const r = rows[idx], changed = r[1] !== d || r[3] !== time;
+        const r = rows[idx], changed = day_(r[1]) !== d || r[3] !== time;
         actions.push([idx, [r[0], d, title, time, place, teacher, r[6], r[7], url, r[9], changed ? '開催未定' : r[10], id, changed ? '日時変更・要確認' : phase_(r[10]) === '開催未定' ? r[12] : '同期済']]);
     }
     rows.forEach((r, i) => { if (r[11] && !items.some(t => t.id === r[11])) actions.push([i, [...r.slice(0, 10), '開催未定', r[11], '取得外・要確認']]) });
@@ -1151,6 +1229,11 @@ function merge_(items) {
     append_('練習', fresh);
     // 練習タブを日付の昇順（同じ日は時間順）に並べる。行は練習IDで参照するので、並べ替えても記録には影響しない
     const n = sh.getLastRow();
-    if (n > 2) sh.getRange(2, 1, n - 1, 13).sort([{ column: 2, ascending: true }, { column: 4, ascending: true }]);
+    // 文字として並べるので、2027/1/10 のように書いた日付は先に 2027-01-10 の形へそろえる
+    if (n > 2) {
+        const range = sh.getRange(2, 2, n - 1, 1), now = range.getDisplayValues(), to = now.map(([v]) => [day_(v)]);
+        if (to.some(([v], i) => v !== now[i][0])) range.setNumberFormat('@').setValues(to);
+        sh.getRange(2, 1, n - 1, 13).sort([{ column: 2, ascending: true }, { column: 4, ascending: true }]);
+    }
     return fresh.length;
 }

@@ -3,9 +3,9 @@ function settingsState_() {
     const get = k => prop_().getProperty(k) || '', db = SpreadsheetApp.getActiveSpreadsheet(), ready = get('db') === db.getId();
     let block = '';
     if (!ready) try { blank_(db, '', '') } catch (e) { block = e.message }
-    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
+    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる。初期化前は、同じ曲名に添えた作曲者を外し、入力したときの形に戻す
     return {
-        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
+        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), theme: theme_(), songs: ready ? columns_() : [1, 2, 3].map(n => get('SOURCE_SHEET') ? get('SONG_' + n) : songBase_(get('SONG_' + n), get('COMPOSER_' + n))),
         composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), auto: ready && formTriggers_().length > 0, notion: notionState_()
     };
 }
@@ -13,7 +13,7 @@ function settingsState_() {
 function formCols_(form) { const c = formCfg_(), pick = k => form ? c[k] : ''; return { name: pick('name'), part: pick('part'), kana: pick('kana'), wish: pick('wish') } }
 // 設定の控え。スクリプト プロパティは別の管理表から読めないので、引き継ぎに使う分を隠しタブに写しておく
 // 共通パスワードと Notion の接続情報は、管理表を見られる人に渡らないよう控えに入れない
-const KEEP_ = '設定の控え', KEEP_KEYS_ = ['TITLE', 'COMPOSER_1', 'COMPOSER_2', 'COMPOSER_3', 'FORM_SHEET', ...Object.values(FORM_KEYS_), 'CALENDAR_ID', 'CALENDAR_LINK'];
+const KEEP_ = '設定の控え', KEEP_KEYS_ = ['TITLE', 'THEME', 'COMPOSER_1', 'COMPOSER_2', 'COMPOSER_3', 'FORM_SHEET', ...Object.values(FORM_KEYS_), 'CALENDAR_ID', 'CALENDAR_LINK'];
 // 控えとして使ってよいタブか（自分で作ったものか、空のもの）
 const ownKeep_ = sh => ['', '項目'].includes(String(sh.getDataRange().getDisplayValues()[0]?.[0] || ''));
 // b: 管理表。タブがなければ作る。同じ名前で別の用途のタブがあれば触らない
@@ -71,11 +71,14 @@ function saveSettings_(d) {
         if (pass && pass.length < 8) throw Error('共通パスワードは 8 文字以上にしてください');
         if (pass) out.GROUP_PASSWORD = pass;
         out.TITLE = text(d.title, '団体名・公演名', 100);
+        // 初期設定の画面では選ばない
+        if (now.ready && d.theme !== undefined) { if (themeKey_(d.theme) !== d.theme) throw Error('テーマカラーを確認してください'); out.THEME = d.theme }
         const composers = three(d.composers, '作曲者', 60);
         if (!now.ready) {
-            const songs = three(d.songs, '曲名', 100), used = songs.filter(Boolean);
+            const { keys: songs, wrong } = songKeys_(three(d.songs, '曲名', 100), composers), used = songs.filter(Boolean);
             if (!used.length) throw Error('曲名を1曲以上入力してください');
-            if (new Set(used).size !== used.length || used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
+            if (wrong) throw Error(wrong);
+            if (used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
             songs.forEach((s, i) => { if (!s && composers[i]) throw Error('曲' + (i + 1) + ' の曲名を入力するか、作曲者を消してください'); out['SONG_' + (i + 1)] = s });
             out.SOURCE_SHEET = text(d.source, '前のスプレッドシート', 500);
         }
@@ -101,8 +104,8 @@ function saveSettings_(d) {
             const file = openInput_('SOURCE_SHEET', '前のスプレッドシート', out.SOURCE_SHEET), songs = readSource_(file).songs, kept = readKeep_(file);
             if (songs.some((x, i) => x.trim() !== out['SONG_' + (i + 1)])) throw Error('曲名が前のスプレッドシートと違います。前の画面に戻り、前のスプレッドシートを読み込み直してください');
             songs.forEach((x, i) => out['SONG_' + (i + 1)] = x);
-            // カレンダーの設定は画面にないので、控えから直接写す。先に登録されていれば変えない
-            for (const k of ['CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];
+            // カレンダーの設定とテーマカラーは初期設定の画面にないので、控えから直接写す。先に登録されていれば変えない
+            for (const k of ['THEME', 'CALENDAR_ID', 'CALENDAR_LINK']) if (kept?.[k] && !prop_().getProperty(k)) out[k] = kept[k];
         }
         // Notion は初期化の後に設定する
         if (now.ready && d.notion !== undefined) Object.assign(out, notionSettings_(d.notion));
