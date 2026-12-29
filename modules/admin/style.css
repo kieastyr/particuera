@@ -378,3 +378,16 @@ details[open] > summary b::before {
     padding: 4px 12px;
     font-size: 13px
 }
+
+.sum {
+    margin-top: 10px
+}
+
+.sum .row {
+    margin: 0;
+    align-items: baseline
+}
+
+.sum .row span:first-child {
+    padding-left: 12px
+}
