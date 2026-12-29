@@ -549,6 +549,11 @@ E.length=3;E.push(row('E001','2027-01-01','n1'),row('E001','2027-01-01','n1'));e
 E.length=2;E.push(row('A','2027-01-03'),row('A','2027-01-03'));edit(3,4);assert.equal(E[2][0],'A');assert.notEqual(E[3][0],'A');
 E.length=2;E.push(row('','2027-01-04'));edit(3,3,{col:1});assert.equal(E[2][0],'');edit(3,3,{tab:'メモ'});edit(1,1);shown.locked=true;edit(3,3);shown.locked=false;assert.equal(E[2][0],'');for(const x of [undefined,null,{},{range:{}},{range:{getSheet:'x'}},'x'])onEdit(x);assert.equal(E[2][0],'');
 E.push(row('E001','2027-01-05'));admin(T,'panel',{});assert(E[2][0]);assert.equal(E[3][0],'E001');E[2][0]='';planner_();assert(E[2][0]);const h=E[0][0];E[0][0]='別';E[2][0]='';edit(3,3);assert.equal(E[2][0],'');E[0][0]=h;E.splice(0,Infinity,...keep)}
+// エントリーのID: 氏名を入れると付き、「未確認」になる。コピーした行は、まだ登録していない別の人として扱う
+{const Q=tables.エントリー,keep=Q.map(x=>[...x]),sh=book.getSheetByName('エントリー'),edit=(a,b)=>onEdit({range:{getSheet:()=>({...sh,getName:()=>'エントリー'}),getRow:()=>a,getLastRow:()=>b,getLastColumn:()=>5}});Q.length=1;
+Q.push(['','','手入 力','','ホルン','','','','','',''],['','','','かな','','','','','','',''],['','','選 択','','ホルン','','','登録する','','','']);edit(2,4);assert(Q[1][0]&&Q[3][0]);assert.equal(Q[1][7],'未確認');assert.equal(Q[2][0]+Q[2][7],'');assert.equal(Q[3][7],'登録する');
+assert.equal(panelState_().entries.todo,1);assert.equal(panelState_().entries.yes,1);Q.push(['q','5','元','','ホルン','','c','登録済（自動）','m9','2026-01-01','希望']);Q.push([...Q[4]]);edit(6,6);assert.deepEqual([...Q[4]],['q','5','元','','ホルン','','c','登録済（自動）','m9','2026-01-01','希望']);assert.notEqual(Q[5][0],'q');assert.deepEqual([...Q[5]].slice(1),['','元','','ホルン','','','未確認','','','希望']);
+Q[1][0]='';admin(T,'panel',{});assert(Q[1][0]);Q.splice(0,Infinity,...keep)}
 // 設定の控え: 保存のたびに更新し、パネルを開くと直接変えた値にも追いつく。同じ名前の別のタブには触らない
 {const K=k=>tables.設定の控え.find(x=>x[0]===k)[1],save=o=>admin(T,'save',{...input,password:'',...o});save({title:'控え'});assert.equal(K('TITLE'),'控え');assert.equal(K('FORM_NAME'),'氏名（漢字）');save({title:'=1',form:''});assert.equal(K('FORM_NAME'),'');
 props.CALENDAR_ID='c1';panel_();assert.equal(K('CALENDAR_ID'),'c1');delete props.CALENDAR_ID;panel_();assert.equal(K('CALENDAR_ID'),'');const keep=tables.設定の控え;tables.設定の控え=[['自分のメモ','']];panel_();assert.deepEqual(tables.設定の控え,[['自分のメモ','']]);assert.equal(readKeep_(book_()),null);tables.設定の控え=keep;}

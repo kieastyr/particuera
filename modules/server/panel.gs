@@ -6,7 +6,7 @@ const ADMIN_ACTIONS_ = { columns: d => formColumns_(d), notionColumns: d => noti
     panel: () => { fillIds_(); return { state: panelState_(), notes: [] } }, settings: () => ({ state: { ...settingsState_(), mode: 'setup' }, notes: [] }), planner: () => { fillIds_(); return { state: plannerData_(), notes: [] } },
     roles: () => ({ state: rolesState_(), notes: [] }), saveRoles: d => { const n = saveRoles_(d); return { state: rolesState_(), notes: [n + ' 人の乗り番を保存しました'] } },
     saveSlots: d => { const n = saveSlots_(d); return { state: plannerData_(), notes: [n] } },
-    sync: () => operate_(() => notify_('フォームの新しい回答を ' + sync_() + ' 件、エントリーに追加しました', 10)), approve: () => operate_(() => { if (approve_().canceled) notice_ = 'キャンセルしました。何も反映していません' }),
+    sync: () => operate_(() => notify_('フォームの新しい回答を ' + sync_() + ' 件、エントリーに追加しました', 10)), approve: () => operate_(() => { fillIds_(); if (approve_().canceled) notice_ = 'キャンセルしました。何も反映していません' }),
     notion: () => operate_(syncNotion_), calendar: () => operate_(() => { fillIds_(); calendarSync_() }), calendarNew: () => operate_(calendarNew_), calendarShow: () => operate_(calendarShow_), autoOn: () => operate_(formTrigger_), autoOff: () => operate_(formTriggerOff_),
     upgrade: () => operate_(upgrade_), move: d => operate_(() => move_(d))
 };
