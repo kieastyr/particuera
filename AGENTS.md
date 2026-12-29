@@ -1,6 +1,6 @@
 # PartiCuera の開発ガイド
 
-- やり取りと運営資料は日本語。製品名は PartiCuera、読みは「ぱーてぃきゅら」。README の2つのコピーを維持する。
+- やり取りと運営資料は日本語。製品名は PartiCuera、読みは「ぱーてぃきゅーら」。README の2つのコピーを維持する。
 - 最初に README.md と対象の運営手順を読む。小さな変更単位で進め、完了時に変更内容、テスト結果、実環境で未確認の点を示す。
 - コードは modules/ を編集し、node scripts/build.cjs で src/ の3ファイルを組み立てる。src/ は直接直さず、modules/ と一緒にコミットする。
 - src/Code.gs は管理表にバインドする Apps Script。src/Index.html は本番UIとオフラインデモを兼ねる。外部サーバーやインストールを必要としない基本動作を維持する。
