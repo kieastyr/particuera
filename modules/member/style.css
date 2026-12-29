@@ -24,6 +24,12 @@ header {
     border-image: linear-gradient(90deg, #f48466, #f4ca78, #63cfb4, #779fe4, #bb92db) 1
 }
 
+/* モノクロでは、上端の線も無彩色にする */
+[data-theme=mono] header {
+    border-image: none;
+    border-top-color: var(--main)
+}
+
 main,
 section,
 footer div {
@@ -355,7 +361,7 @@ pre {
 
 .bar div {
     height: 100%;
-    background: var(--accent);
+    background: var(--main);
     border-radius: 6px
 }
 

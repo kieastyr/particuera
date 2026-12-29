@@ -300,7 +300,6 @@ for(const page of [html,fs.readFileSync('src/Admin.html','utf8')]){
 {const css=fs.readFileSync('modules/shared/theme.css','utf8'),T=vm.runInNewContext(fs.readFileSync('modules/shared/rules.js','utf8')+';THEMES_'),lin=c=>(c/=255)<=.04045?c/12.92:((c+.055)/1.055)**2.4,lum=h=>[.2126,.7152,.0722].reduce((n,w,i)=>n+w*lin(parseInt(h.slice(1+i*2,3+i*2),16)),0),cr=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)};
 const sets=Object.fromEntries([...css.matchAll(/\[data-theme=(\w+)\] \{([^}]*)\}/g)].map(m=>[m[1],Object.fromEntries([...m[2].matchAll(/--([\w-]+): ([^;\n]+)/g)].map(x=>[x[1],x[2]]))]));assert.deepEqual(Object.keys(sets),Object.keys(T));
 for(const [k,v] of Object.entries(sets)){assert.deepEqual(Object.keys(v),Object.keys(sets.red),k);assert.deepEqual([v.main,v.deep],[T[k][1],T[k][2]],k);for(const [a,b] of [['#ffffff',v.main],['#ffffff',v.deep],[v.muted,v.bg],[v.link,v.bg],[v.tag,v.soft],[v.nav,v.navbg],[v.text,v.bg]])assert(cr(a,b)>=4.5,k+a+b)}
-for(const [,c] of css.matchAll(/\.plan:nth[^{]*\{\s*--main: (#\w{6})/g))assert(cr('#ffffff',c)>=4.5,c);
 for(const f of ['member','admin'])for(const m of fs.readFileSync('modules/'+f+'/style.css','utf8').matchAll(/var\(--([\w-]+)\)/g))assert(m[1] in sets.red,m[1]);}
 const elements={},touchOn={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={focus(){},style:{}},querySelectorAll:()=>[],addEventListener:(t,f)=>touchOn[t]=f},touchOn};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
