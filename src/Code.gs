@@ -5,7 +5,7 @@
 
 // ==== server/config.gs ====
 // アプリの版。番号は modules/VERSION で決める。Admin.html の版と違えば、運営パネルで差し替え漏れを知らせる
-const VERSION_ = '0.6.1';
+const VERSION_ = '0.7.0';
 function sheetId_(k, raw = prop_().getProperty(k)) {
     raw = (raw || '').trim();
     if (!raw) return '';
@@ -73,6 +73,19 @@ function slotCheck_(rows, songs, time) {
     }
     return '';
 }
+// 曲名は、団員タブの見出し・時間割・出欠の記録を結び付ける名前なので、重ならないようにする
+// 同じ曲名があるときだけ「交響曲第5番（チャイコフスキー）」のように作曲者を添える。戻り値: { keys, wrong: 誤りの説明 }
+function songKeys_(songs, composers) {
+    const names = songs.map(s => s.trim()), by = composers.map(c => c.trim()), twin = names.find((s, i) => s && names.indexOf(s) !== i);
+    const keys = names.map((s, i) => s && names.filter(x => x === s).length > 1 && by[i] ? s + '（' + by[i] + '）' : s), used = keys.filter(Boolean);
+    return { keys, wrong: twin && names.some((s, i) => s === twin && !by[i]) || new Set(used).size !== used.length ? '曲名「' + (twin || used.find((s, i) => used.indexOf(s) !== i)) + '」が重なっています。それぞれに違う作曲者を入れるか、別の名前にしてください' : '' };
+}
+// 作曲者を添えた曲名から、添える前の曲名に戻す
+function songBase_(s, composer) { const tail = '（' + composer + '）'; return composer && s.length > tail.length && s.endsWith(tail) ? s.slice(0, -tail.length) : s }
+// 画面に出す「作曲者：曲名」。曲名に添えた作曲者は二重に出さない
+function work_(s, composer) { return composer ? composer + '：' + songBase_(s, composer) : s }
+// 作曲者を添えて区別している曲か
+function twinSong_(s, songs) { const base = x => x.replace(/（[^（]*）$/, ''); return base(s) !== s && songs.some(x => x !== s && base(x) !== x && base(x) === base(s)) }
 
 // ==== server/sheets.gs ====
 function book_() {
@@ -413,9 +426,9 @@ function settingsState_() {
     const get = k => prop_().getProperty(k) || '', db = SpreadsheetApp.getActiveSpreadsheet(), ready = get('db') === db.getId();
     let block = '';
     if (!ready) try { blank_(db, '', '') } catch (e) { block = e.message }
-    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる
+    // 初期化後は実際に使っている曲名（未登録なら既定の3曲）を見せる。初期化前は、同じ曲名に添えた作曲者を外し、入力したときの形に戻す
     return {
-        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SONG_' + n)),
+        ready, block, hasPassword: !!get('GROUP_PASSWORD'), title: get('TITLE'), songs: ready ? columns_() : [1, 2, 3].map(n => get('SOURCE_SHEET') ? get('SONG_' + n) : songBase_(get('SONG_' + n), get('COMPOSER_' + n))),
         composers: [1, 2, 3].map(n => get('COMPOSER_' + n)), form: get('FORM_SHEET'), tab: get('FORM_SHEET') && formCfg_().tab, cols: formCols_(get('FORM_SHEET')), source: get('SOURCE_SHEET'), auto: ready && formTriggers_().length > 0, notion: notionState_()
     };
 }
@@ -483,9 +496,10 @@ function saveSettings_(d) {
         out.TITLE = text(d.title, '団体名・公演名', 100);
         const composers = three(d.composers, '作曲者', 60);
         if (!now.ready) {
-            const songs = three(d.songs, '曲名', 100), used = songs.filter(Boolean);
+            const { keys: songs, wrong } = songKeys_(three(d.songs, '曲名', 100), composers), used = songs.filter(Boolean);
             if (!used.length) throw Error('曲名を1曲以上入力してください');
-            if (new Set(used).size !== used.length || used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
+            if (wrong) throw Error(wrong);
+            if (used.some(s => s in Object.prototype)) throw Error('曲名は、それぞれ別の名前にしてください');
             songs.forEach((s, i) => { if (!s && composers[i]) throw Error('曲' + (i + 1) + ' の曲名を入力するか、作曲者を消してください'); out['SONG_' + (i + 1)] = s });
             out.SOURCE_SHEET = text(d.source, '前のスプレッドシート', 500);
         }
@@ -908,7 +922,7 @@ function saveData(key, batch) {
 // 各予定に練習IDのタグを付けて照合し、変わった予定だけを更新する。タグのない予定には触れない
 const CAL_TAG_ = 'particuera', CAL_HASH_ = 'particuera-hash';
 function calendarItems_() {
-    const slots = rows_(SLOTS_), work = s => { const c = composers_[songs_.indexOf(s)]; return c ? c + '：' + s : s }, skipped = [];
+    const slots = rows_(SLOTS_), work = s => work_(s, composers_[songs_.indexOf(s)]), skipped = [];
     const items = rows_('練習').filter(r => ['詳細未定', '詳細確定'].includes(phase_(r[10]))).map(([id, d, title, time, place, teacher, group, detail, url, limit, raw]) => {
         const phase = phase_(raw);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { skipped.push(id); return null }
