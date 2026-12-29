@@ -296,6 +296,12 @@ for(const page of [html,fs.readFileSync('src/Admin.html','utf8')]){
  assert.deepEqual([...page.matchAll(/\shref="(https?:[^"]*)"/g)].map(m=>m[1]),['https://github.com/kieastyr/particuera']);
  assert(/<footer[^>]*>[^]*Powered by <a\s+href="https:\/\/github\.com\/kieastyr\/particuera"\s+target="_blank"\s+rel="noopener noreferrer">PartiCuera<\/a>[^]*オーケストラの予定を一枚の総譜に。[^]*© 2026 Kai Kudo/.test(page));
 }
+// 配色表: 選択肢と同じテーマがそろい、案内ページ用の色も一致する。どのテーマでも白い文字と補助の文字が読める
+{const css=fs.readFileSync('modules/shared/theme.css','utf8'),T=vm.runInNewContext(fs.readFileSync('modules/shared/rules.js','utf8')+';THEMES_'),lin=c=>(c/=255)<=.04045?c/12.92:((c+.055)/1.055)**2.4,lum=h=>[.2126,.7152,.0722].reduce((n,w,i)=>n+w*lin(parseInt(h.slice(1+i*2,3+i*2),16)),0),cr=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)};
+const sets=Object.fromEntries([...css.matchAll(/\[data-theme=(\w+)\] \{([^}]*)\}/g)].map(m=>[m[1],Object.fromEntries([...m[2].matchAll(/--([\w-]+): ([^;\n]+)/g)].map(x=>[x[1],x[2]]))]));assert.deepEqual(Object.keys(sets),Object.keys(T));
+for(const [k,v] of Object.entries(sets)){assert.deepEqual(Object.keys(v),Object.keys(sets.red),k);assert.deepEqual([v.main,v.deep],[T[k][1],T[k][2]],k);for(const [a,b] of [['#ffffff',v.main],['#ffffff',v.deep],[v.muted,v.bg],[v.link,v.bg],[v.tag,v.soft],[v.nav,v.navbg],[v.text,v.bg]])assert(cr(a,b)>=4.5,k+a+b)}
+for(const [,c] of css.matchAll(/\.plan:nth[^{]*\{\s*--main: (#\w{6})/g))assert(cr('#ffffff',c)>=4.5,c);
+for(const f of ['member','admin'])for(const m of fs.readFileSync('modules/'+f+'/style.css','utf8').matchAll(/var\(--([\w-]+)\)/g))assert(m[1] in sets.red,m[1]);}
 const elements={},touchOn={},ui={confirm:()=>true,console,assert,window:{scrollTo(){}},document:{getElementById:id=>elements[id]??={focus(){},style:{}},querySelectorAll:()=>[],addEventListener:(t,f)=>touchOn[t]=f},touchOn};
 vm.runInNewContext(html.split('<script>')[1].split('</script>')[0]+`
 // パスワード欄の目のマーク: 送信せずに表示・非表示を切り替える
@@ -334,6 +340,14 @@ D.calendar='https://calendar.google.com/calendar/u/0?cid=x';assert(calendar().in
 {const keep=window.navigator;window.navigator={userAgent:'Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0'};const h=calendar();assert(!h.includes('href="https://calendar.google.com'));assert(h.includes('id="calnote" class="calnote" role="status" hidden'));assert(h.includes('パソコンで登録してください'));window.navigator=keep;}
 
 assert($('who').innerHTML.includes('<button class="logout" onclick="logout()">ログアウト</button>'));D.calendar='';
+// 練習1件分のコピー。会場の下に https のリンクだけを入れる
+{const e=D.events.find(x=>x.id==='e4'),d0=e.d,t0=e.time,T=o=>planText({...e,d:'2027-01-17',...o});assert.equal(T({url:'https://example.com/a?b=1&c=2'}),['1/17(日) 合奏 C　13:00〜17:00',e.place,'https://example.com/a?b=1&c=2','13:15〜14:30 交響曲','14:45〜15:45 組曲','15:45〜16:00 休憩','16:00〜16:45 序曲'].join('\\n'));
+assert.equal(T({url:'javascript:1',time:'9:30-12:00',slots:[],d:'2027-10-05'}),'10/5(火) 合奏 C　09:30〜12:00\\n'+e.place);assert.equal(T({url:'',time:'',place:'',slots:[]}),'1/17(日) 合奏 C　時間未定\\n会場未定');assert(T({time:'昼'}).includes('　昼\\n'));
+assert(calendar().includes('onclick="copyPlan(this)" data-id="e4">予定をコピー<'));
+const box=()=>({hidden:true,lastElementChild:{focus(){},setSelectionRange(a,b){this.sel=[a,b]}}}),btn=()=>({dataset:{id:'e4'},textContent:'予定をコピー',focus(){},parentNode:{nextElementSibling:box()}}),timer=globalThis.setTimeout,nav=window.navigator;let later;globalThis.setTimeout=f=>later=f;
+document.execCommand=()=>true;const b1=btn();copyPlan(b1);assert.equal(b1.textContent,'コピーしました');assert(b1.parentNode.nextElementSibling.hidden);assert.equal(b1.parentNode.nextElementSibling.lastElementChild.value,planText(e));later();assert.equal(b1.textContent,'予定をコピー');
+document.execCommand=()=>false;window.navigator={clipboard:{writeText:async t=>{globalThis.copied=t}}};const b2=btn(),b3=btn();const p2=copyPlan(b2);window.navigator={};const p3=copyPlan(b3);window.navigator=nav;
+globalThis.copyDone=Promise.all([p2,p3]).then(()=>{globalThis.setTimeout=timer;assert.equal(b2.textContent,'コピーしました');assert.equal(globalThis.copied,planText(e));assert(!b3.parentNode.nextElementSibling.hidden);assert.equal(b3.textContent,'予定をコピー')});}
 // 練習予定から、その練習の全体の出欠へ移る。セクションは引き継ぎ、前の曲と絞り込みは残さない
 {const keep=[layer,planLayer,selected,song,filter];planLayer='中低弦';switchTo('plan');assert($('app').innerHTML.includes('data-id="e4">この練習の出欠を見る<'));song='組曲';filter='欠席';openAll('e4');assert.deepEqual([view,selected,layer,song,filter],['all','e4','中低弦','','']);assert($('app').innerHTML.includes(D.events.find(e=>e.id==='e4').title));assert($('foot').hidden);[layer,planLayer,selected,song,filter]=keep;assert.equal($('top').className,'in');}
 switchTo('mine');assert(!$('foot').hidden);assert.equal((document.getElementById('app').innerHTML.match(/<article/g)||[]).length,4);
@@ -454,6 +468,11 @@ bad({songs:['','','']},/1曲以上/);bad({songs:['同','同 ','']},/別の名前
 bad({form:'https://docs.google.com/forms/d/xxxxxxxxxxxxxxxxxxxx/edit'},/スプレッドシートのURL/);
 bad({cols:{...input.cols,part:''}},/氏名とパートの列を選んで/);bad({cols:{...input.cols,kana:'ない列'}},/「ない列」の列がありません/);bad({cols:{...input.cols,kana:'希望パート'}},/別の列を選んで/);bad({cols:{name:1}},/フォームの列を確認/);
 {const S=SpreadsheetApp,o=S.openById;S.openById=()=>{throw Error('x')};bad({},/開けませんでした/);S.openById=o;const g=S.getActiveSpreadsheet;S.getActiveSpreadsheet=()=>({...book,getId:()=>'abcdefghijklmnop'});bad({},/このスプレッドシートが指定されています/);S.getActiveSpreadsheet=g;}
+// 同じ曲名: 作曲者が違えば、作曲者を添えて別の名前で保存する。空欄・同じ作曲者・添えた名前との重なりは止める
+{const n='交響曲第5番',a='チャイコフスキー',b='ベートーヴェン';bad({songs:[n,n,''],composers:[a,'','']},/「交響曲第5番」が重なって/);bad({songs:[n,n,''],composers:[a,a,'']},/重なって/);bad({songs:[n,n,n+'（'+a+'）'],composers:[a,b,'']},/重なって/);
+const r=admin(shown.token,'save',{...input,songs:[n,' '+n,'序曲'],composers:[a,b,'グリンカ']});assert.deepEqual([props.SONG_1,props.SONG_2,props.SONG_3],[n+'（'+a+'）',n+'（'+b+'）','序曲']);assert.deepEqual([...r.state.songs],[n,n,'序曲']);
+admin(shown.token,'save',{...input,password:'',songs:[...r.state.songs],composers:['P. '+a,b,'']});assert.equal(props.SONG_1,n+'（P. '+a+'）');for(const k of Object.keys(props))delete props[k];
+const k=n+'（'+a+'）',l=n+'（'+b+'）';assert.equal(work_(k,a),a+'：'+n);assert.equal(work_(k,'別表記'),'別表記：'+k);assert.equal(work_(n,''),n);assert.equal(work_('（'+a+'）',a),a+'：（'+a+'）');assert(twinSong_(k,[k,l]));assert(!twinSong_(k,[k,'序曲']));assert(!twinSong_('序曲',['序曲','組曲']));}
 assert.throws(()=>admin(shown.token,'initialize',{empty:true}),/先に設定を保存/);
 // 前の管理表: 件数と曲名だけを返す（氏名や回答は返さない）。曲名が違えば保存しない
 {const url='https://docs.google.com/spreadsheets/d/qrstuvwxyzabcdefg/edit',i=JSON.parse(JSON.stringify(admin(shown.token,'source',{source:url})));assert.deepEqual(i,{songs:['序曲','組曲','交響曲'],skipped:0,settings:null,counts:{members:5,events:1,answers:5,entries:0}});
@@ -541,6 +560,9 @@ assert.deepEqual(['チェロ','フルート','ヴァイオリン','ホルン','�
 E.push(['old','2027-02-01','x','','','','弦','','','','募集','','']);E.rules[11].list=['保留','募集','確定','中止'];P.rules[2]={list:['木管','金管']};const n=note();for(const x of ['順序強制','乗り番の入力','段階','「セクション」列'])assert(n.includes(x),n);
 assert.equal(M[0][9],'順序強制');assert.equal(M[1][9],'1');assert.equal(P.rules[3].list[0],'管打（自由入力）');assert.equal(P[1][2],'');assert.equal(E.at(-1)[10],'詳細未定');const j=JSON.stringify(tables);assert.equal(note(),'タブは最新の状態です');assert.equal(JSON.stringify(tables),j);
 M[0][9]='予備1';M[1][9]='メモ';assert(note().startsWith('団員タブJ列に入力がある'));M[0][9]='順序強制';M[1][9]='';E.length=plus;}
+// テーマカラー: 決めた色だけを保存し、団員画面・運営画面・移転の案内に当てる。未設定や知らない値は赤
+{const save=o=>admin(T,'save',{...input,password:'',...o});assert.equal(theme_(),'red');assert.equal(settingsState_().theme,'red');assert(doGet().content.includes('paint("red")'));save({theme:'blue'});assert.equal(props.THEME,'blue');assert(doGet().content.includes('paint("blue")'));assert(movedPage_('PAUSE').content.includes('#004c98'));
+panel_();assert.equal(JSON.parse(shown.sidebar.content.match(/boot\((.*)\)<\/script>/)[1]).theme,'blue');assert.equal(tables.設定の控え.find(x=>x[0]==='THEME')[1],'blue');save({});assert.equal(props.THEME,'blue');for(const v of ['','x','constructor',1,null])assert.throws(()=>save({theme:v}),/テーマカラー/);assert.equal(props.THEME,'blue');props.THEME='"><b>';assert(doGet().content.includes('paint("red")'));delete props.THEME;}
 // 練習のID: 日付を入れると付き、コピーした行だけ新しくなる。元の行・別のタブ・日付のない行には触らない
 {const E=tables.練習,keep=E.map(x=>[...x]),row=(id,d,n='')=>[id,d,'x','','','','弦','','','','開催未定',n,n&&'同期済'],sh=book.getSheetByName('練習');E.length=1;
 const edit=(first,last,o={})=>onEdit({range:{getSheet:()=>({...sh,getName:()=>o.tab||'練習'}),getRow:()=>first,getLastRow:()=>last,getLastColumn:()=>o.col||2,getDisplayValues:()=>o.v||[['']]}}),ids=()=>E.slice(1).map(x=>x[0]);
@@ -624,6 +646,7 @@ columns();flush();assert.deepEqual({...F.cols},{name:'氏名（漢字）',part:'
 // 引き継ぎ: 曲名は前の管理表から入り、編集できない。新しく始めるに戻せば編集できる
 F.empty=false;set('source','https://y');move(1);flush();assert.equal(step,2);assert(out().includes('団員 30 人、練習 9 件'));assert(!out().includes("set('songs."));assert(out().includes('「組曲」の作曲者'));assert(out().includes('カレンダーの設定も引き継ぎます'));assert.equal(F.title,'<b>楽団');assert.equal(F.form,'https://x');assert.deepEqual([...F.composers],['シュルト','ラムース','']);set('composers.1','');move(-1);move(1);flush();assert.equal(F.composers[1],'');move(1);assert(out().includes('前のスプレッドシートから引き継ぐ'));move(-1);move(-1);F.empty=true;F.songs=['','',''];F.composers=['','',''];move(1);assert.equal(step,2);assert(out().includes("set('songs."));
 move(1);assert(out().includes('1曲以上'));set('songs.0','甲');set('songs.1','甲');move(1);assert(out().includes('別の名前'));set('songs.1','');set('composers.1','作');move(1);assert(out().includes('曲2 の曲名'));set('composers.1','');set('composers.0','作者');
+set('songs.1','甲');set('composers.1','別人');move(1);assert.equal(step,3);assert(out().includes('作者：甲\\n別人：甲'));assert(out().includes('「甲（作者）」「甲（別人）」と書きます'));move(-1);set('songs.1','');set('composers.1','');assert.equal(twinNote(),'');
 move(-1);move(-1);assert(out().includes('value="&#60;b&#62;楽団"'));move(1);move(1);assert(out().includes('value="甲"'));move(1);assert.equal(step,3);
 assert(out().includes('氏名＝氏名（漢字）'));assert(!out().includes('ふりがな＝'));assert(out().includes('作者：甲'));assert(out().includes('long-password'));assert(!out().includes('<b>楽団'));
 create();assert($('app').inert);assert(out().includes('保存しています'));flush();assert(out().includes('タブができました'));assert(out().indexOf('再読み込みします')>out().indexOf('「デプロイ」'));assert(!$('app').inert);
