@@ -226,7 +226,7 @@ dd {
 
 .bar div {
     height: 100%;
-    background: var(--accent);
+    background: var(--main);
     border-radius: 6px
 }
 
@@ -358,13 +358,7 @@ details[open] > summary b::before {
     margin-right: 6px;
     border-radius: 50%;
     vertical-align: -4px;
-    background: var(--accent)
-}
-
-/* 虹のときは、上端の線も虹にする */
-[data-theme=rainbow] header {
-    box-shadow: none;
-    background: var(--accent) top / 100% 4px no-repeat white
+    background: var(--main)
 }
 
 /* シートを直した後に押す更新ボタン。ほかの操作より目立たせない */
