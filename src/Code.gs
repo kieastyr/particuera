@@ -5,7 +5,7 @@
 
 // ==== server/config.gs ====
 // アプリの版。番号は modules/VERSION で決める。Admin.html の版と違えば、運営パネルで差し替え漏れを知らせる
-const VERSION_ = '0.7.1';
+const VERSION_ = '0.7.2';
 function sheetId_(k, raw = prop_().getProperty(k)) {
     raw = (raw || '').trim();
     if (!raw) return '';
