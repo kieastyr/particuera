@@ -7,5 +7,6 @@ function plannerData_() {
     return { today: today_(), people, sections: sections_(parts, people), events, answers: latest_((m, e) => events.some(t => t.id === e)), songs: songs_, composers: composers_, label: prop_().getProperty('TITLE') || '' };
 }
 function planner_() {
+    fillIds_();
     sidebar_(plannerData_(), '曲順検討');
 }

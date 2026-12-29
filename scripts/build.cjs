@@ -5,7 +5,7 @@
 const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8'),uri=f=>'data:image/png;base64,'+fs.readFileSync(path.join(root,f)).toString('base64');
 // つなぐ順。起動時に値を決める const があるため、config・start など順番に意味があるものがある
-const SERVER=['config','sheets','parts','members','upgrade','menu','panel','roles','planner','slots','settings','move','setup','entries','attendance','calendar','notion'].map(f=>'server/'+f+'.gs');
+const SERVER=['config','sheets','ids','parts','members','upgrade','menu','panel','roles','planner','slots','settings','move','setup','entries','attendance','calendar','notion'].map(f=>'server/'+f+'.gs');
 const MEMBER=['state','app','event','answer','plan','personal','overview','save','login','demo','start'].map(f=>'member/'+f+'.js');
 const ADMIN=['planner','slots','setup','panel','demo'].map(f=>'admin/'+f+'.js');
 const RULES='shared/rules.js',SCREEN='shared/screen.js',NOTE='modules/ から組み立てたファイル。直すときは modules/ を編集し、node scripts/build.cjs を実行する';

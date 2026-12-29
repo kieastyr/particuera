@@ -3,11 +3,11 @@
 // 管理表のメニューから開いたときに発行した鍵（6時間有効）がない呼び出しは、何もせずに断る
 const ADMIN_KEY_ = 'admin/';
 const ADMIN_ACTIONS_ = { columns: d => formColumns_(d), notionColumns: d => notionColumns_(d), source: d => sourceInfo_(d), save: d => saveSettings_(d), initialize: d => initialize_(d),
-    panel: () => ({ state: panelState_(), notes: [] }), settings: () => ({ state: { ...settingsState_(), mode: 'setup' }, notes: [] }), planner: () => ({ state: plannerData_(), notes: [] }),
+    panel: () => { fillIds_(); return { state: panelState_(), notes: [] } }, settings: () => ({ state: { ...settingsState_(), mode: 'setup' }, notes: [] }), planner: () => { fillIds_(); return { state: plannerData_(), notes: [] } },
     roles: () => ({ state: rolesState_(), notes: [] }), saveRoles: d => { const n = saveRoles_(d); return { state: rolesState_(), notes: [n + ' 人の乗り番を保存しました'] } },
     saveSlots: d => { const n = saveSlots_(d); return { state: plannerData_(), notes: [n] } },
     sync: () => operate_(() => notify_('フォームの新しい回答を ' + sync_() + ' 件、エントリーに追加しました', 10)), approve: () => operate_(() => { if (approve_().canceled) notice_ = 'キャンセルしました。何も反映していません' }),
-    notion: () => operate_(syncNotion_), calendar: () => operate_(calendarSync_), calendarNew: () => operate_(calendarNew_), calendarShow: () => operate_(calendarShow_), autoOn: () => operate_(formTrigger_), autoOff: () => operate_(formTriggerOff_),
+    notion: () => operate_(syncNotion_), calendar: () => operate_(() => { fillIds_(); calendarSync_() }), calendarNew: () => operate_(calendarNew_), calendarShow: () => operate_(calendarShow_), autoOn: () => operate_(formTrigger_), autoOff: () => operate_(formTriggerOff_),
     upgrade: () => operate_(upgrade_), move: d => operate_(() => move_(d))
 };
 function adminToken_() { const t = uuid_() + uuid_(); CacheService.getScriptCache().put(ADMIN_KEY_ + t, '1', 21600); return t }
@@ -25,6 +25,7 @@ function settings_() { sidebar_({ ...settingsState_(), mode: 'setup' }, 'PartiCu
 function panel_() {
     // スクリプト プロパティを直接変えた場合にも追いつくように、開くたびに控えを確かめる。控えの失敗では止めない
     try { locked_(() => keepSettings_(book_())) } catch (e) { console.warn('設定の控えを更新できませんでした', e) }
+    fillIds_();
     sidebar_(panelState_(), 'PartiCuera 運営パネル');
 }
 function operate_(f) { notice_ = ''; f(); return { state: panelState_(), notes: notice_ ? [notice_] : [] } }
