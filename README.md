@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/particuera_logo_dark.png">
+  <img src="assets/logo/particuera_logo_color.png" alt="PartiCuera" width="480">
+</picture>
+
 # PartiCuera（ぱーてぃきゅーら）
 
 **オーケストラの予定を一枚の総譜に。**

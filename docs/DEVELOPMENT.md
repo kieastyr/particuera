@@ -171,4 +171,4 @@ src/Index.html と src/Admin.html の白いヘッダーには、基本形（明�
 sh scripts/package.sh
 ```
 
-dist にコミットID付きのZIPができます。LICENSE、NOTICE、README、運営資料、GAS、HTMLのみを収録します。プロジェクトの公開設定、配布条件、実機チェックを確認してから、選んだコミットにタグを付けて配布します。個人用設定や団体のデータは同梱しません。
+dist にコミットID付きのZIPができます。LICENSE、NOTICE、README、運営資料とその画像、GAS、HTMLのみを収録します。プロジェクトの公開設定、配布条件、実機チェックを確認してから、選んだコミットにタグを付けて配布します。個人用設定や団体のデータは同梱しません。
